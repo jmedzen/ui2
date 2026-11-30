@@ -12,11 +12,13 @@ import {
   readDbInfo,
   runTaskScript
 } from '@/lib/serverTasks';
-import { authorizeAdminRequest, getOptionalAdminAuth } from '@/lib/adminAuth';
-import { appendAdminAudit } from '@/lib/adminAudit';
+import { getOptionalAdminAuth } from '@/lib/adminAuth';
+import { appendAdminAudit, readRecentAuditLines } from '@/lib/adminAudit';
+import { adminActor, authorizeAdmin, optionalAdmin } from '@/lib/adminGate';
 import { clientKeyFor } from '@/lib/clientIp';
 import { describeSchedule, readDailyState } from '@/lib/dailyMaintenance';
-import { WORKERS_UNAVAILABLE, isWorkers } from '@/lib/platform';
+import { WORKERS_UNAVAILABLE, isWorkers, workersDb } from '@/lib/platform';
+import { countWorkersCourses, readCatalogGeneratedAt } from '@/lib/workersCatalog';
 
 /**
  * These endpoints report live process state (a lock file, a log tail, a run
@@ -33,7 +35,41 @@ function newRunId(): string {
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Workers build: no scanner, lock file or scan log exists yet (stage 4 brings
+ * them back on D1). A signed-in admin sees the audit trail in the log window
+ * instead, which also confirms that Access sign-in and auditing work.
+ */
+async function getWorkersStatus(request: Request): Promise<NextResponse> {
+  const admin = await optionalAdmin(request);
+  const db = workersDb();
+  let totalCourses = 0;
+  let lastScan: string | null = null;
+  let recentLogs: string | undefined;
+  try {
+    totalCourses = await countWorkersCourses();
+    lastScan = await readCatalogGeneratedAt();
+    if (admin && db) {
+      recentLogs = (await readRecentAuditLines(db)) || '（尚無管理紀錄）';
+    }
+  } catch (error: unknown) {
+    console.error('[API/Scan] D1 error:', error);
+  }
+  return NextResponse.json({
+    status: 'active',
+    schedule: '每日排程將於 Cloudflare 版本的後續階段啟用',
+    dailyMaintenance: null,
+    isRunning: false,
+    lastScan,
+    totalCourses,
+    recentLogs,
+    logsRestricted: !admin,
+    lastRun: null
+  }, { headers: NO_STORE });
+}
+
 export async function GET(request: Request) {
+  if (isWorkers()) return getWorkersStatus(request);
   try {
     const dbInfo = readDbInfo();
     const cacheStats = await getCacheStatsAsync();
@@ -64,10 +100,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  // Workers build: admin writes wait for Cloudflare Access (migration stage 3).
-  if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503 });
   try {
-    const auth = authorizeAdminRequest(request);
+    const auth = await authorizeAdmin(request);
     if (!auth.ok) {
       return NextResponse.json({ error: auth.message, code: auth.code }, { status: auth.status });
     }
@@ -75,9 +109,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     appendAdminAudit('admin_action', {
       action: 'scan',
       via: auth.via,
+      actor: auth.via === 'access' ? adminActor(auth) : undefined,
       ip: clientKeyFor(request),
-      result: 'authorized'
+      result: isWorkers() ? 'unavailable' : 'authorized'
     });
+
+    // Workers build: the TypeScript scanner arrives in migration stage 4.
+    if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503 });
 
     const lock = acquireScanLock();
     if (!lock.ok) {

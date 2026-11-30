@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
-import { authorizeAdminRequest, readJsonBodyLimited } from '@/lib/adminAuth';
+import { readJsonBodyLimited } from '@/lib/adminAuth';
+import { adminActor, authorizeAdmin } from '@/lib/adminGate';
 import { appendAdminAudit } from '@/lib/adminAudit';
 import { checkAdminTransport } from '@/lib/adminSession';
 import { clientKeyFor } from '@/lib/clientIp';
@@ -11,7 +12,6 @@ import {
   resolveSiteUrl,
   writeStoredSiteUrl
 } from '@/lib/site';
-import { WORKERS_UNAVAILABLE, isWorkers } from '@/lib/platform';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,7 +34,7 @@ function jsonError(
  * means SITE_URL is pinned and the form is informational only.
  */
 export async function GET(request: Request): Promise<NextResponse> {
-  const auth = authorizeAdminRequest(request, { allowToken: false });
+  const auth = await authorizeAdmin(request, { allowToken: false });
   if (!auth.ok) {
     return jsonError(auth.status, auth.code, auth.message);
   }
@@ -61,22 +61,22 @@ export async function GET(request: Request): Promise<NextResponse> {
  * enough to repoint the site's identity at another domain.
  */
 export async function POST(request: Request): Promise<NextResponse> {
-  // Workers build: admin writes wait for Cloudflare Access (migration stage 3).
-  if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503 });
   const ip = clientKeyFor(request);
   const userAgent = request.headers.get('user-agent') || '';
 
-  const auth = authorizeAdminRequest(request, { allowToken: false });
+  const auth = await authorizeAdmin(request, { allowToken: false });
   if (!auth.ok) {
     return jsonError(auth.status, auth.code, auth.message);
   }
 
   // Same transport rule as the password endpoint: rewriting the site's public
   // identity over plaintext HTTP would let a network attacker choose it.
+  const actor = adminActor(auth);
   const transport = checkAdminTransport(request);
   if (!transport.ok) {
     appendAdminAudit('site_url_change_failure', {
       reason: 'insecure_transport',
+      actor,
       ip,
       ua: userAgent
     });
@@ -99,6 +99,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (resolveSiteUrl().source === 'environment') {
     appendAdminAudit('site_url_change_failure', {
       reason: 'managed_externally',
+      actor,
       ip,
       ua: userAgent
     });
@@ -116,7 +117,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       return jsonError(500, 'SITE_URL_WRITE_FAILED', 'Could not clear the stored URL.');
     }
     const resolved = resolveSiteUrl();
-    appendAdminAudit('site_url_reset', { ip, ua: userAgent, site_url: resolved.origin });
+    appendAdminAudit('site_url_reset', { actor, ip, ua: userAgent, site_url: resolved.origin });
     return NextResponse.json(
       { siteUrl: resolved.origin, source: resolved.source, defaultSiteUrl: DEFAULT_SITE_URL },
       { headers: NO_STORE }
@@ -141,6 +142,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   appendAdminAudit('site_url_change', {
+    actor,
     ip,
     ua: userAgent,
     site_url: normalized.value

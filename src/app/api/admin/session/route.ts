@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminAuthStatus } from '@/lib/adminAuth';
+import { adminStatus } from '@/lib/adminGate';
+import { isWorkers } from '@/lib/platform';
 import {
   ADMIN_SESSION_COOKIE,
   readCookie,
@@ -19,6 +21,9 @@ const NO_STORE = { 'Cache-Control': 'no-store, max-age=0' } as const;
  * It never returns the hash, the automation token, or the credential file path.
  */
 export async function GET(request: Request): Promise<NextResponse> {
+  // Workers build: the Access token decides, and there is no cookie of ours to clear.
+  if (isWorkers()) return NextResponse.json(await adminStatus(request), { headers: NO_STORE });
+
   const status = getAdminAuthStatus(request);
 
   const headers: Record<string, string> = { ...NO_STORE };

@@ -11,7 +11,8 @@ import {
   readDbInfo,
   runTaskScript
 } from '@/lib/serverTasks';
-import { authorizeAdminRequest, getOptionalAdminAuth } from '@/lib/adminAuth';
+import { getOptionalAdminAuth } from '@/lib/adminAuth';
+import { adminActor, authorizeAdmin } from '@/lib/adminGate';
 import { appendAdminAudit } from '@/lib/adminAudit';
 import { clientKeyFor } from '@/lib/clientIp';
 import { WORKERS_UNAVAILABLE, isWorkers } from '@/lib/platform';
@@ -79,9 +80,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503, headers: NO_STORE });
   try {
-    const auth = authorizeAdminRequest(request);
+    const auth = await authorizeAdmin(request);
     if (!auth.ok) {
       return NextResponse.json({ error: auth.message, code: auth.code }, { status: auth.status });
     }
@@ -89,9 +89,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     appendAdminAudit('admin_action', {
       action: 'heal',
       via: auth.via,
+      actor: auth.via === 'access' ? adminActor(auth) : undefined,
       ip: clientKeyFor(request),
-      result: 'authorized'
+      result: isWorkers() ? 'unavailable' : 'authorized'
     });
+
+    // Workers build: the TypeScript repair job arrives in migration stage 4.
+    if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503, headers: NO_STORE });
 
     const lock = acquireScanLock();
     if (!lock.ok) {

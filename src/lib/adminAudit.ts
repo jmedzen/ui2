@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 
+import { isWorkers, runInBackground, workersDb, type D1Database } from './platform';
+
 /**
  * Append-only administrative audit trail.
  *
@@ -92,6 +94,12 @@ export function appendAdminAudit(
   event: string,
   fields: Record<string, unknown> = {}
 ): void {
+  if (isWorkers()) {
+    const db = workersDb();
+    if (db) runInBackground(insertAuditRow(db, event, fields));
+    return;
+  }
+
   const logPath = auditLogPath();
   if (!logPath) return;
 
@@ -116,4 +124,60 @@ export function appendAdminAudit(
     // requests. Surface it in container logs and continue.
     console.warn('[AdminAudit] Failed to write audit record:', e);
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * Workers build: D1 instead of a rotated file
+ * ------------------------------------------------------------------ */
+
+/** Audit rows older than this are deleted as new ones are written. */
+const AUDIT_RETENTION_S = 180 * 24 * 60 * 60;
+
+function cleanFields(fields: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (value === undefined || value === null || value === '') continue;
+    out[safeValue(key).slice(0, 40)] = safeValue(value);
+  }
+  return out;
+}
+
+export async function insertAuditRow(
+  db: D1Database,
+  event: string,
+  fields: Record<string, unknown>,
+  now = Math.floor(Date.now() / 1000)
+): Promise<void> {
+  await db.batch([
+    db
+      .prepare('INSERT INTO admin_audit (at, event, fields) VALUES (?1, ?2, ?3)')
+      .bind(now, safeValue(event), JSON.stringify(cleanFields(fields))),
+    db.prepare('DELETE FROM admin_audit WHERE at < ?1').bind(now - AUDIT_RETENTION_S)
+  ]);
+}
+
+/**
+ * The newest audit rows as log lines, oldest first, in the same format as the
+ * file log. Shown to a signed-in admin in place of the scanner log.
+ */
+export async function readRecentAuditLines(db: D1Database, limit = 100): Promise<string> {
+  const { results } = await db
+    .prepare('SELECT at, event, fields FROM admin_audit ORDER BY id DESC LIMIT ?1')
+    .bind(limit)
+    .all<{ at: number; event: string; fields: string }>();
+  return results
+    .reverse()
+    .map((row) => {
+      let pairs = '';
+      try {
+        const parsed = JSON.parse(row.fields) as Record<string, string>;
+        pairs = Object.entries(parsed)
+          .map(([key, value]) => ` ${key}=${value}`)
+          .join('');
+      } catch {
+        /* A malformed row still shows its event. */
+      }
+      return `[${new Date(row.at * 1000).toISOString()}] event=${row.event}${pairs}`;
+    })
+    .join('\n');
 }

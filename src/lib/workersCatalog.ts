@@ -67,3 +67,16 @@ export async function countWorkersCourses(db: D1Database | null = workersDb()): 
   const row = await db.prepare('SELECT COUNT(*) AS n FROM courses').first<{ n: number }>();
   return row?.n ?? 0;
 }
+
+/** The catalog's `generated_at` (last scan time) from the stored header. */
+export async function readCatalogGeneratedAt(db: D1Database | null = workersDb()): Promise<string | null> {
+  if (!db) return null;
+  const row = await db.prepare("SELECT value FROM catalog_meta WHERE key = 'header'").first<{ value: string }>();
+  if (!row) return null;
+  try {
+    const header = JSON.parse(row.value) as { generated_at?: unknown };
+    return typeof header.generated_at === 'string' ? header.generated_at : null;
+  } catch {
+    return null;
+  }
+}

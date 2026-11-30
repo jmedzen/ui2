@@ -58,6 +58,10 @@ export interface WorkersEnv {
   MEDIA_CACHE_MAX_BYTES?: string;
   /** Largest single object that is cached, in bytes. */
   MEDIA_CACHE_MAX_FILE_BYTES?: string;
+  /** Cloudflare Access team domain, e.g. "example.cloudflareaccess.com". */
+  ACCESS_TEAM_DOMAIN?: string;
+  /** Audience (AUD) tag of the Access application guarding the admin. */
+  ACCESS_AUD?: string;
 }
 
 interface WorkersContext {
@@ -104,4 +108,13 @@ export function workersDb(): D1Database | null {
 export const WORKERS_UNAVAILABLE = {
   error: '此功能尚未在 Cloudflare 版本啟用，請使用原本的網站進行管理。',
   code: 'WORKERS_FEATURE_UNAVAILABLE'
+} as const;
+
+/**
+ * JSON body for the password, TOTP and session endpoints on Workers, where
+ * Cloudflare Access handles sign-in instead (migration stage 3).
+ */
+export const ACCESS_MANAGED = {
+  error: '此部署的管理員登入由 Cloudflare Access 處理，不使用密碼或驗證碼。',
+  code: 'ADMIN_MANAGED_BY_ACCESS'
 } as const;
