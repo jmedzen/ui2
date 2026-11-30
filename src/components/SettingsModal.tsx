@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
+  DARK_THEMES,
+  LIGHT_THEMES,
   THEME_LABELS,
-  THEME_PREFERENCES,
   type ThemePreference
 } from '@/lib/themePreference';
 import SiteUrlPanel from './SiteUrlPanel';
@@ -627,31 +628,73 @@ export default function SettingsModal({
             <>
               {/* Theme Section */}
               <div className="settings-section">
-                <h4 className="settings-section-title">🎨 視覺主題 (Zen Themes)</h4>
-                <p className="settings-section-desc">選擇適合您專注研讀與視力舒適的禪意配色主題</p>
+                <h4 className="settings-section-title">🎨 視覺主題</h4>
+                <p className="settings-section-desc">三款淺色、三款深色，皆依長時間閱讀與聆聽調校，文字對比符合 WCAG AA</p>
 
-                <div className="theme-options-grid">
-                  {THEME_PREFERENCES.map((preference) => {
-                    const meta = THEME_LABELS[preference];
-                    return (
-                      <button
-                        key={preference}
-                        className={`theme-option-btn ${preference} ${theme === preference ? 'active' : ''}`}
-                        onClick={() => onSelectTheme(preference)}
-                        title={
-                          preference === 'system'
-                            ? '跟隨作業系統的淺色／深色外觀，並隨系統切換即時更新'
-                            : `套用「${meta.name}」主題`
-                        }
-                        aria-pressed={theme === preference}
-                      >
-                        <span className="theme-icon">{meta.icon}</span>
-                        <span className="theme-name">{meta.name}</span>
-                        <span className="theme-tag">{meta.tag}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                {/* Each card carries `data-theme-preview`, so it is painted in
+                    its own palette: the reader sees the theme before choosing it. */}
+                <button
+                  type="button"
+                  className={`theme-system-btn ${theme === 'system' ? 'active' : ''}`}
+                  onClick={() => onSelectTheme('system')}
+                  title="跟隨作業系統的淺色／深色外觀，並隨系統切換即時更新"
+                  aria-pressed={theme === 'system'}
+                >
+                  <span className="theme-system-split" aria-hidden="true">
+                    <span data-theme-preview="light" />
+                    <span data-theme-preview="dark" />
+                  </span>
+                  <span className="theme-system-text">
+                    <span className="theme-name">{THEME_LABELS.system.name}</span>
+                    <span className="theme-desc">{THEME_LABELS.system.desc}</span>
+                  </span>
+                </button>
+
+                {([
+                  ['淺色', LIGHT_THEMES],
+                  ['深色', DARK_THEMES]
+                ] as const).map(([groupLabel, group]) => (
+                  <div key={groupLabel} className="theme-group" role="group" aria-label={`${groupLabel}主題`}>
+                    <div className="theme-group-label">{groupLabel}</div>
+                    <div className="theme-options-grid">
+                      {group.map((preference) => {
+                        const meta = THEME_LABELS[preference];
+                        const active = theme === preference;
+                        return (
+                          <button
+                            key={preference}
+                            type="button"
+                            data-theme-preview={preference}
+                            className={`theme-option-btn ${active ? 'active' : ''}`}
+                            onClick={() => onSelectTheme(preference)}
+                            title={`套用「${meta.name}」主題：${meta.desc}`}
+                            aria-pressed={active}
+                          >
+                            <span className="theme-preview" aria-hidden="true">
+                              <span className="theme-preview-side" />
+                              <span className="theme-preview-main">
+                                <span className="theme-preview-line strong" />
+                                <span className="theme-preview-line" />
+                                <span className="theme-preview-pill" />
+                              </span>
+                              <span className="theme-preview-swatches">
+                                <i style={{ background: 'var(--gold-accent)' }} />
+                                <i style={{ background: 'var(--jade-accent)' }} />
+                                <i style={{ background: 'var(--purple-accent)' }} />
+                              </span>
+                            </span>
+                            <span className="theme-option-text">
+                              <span className="theme-name">{meta.name}</span>
+                              <span className="theme-latin">{meta.latin}</span>
+                            </span>
+                            <span className="theme-desc">{meta.desc}</span>
+                            {active && <span className="theme-check" aria-hidden="true">✓</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
 
                 {theme === 'system' && (
                   <p className="theme-system-hint">

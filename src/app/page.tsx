@@ -11,7 +11,7 @@ import SettingsModal from '@/components/SettingsModal';
 import initialDb from '@/data/courses_db.json';
 import {
   DEFAULT_THEME_PREFERENCE,
-  isThemePreference,
+  parseThemePreference,
   resolveTheme,
   systemPrefersDark,
   type ThemePreference
@@ -50,9 +50,9 @@ const DEFAULT_FONT_SIZE_PX = 16;
 const themeStore = createStringStore<ThemePreference>({
   key: THEME_STORAGE_KEY,
   fallback: DEFAULT_THEME_PREFERENCE,
-  // An unknown value (hand-edited storage, or a theme removed in an upgrade)
+  // A retired theme name is upgraded to its successor; any other unknown value
   // falls back to the default rather than rendering `.app-root` with no palette.
-  parse: (raw) => (isThemePreference(raw) ? raw : DEFAULT_THEME_PREFERENCE),
+  parse: parseThemePreference,
   serialize: (value) => value
 });
 

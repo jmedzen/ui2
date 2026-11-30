@@ -1,115 +1,220 @@
-/* Theme palette.
- * Every theme defines the same 15 custom properties; --text-muted was tuned
- * so all six clear WCAG AA (4.5) against --bg-card.
- */
+/* ------------------------------------------------------------------ *
+ * Theme palette
+ *
+ * Six themes, three light and three dark, designed as one family for a
+ * contemplative reading and listening site. Each theme is built the same way:
+ *
+ *   - a quiet, slightly tinted ground (never pure white or pure black, which
+ *     tire the eye on long reading sessions);
+ *   - one primary accent (`--gold-accent`, the name is historical) that
+ *     carries selection, the player and links;
+ *   - two supporting hues (`--jade-accent` for "now playing" and progress,
+ *     `--purple-accent` for video), mixed from the same palette so badges read
+ *     as part of the theme instead of as stock UI green and violet;
+ *   - `--on-*` ink colours for text placed on a solid accent fill.
+ *
+ * Every text colour and every accent clears WCAG AA (4.5:1) against each of
+ * the four surfaces it is drawn on (main, sidebar, card, hover), and every
+ * `--on-*` ink clears 4.5:1 on its fill. tests/theme-contrast.test.ts parses
+ * this file and enforces that, so a later tweak cannot quietly regress it.
+ *
+ * The same variables are also applied to `[data-theme-preview]`, which lets
+ * each card in the settings picker render in its own palette.
+ * ------------------------------------------------------------------ */
 
-/* Theme variables */
-.app-root.dark {
-  --bg-main: #11151c;
-  --bg-sidebar: #171d26;
-  --bg-card: #1d2430;
-  --bg-hover: #263040;
-  --bg-active: #303c50;
-  --border-color: #2b3547;
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #808ea1;
-  --gold-accent: #f0a500;
-  --gold-glow: rgba(240, 165, 0, 0.2);
-  --jade-accent: #10b981;
-  --purple-accent: #8b5cf6;
-  --purple-glow: rgba(139, 92, 246, 0.18);
-  --shadow-color: rgba(0, 0, 0, 0.45);
-}
-
-.app-root.light {
-  --bg-main: #fbf9f5;
-  --bg-sidebar: #f5f2eb;
-  --bg-card: #ffffff;
-  --bg-hover: #eee9df;
-  --bg-active: #e2dbcd;
-  --border-color: #e5ded3;
-  --text-primary: #1e242b;
-  --text-secondary: #52606d;
-  --text-muted: #6a7682;
-  --gold-accent: #c67c13;
-  --gold-glow: rgba(198, 124, 19, 0.16);
-  --jade-accent: #059669;
-  --purple-accent: #7c3aed;
-  --purple-glow: rgba(124, 58, 237, 0.15);
-  --shadow-color: rgba(0, 0, 0, 0.06);
-}
-
-.app-root.pine {
-  --bg-main: #0b1410;
-  --bg-sidebar: #111e18;
-  --bg-card: #16261e;
-  --bg-hover: #1e3328;
-  --bg-active: #264234;
-  --border-color: #243d30;
-  --text-primary: #ecfdf5;
-  --text-secondary: #a7f3d0;
-  --text-muted: #5eead4;
-  --gold-accent: #10b981;
-  --gold-glow: rgba(16, 185, 129, 0.2);
-  --jade-accent: #34d399;
-  --purple-accent: #a78bfa;
-  --purple-glow: rgba(167, 139, 250, 0.18);
-  --shadow-color: rgba(0, 0, 0, 0.45);
-}
-
-.app-root.sandalwood {
-  --bg-main: #1a1512;
-  --bg-sidebar: #241d18;
-  --bg-card: #2e251f;
-  --bg-hover: #3d3129;
-  --bg-active: #4d3e34;
-  --border-color: #44372e;
-  --text-primary: #fdfaf6;
-  --text-secondary: #e2cbbd;
-  --text-muted: #b09584;
-  --gold-accent: #cfa169;
-  --gold-glow: rgba(207, 161, 105, 0.22);
-  --jade-accent: #38b2ac;
-  --purple-accent: #d4955b;
-  --purple-glow: rgba(212, 149, 91, 0.2);
-  --shadow-color: rgba(0, 0, 0, 0.45);
-}
-
-.app-root.zen {
-  --bg-main: #f4efea;
-  --bg-sidebar: #eae3da;
+/* ── Light · 宣紙 Rice paper ──────────────────────────────────────────
+ * Warm ivory paper, sumi ink, an aged-bronze accent and a seal-red second
+ * hue. The default light theme and the one "follow system" uses by day. */
+.app-root.light,
+[data-theme-preview='light'] {
+  color-scheme: light;
+  --bg-main: #f6f2ea;
+  --bg-sidebar: #efe9de;
   --bg-card: #fdfbf7;
-  --bg-hover: #e4dcd0;
-  --bg-active: #d8cebf;
-  --border-color: #dcd3c5;
-  --text-primary: #2d2926;
-  --text-secondary: #59524c;
-  --text-muted: #7a716a;
-  --gold-accent: #b8860b;
-  --gold-glow: rgba(184, 134, 11, 0.16);
-  --jade-accent: #4a6b54;
-  --purple-accent: #786c5f;
-  --purple-glow: rgba(120, 108, 95, 0.16);
-  --shadow-color: rgba(60, 50, 40, 0.08);
+  --bg-hover: #ebe4d6;
+  --bg-active: #e0d6c4;
+  --border-color: #e0d6c4;
+  --text-primary: #1f1a14;
+  --text-secondary: #4a4136;
+  --text-muted: #6b6053;
+  --gold-accent: #7f5310;
+  --gold-glow: rgba(127, 83, 16, 0.12);
+  --on-gold: #fffdf8;
+  --jade-accent: #2e6a4c;
+  --on-jade: #fffdf8;
+  --purple-accent: #9a3b28;
+  --purple-glow: rgba(154, 59, 40, 0.1);
+  --on-purple: #fffdf8;
+  --danger: #a3261b;
+  --shadow-color: rgba(70, 50, 20, 0.08);
+  --shadow-strong: rgba(70, 50, 20, 0.16);
+  --scrim: rgba(40, 30, 15, 0.38);
+  --bg-wash: radial-gradient(120% 80% at 100% 0%, rgba(196, 160, 100, 0.10), transparent 60%);
 }
 
-.app-root.gruvbox {
-  --bg-main: #282828;
-  --bg-sidebar: #1d2021;
-  --bg-card: #3c3836;
-  --bg-hover: #504945;
-  --bg-active: #665c54;
-  --border-color: #504945;
-  --text-primary: #ebdbb2;
-  --text-secondary: #d5c4a1;
-  --text-muted: #b1a28a;
-  --gold-accent: #fabd2f;
-  --gold-glow: rgba(250, 189, 47, 0.2);
-  --jade-accent: #b8bb26;
-  --purple-accent: #d65d0e;
-  --purple-glow: rgba(214, 93, 14, 0.2);
-  --shadow-color: rgba(0, 0, 0, 0.5);
+/* ── Light · 青瓷 Celadon ──────────────────────────────────────────────
+ * The grey-green of Song celadon glaze, with a deep glaze-green accent,
+ * moss for progress and tea-brown for video. Cool, clear, unhurried. */
+.app-root.celadon,
+[data-theme-preview='celadon'] {
+  color-scheme: light;
+  --bg-main: #edf1ed;
+  --bg-sidebar: #e4eae4;
+  --bg-card: #fafcfa;
+  --bg-hover: #dee6df;
+  --bg-active: #cfdbd2;
+  --border-color: #d2ddd5;
+  --text-primary: #16201b;
+  --text-secondary: #3f4e46;
+  --text-muted: #56655e;
+  --gold-accent: #2c6352;
+  --gold-glow: rgba(44, 99, 82, 0.12);
+  --on-gold: #f8fbf9;
+  --jade-accent: #44662a;
+  --on-jade: #f8fbf9;
+  --purple-accent: #87562a;
+  --purple-glow: rgba(135, 86, 42, 0.1);
+  --on-purple: #fbf8f4;
+  --danger: #a12a22;
+  --shadow-color: rgba(20, 50, 40, 0.07);
+  --shadow-strong: rgba(20, 50, 40, 0.15);
+  --scrim: rgba(15, 35, 28, 0.36);
+  --bg-wash: radial-gradient(120% 80% at 100% 0%, rgba(120, 170, 150, 0.12), transparent 60%);
+}
+
+/* ── Light · 月白 Moon white ──────────────────────────────────────────
+ * The pale blue-white the old dyers called moon white, with an indigo
+ * (藍染) accent and a muted plum second hue. The coolest of the three. */
+.app-root.moonlight,
+[data-theme-preview='moonlight'] {
+  color-scheme: light;
+  --bg-main: #eff2f6;
+  --bg-sidebar: #e6eaf1;
+  --bg-card: #fcfdfe;
+  --bg-hover: #e0e5ee;
+  --bg-active: #d2d9e6;
+  --border-color: #d6dce7;
+  --text-primary: #151a25;
+  --text-secondary: #3e475a;
+  --text-muted: #5a6377;
+  --gold-accent: #2d4884;
+  --gold-glow: rgba(45, 72, 132, 0.11);
+  --on-gold: #fbfcfe;
+  --jade-accent: #286658;
+  --on-jade: #fbfcfe;
+  --purple-accent: #7a4673;
+  --purple-glow: rgba(122, 70, 115, 0.1);
+  --on-purple: #fdfafd;
+  --danger: #a3262e;
+  --shadow-color: rgba(25, 40, 80, 0.07);
+  --shadow-strong: rgba(25, 40, 80, 0.15);
+  --scrim: rgba(15, 22, 45, 0.38);
+  --bg-wash: radial-gradient(120% 80% at 100% 0%, rgba(110, 140, 200, 0.12), transparent 60%);
+}
+
+/* ── Dark · 玄夜 Ink night ────────────────────────────────────────────
+ * Near-black ink with warm parchment text and a soft lamplight gold. The
+ * default theme and the one "follow system" uses at night. */
+.app-root.dark,
+[data-theme-preview='dark'] {
+  color-scheme: dark;
+  --bg-main: #0e1013;
+  --bg-sidebar: #121519;
+  --bg-card: #171a1f;
+  --bg-hover: #1f232a;
+  --bg-active: #2a2f38;
+  --border-color: #272b33;
+  --text-primary: #ece7dd;
+  --text-secondary: #b8b1a5;
+  --text-muted: #958e83;
+  --gold-accent: #d6b26a;
+  --gold-glow: rgba(214, 178, 106, 0.14);
+  --on-gold: #17130b;
+  --jade-accent: #86c29f;
+  --on-jade: #0d1712;
+  --purple-accent: #aaa4dc;
+  --purple-glow: rgba(170, 164, 220, 0.14);
+  --on-purple: #13121c;
+  --danger: #f08a7e;
+  --shadow-color: rgba(0, 0, 0, 0.4);
+  --shadow-strong: rgba(0, 0, 0, 0.6);
+  --scrim: rgba(0, 0, 0, 0.62);
+  --bg-wash: radial-gradient(120% 80% at 100% 0%, rgba(214, 178, 106, 0.05), transparent 60%);
+}
+
+/* ── Dark · 沉香 Agarwood ─────────────────────────────────────────────
+ * Dark resinous wood, incense amber and a terracotta second hue. The
+ * warmest theme, for evening listening by lamplight. */
+.app-root.sandalwood,
+[data-theme-preview='sandalwood'] {
+  color-scheme: dark;
+  --bg-main: #15100c;
+  --bg-sidebar: #1b1510;
+  --bg-card: #221b15;
+  --bg-hover: #2c231b;
+  --bg-active: #3a2e23;
+  --border-color: #342a20;
+  --text-primary: #f2e7d9;
+  --text-secondary: #cdbca7;
+  --text-muted: #a7937d;
+  --gold-accent: #e3a65f;
+  --gold-glow: rgba(227, 166, 95, 0.15);
+  --on-gold: #1a1109;
+  --jade-accent: #a9bd7c;
+  --on-jade: #14170c;
+  --purple-accent: #dc9580;
+  --purple-glow: rgba(220, 149, 128, 0.15);
+  --on-purple: #1a0f0b;
+  --danger: #f28b7a;
+  --shadow-color: rgba(0, 0, 0, 0.42);
+  --shadow-strong: rgba(0, 0, 0, 0.62);
+  --scrim: rgba(8, 4, 2, 0.64);
+  --bg-wash: radial-gradient(120% 80% at 100% 0%, rgba(227, 166, 95, 0.07), transparent 60%);
+}
+
+/* ── Dark · 松煙 Pine soot ────────────────────────────────────────────
+ * Named for the pine-soot ink of the scholar's desk: a deep green-black,
+ * a pale celadon accent and a soft straw gold. Quiet, mountain-temple air. */
+.app-root.pine,
+[data-theme-preview='pine'] {
+  color-scheme: dark;
+  --bg-main: #0b1210;
+  --bg-sidebar: #0f1815;
+  --bg-card: #141f1b;
+  --bg-hover: #1b2924;
+  --bg-active: #24362f;
+  --border-color: #21302a;
+  --text-primary: #e3ebe5;
+  --text-secondary: #adbfb4;
+  --text-muted: #889e92;
+  --gold-accent: #93cfb2;
+  --gold-glow: rgba(147, 207, 178, 0.13);
+  --on-gold: #0b1712;
+  --jade-accent: #b2cf86;
+  --on-jade: #11170a;
+  --purple-accent: #dcc48e;
+  --purple-glow: rgba(220, 196, 142, 0.13);
+  --on-purple: #16120a;
+  --danger: #f0907f;
+  --shadow-color: rgba(0, 0, 0, 0.42);
+  --shadow-strong: rgba(0, 0, 0, 0.62);
+  --scrim: rgba(0, 6, 4, 0.62);
+  --bg-wash: radial-gradient(120% 80% at 100% 0%, rgba(147, 207, 178, 0.05), transparent 60%);
+}
+
+/* A faint wash of the accent in the top corner gives the ground some depth
+   without a texture image. */
+.app-root {
+  background-image: var(--bg-wash, none);
+}
+
+::selection {
+  background: var(--gold-glow);
+  color: inherit;
+}
+
+.app-root ::selection {
+  background: color-mix(in srgb, var(--gold-accent) 28%, transparent);
 }
 
 .theme-dropdown {

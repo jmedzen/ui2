@@ -74,7 +74,7 @@
 
 .zen-focus-toggle-btn.active {
   background: var(--gold-accent);
-  color: #ffffff;
+  color: var(--on-gold);
   border-color: var(--gold-accent);
   box-shadow: 0 2px 10px var(--gold-glow);
 }
@@ -131,7 +131,7 @@
 }
 .meta-tag.venue { color: var(--gold-accent); }
 .meta-tag.episodes { color: var(--jade-accent); }
-.meta-tag.video-badge-tag { color: var(--purple-accent); border-color: var(--purple-accent); background: var(--purple-glow, rgba(139, 92, 246, 0.1)); }
+.meta-tag.video-badge-tag { color: var(--purple-accent); border-color: var(--purple-accent); background: var(--purple-glow); }
 
 /* Global Persistent Audio Player Bar Styling */
 .global-player-bar {
@@ -139,9 +139,11 @@
   bottom: 0;
   left: 0;
   right: 0;
-  background: var(--bg-card);
-  border-top: 1px solid var(--gold-accent);
-  box-shadow: 0 -4px 30px rgba(0, 0, 0, 0.5);
+  background: color-mix(in srgb, var(--bg-card) 90%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(18px);
+  backdrop-filter: saturate(1.4) blur(18px);
+  border-top: 1px solid var(--border-color);
+  box-shadow: 0 -8px 30px var(--shadow-strong);
   z-index: 1000;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -294,7 +296,7 @@
 
 .ctrl-btn-lg {
   background: var(--gold-accent);
-  color: #fff;
+  color: var(--on-gold);
   border: none;
   padding: 6px 18px;
   border-radius: 20px;
@@ -338,7 +340,7 @@
   border-radius: 4px;
   pointer-events: none;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 6px var(--shadow-strong);
   animation: fadeIn 0.15s ease;
   z-index: 10;
 }
@@ -378,7 +380,7 @@
   background: var(--gold-accent);
   margin-top: -4px;
   cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 1px 4px var(--shadow-strong);
 }
 
 .progress-slider::-moz-range-track,
@@ -397,7 +399,7 @@
   background: var(--gold-accent);
   border: none;
   cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 1px 4px var(--shadow-strong);
 }
 
 .global-player-tools {
@@ -423,7 +425,7 @@
 
 .speed-btn-sm.active {
   background: var(--gold-accent);
-  color: #fff;
+  color: var(--on-gold);
   border-color: var(--gold-accent);
 }
 
@@ -474,7 +476,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 -2px 10px var(--shadow-color);
   transition: all 0.15s ease;
   z-index: 10;
 }
@@ -493,7 +495,7 @@
   z-index: 1001;
   background: var(--bg-card);
   border: 1px solid var(--gold-accent);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), 0 0 12px var(--gold-glow);
+  box-shadow: 0 4px 16px var(--shadow-strong), 0 0 12px var(--gold-glow);
   border-radius: 24px;
   padding: 8px 16px;
   display: inline-flex;
@@ -510,7 +512,7 @@
 .player-floating-restore-btn:hover {
   border-color: var(--gold-accent);
   background: var(--bg-hover);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 16px var(--gold-glow);
+  box-shadow: 0 6px 20px var(--shadow-strong), 0 0 16px var(--gold-glow);
   transform: translateY(-2px);
 }
 
@@ -658,7 +660,7 @@
   flex-direction: column;
   gap: 14px;
   margin-bottom: 24px;
-  box-shadow: 0 4px 20px var(--purple-glow, rgba(139, 92, 246, 0.15));
+  box-shadow: 0 4px 20px var(--purple-glow);
 }
 
 .video-header-bar {
@@ -684,7 +686,7 @@
 
 .video-badge {
   font-size: calc(11px * var(--font-scale));
-  background: var(--purple-glow, rgba(139, 92, 246, 0.2));
+  background: var(--purple-glow);
   color: var(--purple-accent);
   padding: 2px 8px;
   border-radius: 10px;
@@ -727,13 +729,13 @@
 
 .speed-btn.active {
   background: var(--purple-accent);
-  color: #fff;
+  color: var(--on-purple);
   border-color: var(--purple-accent);
 }
 
 .download-btn {
   background: var(--purple-accent);
-  color: #fff;
+  color: var(--on-purple);
   padding: 6px 12px;
   border-radius: 6px;
   font-size: calc(13px * var(--font-scale));
@@ -866,7 +868,7 @@
 
 .range-tab-btn.active {
   background: var(--gold-accent);
-  color: #fff;
+  color: var(--on-gold);
   border-color: var(--gold-accent);
 }
 
@@ -894,10 +896,10 @@
 
 .video-grid-btn.active {
   background: var(--purple-accent);
-  color: #fff;
+  color: var(--on-purple);
   border-color: var(--purple-accent);
   font-weight: 600;
-  box-shadow: 0 2px 8px var(--purple-glow, rgba(139, 92, 246, 0.3));
+  box-shadow: 0 2px 8px var(--purple-glow);
 }
 
 .video-grid-vol-tag {
@@ -1109,15 +1111,16 @@
 .now-playing-label {
   font-size: calc(12px * var(--font-scale));
   font-weight: 700;
-  color: var(--gold-accent);
-  background: var(--bg-card);
+  color: var(--on-gold);
+  background: var(--gold-accent);
   padding: 4px 10px;
   border-radius: 12px;
   border: 1px solid var(--gold-accent);
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  animation: pulse 1.5s infinite;
+  /* No opacity pulse: fading the whole label took its text below AA contrast
+     for half of every cycle. The player's sound-wave bars already show motion. */
 }
 
 .play-track-btn {
@@ -1133,7 +1136,7 @@
 
 .play-track-btn:hover {
   background: var(--gold-accent);
-  color: #ffffff;
+  color: var(--on-gold);
   border-color: var(--gold-accent);
 }
 
@@ -1169,7 +1172,6 @@
 
 .now-playing-label {
   font-size: calc(13px * var(--font-scale));
-  color: var(--gold-accent);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -1561,7 +1563,7 @@
 .pdf-btn-primary {
   background: var(--gold-accent);
   border: 1px solid var(--gold-accent);
-  color: #fff;
+  color: var(--on-gold);
   padding: 6px 12px;
   border-radius: 6px;
   font-size: calc(13px * var(--font-scale));
@@ -1695,7 +1697,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.65);
+  background: var(--scrim);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   z-index: 9999;
@@ -1853,49 +1855,226 @@
   margin: 0;
 }
 
-/* Theme Options Grid */
+/* Theme picker
+ *
+ * Cards carry `data-theme-preview`, which applies that theme's variables to
+ * the card itself (see themes.css), so every rule below that reads a theme
+ * variable is drawn in the card's own palette, not the active one. */
+.theme-system-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.theme-system-btn:hover {
+  border-color: var(--gold-accent);
+}
+
+.theme-system-btn.active {
+  border-color: var(--gold-accent);
+  box-shadow: 0 0 0 1px var(--gold-accent);
+}
+
+.theme-system-split {
+  display: flex;
+  flex: none;
+  width: 44px;
+  height: 30px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.theme-system-split > span {
+  flex: 1;
+  background: var(--bg-main);
+  position: relative;
+}
+
+.theme-system-split > span::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--gold-accent);
+}
+
+.theme-system-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.theme-group + .theme-group {
+  margin-top: 14px;
+}
+
+.theme-group-label {
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
 .theme-options-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
 .theme-option-btn {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 10px 8px;
-  border-radius: 10px;
-  border: 2px solid var(--border-color);
-  background: var(--bg-hover);
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  background-image: var(--bg-wash, none);
   color: var(--text-primary);
+  text-align: left;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .theme-option-btn:hover {
   border-color: var(--gold-accent);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px var(--shadow-color);
 }
 
 .theme-option-btn.active {
   border-color: var(--gold-accent);
-  background: var(--gold-glow);
-  box-shadow: 0 0 12px var(--gold-glow);
+  box-shadow: 0 0 0 1px var(--gold-accent), 0 6px 18px var(--shadow-color);
 }
 
-.theme-icon {
-  font-size: calc(20px * var(--font-scale));
+.theme-preview {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  height: 54px;
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+}
+
+.theme-preview-side {
+  width: 26%;
+  border-radius: 4px;
+  background: var(--bg-sidebar);
+}
+
+.theme-preview-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 4px;
+  background: var(--bg-card);
+  box-shadow: 0 1px 3px var(--shadow-color);
+}
+
+.theme-preview-line {
+  height: 3px;
+  width: 70%;
+  border-radius: 2px;
+  background: var(--text-muted);
+  opacity: 0.6;
+}
+
+.theme-preview-line.strong {
+  width: 85%;
+  height: 4px;
+  background: var(--text-primary);
+  opacity: 0.85;
+}
+
+.theme-preview-pill {
+  margin-top: auto;
+  width: 40%;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--gold-accent);
+}
+
+.theme-preview-swatches {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 3px;
+}
+
+.theme-preview-swatches > i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.theme-option-text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 2px;
+  flex-wrap: wrap;
 }
 
 .theme-name {
-  font-size: calc(14px * var(--font-scale));
+  font-family: var(--font-serif);
+  font-size: calc(15px * var(--font-scale));
   font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
 }
 
-.theme-tag {
-  font-size: calc(11px * var(--font-scale));
+.theme-latin {
+  font-size: calc(10.5px * var(--font-scale));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--text-muted);
+}
+
+.theme-desc {
+  padding: 0 2px;
+  font-size: calc(11.5px * var(--font-scale));
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.theme-check {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--gold-accent);
+  color: var(--on-gold);
 }
 
 /* Font Size Stepper Control (+/-) */
@@ -2034,7 +2213,7 @@
 
 .settings-save-btn {
   background: var(--gold-accent);
-  color: #fff;
+  color: var(--on-gold);
   border: none;
   padding: 8px 20px;
   border-radius: 8px;
@@ -2085,7 +2264,7 @@
     max-width: 340px;
     min-width: 0 !important;
     transform: translateX(-100%);
-    box-shadow: 4px 0 25px rgba(0, 0, 0, 0.6);
+    box-shadow: 4px 0 25px var(--shadow-strong);
     z-index: 1000 !important;
     will-change: transform;
   }
@@ -2100,7 +2279,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.65);
+    background: var(--scrim);
     -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
     z-index: 990 !important;
@@ -2252,7 +2431,27 @@
   }
 
   .theme-options-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .theme-desc,
+  .theme-preview-pill {
+    display: none;
+  }
+
+  .theme-latin {
+    white-space: nowrap;
+    font-size: calc(9.5px * var(--font-scale));
+    letter-spacing: 0.04em;
+  }
+
+  .theme-check {
+    top: 6px;
+    right: 6px;
+    width: 16px;
+    height: 16px;
+    font-size: 10px;
   }
 }
 
@@ -2285,7 +2484,7 @@
   max-width: 340px;
   min-width: 0 !important;
   transform: translateX(-100%);
-  box-shadow: 4px 0 25px rgba(0, 0, 0, 0.6);
+  box-shadow: 4px 0 25px var(--shadow-strong);
   z-index: 1000 !important;
   will-change: transform;
 }
@@ -2300,7 +2499,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.65);
+  background: var(--scrim);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
   z-index: 990 !important;
@@ -2332,7 +2531,7 @@
 
 .route-badge-cached {
   color: var(--jade-accent);
-  background: rgba(16, 185, 129, 0.15);
+  background: color-mix(in srgb, var(--jade-accent) 15%, transparent);
   border: 1px solid var(--jade-accent);
 }
 
@@ -2345,7 +2544,7 @@
 
 .route-badge-direct {
   color: var(--purple-accent);
-  background: var(--purple-glow, rgba(139, 92, 246, 0.15));
+  background: var(--purple-glow);
   border: 1px solid var(--purple-accent);
 }
 
@@ -2425,9 +2624,9 @@
 .admin-auth-card {
   margin: 10px 0;
   padding: 10px 12px;
-  border: 1px solid rgba(212, 175, 55, 0.45);
+  border: 1px solid color-mix(in srgb, var(--gold-accent) 45%, transparent);
   border-radius: 8px;
-  background: rgba(212, 175, 55, 0.08);
+  background: color-mix(in srgb, var(--gold-accent) 8%, transparent);
 }
 
 .admin-auth-message {
@@ -2463,7 +2662,7 @@
 .admin-session-label {
   font-size: calc(13px * var(--font-scale));
   font-weight: 600;
-  color: var(--gold-accent, #d4af37);
+  color: var(--gold-accent);
 }
 
 .admin-session-expiry {
@@ -2474,7 +2673,7 @@
 .admin-logout-btn {
   margin-left: auto;
   padding: 5px 12px;
-  border: 1px solid rgba(212, 175, 55, 0.6);
+  border: 1px solid color-mix(in srgb, var(--gold-accent) 60%, transparent);
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -2483,7 +2682,7 @@
 }
 
 .admin-logout-btn:hover {
-  background: rgba(212, 175, 55, 0.15);
+  background: color-mix(in srgb, var(--gold-accent) 15%, transparent);
 }
 
 .admin-login-form {
@@ -2496,7 +2695,7 @@
 .admin-login-label {
   font-size: calc(13px * var(--font-scale));
   font-weight: 600;
-  color: var(--gold-accent, #d4af37);
+  color: var(--gold-accent);
   white-space: nowrap;
 }
 
@@ -2513,15 +2712,15 @@
 
 .admin-login-input:focus {
   outline: none;
-  border-color: var(--gold-accent, #d4af37);
+  border-color: var(--gold-accent);
 }
 
 .admin-login-btn {
   padding: 6px 14px;
   border: none;
   border-radius: 6px;
-  background: var(--gold-accent, #d4af37);
-  color: #fff;
+  background: var(--gold-accent);
+  color: var(--on-gold);
   font-size: calc(12px * var(--font-scale));
   font-weight: 600;
   cursor: pointer;
@@ -2535,7 +2734,7 @@
 .admin-login-error {
   flex: 1 1 100%;
   font-size: calc(11px * var(--font-scale));
-  color: #ff8a80;
+  color: var(--danger);
   line-height: 1.5;
 }
 
@@ -2550,7 +2749,7 @@
 .admin-security-panel {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px dashed rgba(212, 175, 55, 0.35);
+  border-top: 1px dashed color-mix(in srgb, var(--gold-accent) 35%, transparent);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2563,7 +2762,7 @@
   flex-wrap: wrap;
   font-size: calc(13px * var(--font-scale));
   font-weight: 600;
-  color: var(--gold-accent, #d4af37);
+  color: var(--gold-accent);
 }
 
 .admin-security-hint {
@@ -2588,7 +2787,7 @@
 
 .admin-secondary-btn {
   padding: 5px 10px;
-  border: 1px solid rgba(212, 175, 55, 0.55);
+  border: 1px solid color-mix(in srgb, var(--gold-accent) 55%, transparent);
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -2597,7 +2796,7 @@
 }
 
 .admin-secondary-btn:hover:not(:disabled) {
-  background: rgba(212, 175, 55, 0.15);
+  background: color-mix(in srgb, var(--gold-accent) 15%, transparent);
 }
 
 .admin-secondary-btn:disabled {
@@ -2649,8 +2848,8 @@
   font-size: calc(12px * var(--font-scale));
   padding: 6px 9px;
   border-radius: 6px;
-  background: rgba(212, 175, 55, 0.1);
-  border: 1px solid rgba(212, 175, 55, 0.3);
+  background: color-mix(in srgb, var(--gold-accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold-accent) 30%, transparent);
   overflow-wrap: anywhere;
   user-select: all;
 }
@@ -2683,8 +2882,8 @@
 .admin-success-note {
   padding: 6px 9px;
   border-radius: 6px;
-  background: rgba(46, 204, 113, 0.12);
-  border: 1px solid rgba(46, 204, 113, 0.35);
+  background: color-mix(in srgb, var(--jade-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--jade-accent) 35%, transparent);
   font-size: calc(11px * var(--font-scale));
   line-height: 1.5;
 }
@@ -2701,7 +2900,7 @@
 
 .log-sync-btn {
   background: var(--gold-accent);
-  color: #fff;
+  color: var(--on-gold);
   border: none;
   padding: 8px 16px;
   border-radius: 8px;
@@ -2722,8 +2921,8 @@
 }
 
 .log-heal-btn {
-  background: var(--purple-accent, #8b5cf6);
-  color: #fff;
+  background: var(--purple-accent);
+  color: var(--on-purple);
   border: none;
   padding: 8px 16px;
   border-radius: 8px;
@@ -2736,7 +2935,7 @@
 .log-heal-btn:hover:not(:disabled) {
   opacity: 0.9;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px var(--purple-glow, rgba(139, 92, 246, 0.3));
+  box-shadow: 0 4px 12px var(--purple-glow);
 }
 
 .log-heal-btn:disabled {
@@ -2987,7 +3186,7 @@
 
 .home-action-btn.primary {
   background: var(--gold-accent);
-  color: #111;
+  color: var(--on-gold);
   box-shadow: 0 2px 10px var(--gold-glow);
 }
 
@@ -3173,7 +3372,7 @@
 
 .division-chip:hover {
   background: var(--gold-accent);
-  color: #111;
+  color: var(--on-gold);
   border-color: var(--gold-accent);
   transform: translateY(-1px);
 }
@@ -3419,7 +3618,7 @@
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 10px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 8px 28px var(--shadow-strong);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -3449,7 +3648,7 @@
 }
 
 .sleep-menu-item.cancel {
-  color: #e06c75;
+  color: var(--danger);
   border-top: 1px solid var(--border-color);
   margin-top: 4px;
   padding-top: 9px;
@@ -3492,12 +3691,6 @@
   font-size: calc(12px * var(--font-scale));
   color: var(--text-muted);
   line-height: 1.6;
-}
-
-/* The "system" swatch has no palette of its own, so it is drawn from the two
-   appearances it switches between. */
-.theme-option-btn.system {
-  background: linear-gradient(135deg, var(--bg-hover) 0%, var(--bg-hover) 48%, var(--bg-main) 52%, var(--bg-main) 100%);
 }
 
 @media (max-width: 960px) {
@@ -3610,7 +3803,7 @@
 }
 
 .favorite-remove-btn:hover {
-  color: #e06c75;
+  color: var(--danger);
   background: var(--bg-hover);
 }
 
