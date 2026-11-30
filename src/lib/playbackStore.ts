@@ -70,7 +70,9 @@ export const DEFAULT_PLAYER_PREFS: PlayerPrefs = {
   rate: 1,
   volume: 1,
   muted: false,
-  repeat: 'all'
+  // Lectures are heard in order: after the last episode playback stops
+  // instead of wrapping back to episode 1 (the old default).
+  repeat: 'off'
 };
 
 /** The subset of the Web Storage API this module needs. */
@@ -731,9 +733,9 @@ export function nextRepeatMode(mode: RepeatMode): RepeatMode {
 
 /** Human-readable label for the repeat control. */
 export const REPEAT_LABELS: Record<RepeatMode, string> = {
-  off: '🔁 不循環',
-  one: '🔂 單集循環',
-  all: '🔁 連續播放'
+  off: '依序播放，播完本課停止',
+  one: '單集循環',
+  all: '全部循環（播完回到第 1 集）'
 };
 
 /* ------------------------------------------------------------------ *

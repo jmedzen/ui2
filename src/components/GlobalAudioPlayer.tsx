@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useAudio } from '@/context/AudioContext';
+import { buildCoursePath } from '@/lib/catalogUrl';
 import {
   REPEAT_LABELS,
   formatSleepRemaining,
@@ -60,6 +61,21 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
    */
   const [isToolsOpen, setIsToolsOpen] = useState<boolean>(false);
   const sleepWidgetRef = useRef<HTMLDivElement | null>(null);
+  /** Result of the last 🔗 press, shown briefly on the button. */
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  /** Copies a link that opens this course at this episode (/course/<id>/ep/<n>). */
+  const copyEpisodeLink = async () => {
+    if (!currentTrack) return;
+    const url = `${window.location.origin}${buildCoursePath(currentTrack.courseId, currentTrack.index + 1)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+    setTimeout(() => setCopyState('idle'), 2000);
+  };
   /** Ticks once a second so the countdown label stays live. */
   const [, forceTick] = useState<number>(0);
 
@@ -393,7 +409,9 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 title={`循環模式：${REPEAT_LABELS[repeatMode]}（點擊切換）`}
                 aria-label={`循環模式：${REPEAT_LABELS[repeatMode]}`}
               >
-                {repeatMode === 'one' ? '🔂' : '🔁'}
+                {/* Three distinct glyphs: 'off' and 'all' used to share 🔁 and
+                    differed only by colour. */}
+                {repeatMode === 'one' ? '🔂' : repeatMode === 'all' ? '🔁' : '➡️'}
               </button>
 
               <div className="sleep-timer-widget" ref={sleepWidgetRef}>
@@ -488,6 +506,19 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
             >
               ⬇️
             </a>
+
+            <button
+              type="button"
+              onClick={copyEpisodeLink}
+              className="download-btn-sm"
+              title="複製這一集的連結，可分享給他人"
+              aria-label="複製本集連結"
+            >
+              {copyState === 'copied' ? '✅' : copyState === 'failed' ? '⚠️' : '🔗'}
+            </button>
+            <span className="visually-hidden" role="status" aria-live="polite">
+              {copyState === 'copied' ? '已複製本集連結' : copyState === 'failed' ? '無法複製連結' : ''}
+            </span>
 
             <button
               onClick={toggleExpanded}

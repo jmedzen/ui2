@@ -44,6 +44,9 @@ interface CourseDetailProps {
    * episode, even when this course is already open.
    */
   focusPlayingToken?: number;
+  /** 1-based episode from a shared /course/<id>/ep/<n> link, shown once. */
+  focusEpisode?: number | null;
+  onFocusEpisodeConsumed?: () => void;
 }
 
 /**
@@ -125,7 +128,9 @@ export default function CourseDetail({
   onToggleFavorite,
   autoPlayRequest,
   onAutoPlayConsumed,
-  focusPlayingToken
+  focusPlayingToken,
+  focusEpisode,
+  onFocusEpisodeConsumed
 }: CourseDetailProps) {
   const { currentTrack, isPlaying, playTrack, togglePlay } = useAudio();
 
@@ -419,8 +424,10 @@ export default function CourseDetail({
   const filteredAudioTracks = useMemo(() => audioTracks.filter((t) => {
     const matchVol = selectedVolume === 'all' || t.volume === selectedVolume;
     const q = episodeSearch.trim().toLowerCase();
+    // A bare number also finds that episode by its position (第 120 集).
     const matchSearch = q
-      ? (t.filename.toLowerCase().includes(q) ||
+      ? ((/^\d+$/.test(q) && t.index + 1 === Number(q)) ||
+         t.filename.toLowerCase().includes(q) ||
          (t.displayName && t.displayName.toLowerCase().includes(q)) ||
          (t.volume && t.volume.toLowerCase().includes(q)))
       : true;
@@ -521,6 +528,17 @@ export default function CourseDetail({
     revealEpisode(jumpTarget.index);
   }, [focusPlayingToken, jumpTarget, revealEpisode]);
 
+  // A shared episode link: show that episode once the list has loaded.
+  useEffect(() => {
+    if (!focusEpisode || audioTracks.length === 0) return;
+    const target = audioTracks.find((t) => t.index === focusEpisode - 1);
+    onFocusEpisodeConsumed?.();
+    if (!target) return;
+    // A one-shot response to the link, consumed above.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    revealEpisode(target.index);
+  }, [focusEpisode, audioTracks, revealEpisode, onFocusEpisodeConsumed]);
+
   const loadMoreRef = useRef<HTMLLIElement | null>(null);
   const loadMore = useCallback(() => {
     setVisibleCount((n) => n + EPISODE_BATCH_SIZE);
@@ -599,7 +617,8 @@ export default function CourseDetail({
           </div>
         </div>
 
-        <h1 className="course-title">{course.name}</h1>
+        {/* Focus target when a course opens, so screen readers announce it. */}
+        <h1 className="course-title" id="course-title" tabIndex={-1}>{course.name}</h1>
 
         <div className="course-meta-tags">
           <span className="meta-tag teacher">主講：玅境長老</span>

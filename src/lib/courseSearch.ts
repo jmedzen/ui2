@@ -24,3 +24,24 @@ export function courseMatchesQuery(course: CourseItem, query: string): boolean {
     .join('\u0000');
   return terms.every((term) => haystack.includes(term));
 }
+
+/**
+ * Orders matches so the course the reader most likely means comes first:
+ * an exact title, then titles that start with the query, then titles that
+ * contain it, then matches only in other fields. Ties keep catalog order.
+ */
+export function rankCourseMatches(courses: CourseItem[], query: string): CourseItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return courses;
+  const score = (c: CourseItem) => {
+    const name = String(c.name || '').toLowerCase();
+    if (name === q) return 0;
+    if (name.startsWith(q)) return 1;
+    if (name.includes(q)) return 2;
+    return 3;
+  };
+  return courses
+    .map((course, i) => ({ course, i, s: score(course) }))
+    .sort((a, b) => a.s - b.s || a.i - b.i)
+    .map((entry) => entry.course);
+}

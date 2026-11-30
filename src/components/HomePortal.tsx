@@ -15,7 +15,7 @@ import {
   DAILY_PICK_COUNT
 } from '@/lib/dailyPicks';
 import { useIsHydrated, useDayIndex } from '@/lib/useDailyPicks';
-import { courseMatchesQuery } from '@/lib/courseSearch';
+import { courseMatchesQuery, rankCourseMatches } from '@/lib/courseSearch';
 
 /** How many matches the home page search lists before pointing to the tree. */
 const HOME_SEARCH_LIMIT = 8;
@@ -184,8 +184,28 @@ export default function HomePortal({
   const homeMatches = useMemo(() => {
     const q = deferredHomeQuery.trim();
     if (!q) return null;
-    return courses.filter((c) => courseMatchesQuery(c, q));
+    return rankCourseMatches(courses.filter((c) => courseMatchesQuery(c, q)), q);
   }, [courses, deferredHomeQuery]);
+  /** Highlighted result for ↑ ↓ and Enter, -1 for none. */
+  const [activeMatch, setActiveMatch] = useState<number>(-1);
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const list = homeMatches?.slice(0, HOME_SEARCH_LIMIT) ?? [];
+    if (list.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveMatch((i) => (i + 1) % list.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveMatch((i) => (i <= 0 ? list.length - 1 : i - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      onSelectCourse(list[activeMatch >= 0 ? activeMatch : 0]);
+    } else if (e.key === 'Escape') {
+      setHomeQuery('');
+      setActiveMatch(-1);
+    }
+  };
 
   const totalCourses = courses.length;
   const totalAudioCourses = useMemo(() => courses.filter((c) => Boolean(c.audio_path)).length, [courses]);
@@ -234,93 +254,8 @@ export default function HomePortal({
         </section>
       )}
 
-      {/* Hero Welcome Banner */}
-      {hasCatalog && (
-      <section className="home-hero-card">
-        <div className="home-hero-badge">
-          <span className="home-hero-flower">🌸</span>
-          <span className="home-hero-tag">妙境法軒 · 典藏總覽</span>
-        </div>
-
-        <h1 className="home-hero-title">玅境長老經典講記典藏庫</h1>
-
-        <p className="home-hero-subtitle">
-          弘揚佛陀大乘第一義諦正法 · 宣演般若空性與瑜伽止觀 · 永續清淨法音無償流通
-        </p>
-
-        <p className="home-hero-intro">
-          本站彙整法雲資訊網（<a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer" className="copyright-link">fayun.org</a>）珍藏之玅境長老歷年講經開示，收錄完整原始音訊、影音講記與高清講義手稿筆記，提供十方僧俗大眾沉浸修習、止觀雙運。
-        </p>
-
-        <div className="home-search" role="search">
-          <input
-            type="search"
-            className="home-search-input"
-            placeholder={`🔍 搜尋 ${totalCourses} 門課程：經論名稱、地點、年份…`}
-            aria-label="搜尋課程"
-            value={homeQuery}
-            onChange={(e) => setHomeQuery(e.target.value)}
-          />
-          {homeMatches && (
-            <div className="home-search-results" aria-live="polite">
-              {homeMatches.length === 0 ? (
-                <p className="home-search-empty">找不到符合「{deferredHomeQuery.trim()}」的課程</p>
-              ) : (
-                <>
-                  <ul className="home-search-list">
-                    {homeMatches.slice(0, HOME_SEARCH_LIMIT).map((c) => (
-                      <li key={c.id}>
-                        <button
-                          type="button"
-                          className="home-search-item"
-                          onClick={() => onSelectCourse(c)}
-                        >
-                          <span className="home-search-name">{c.name}</span>
-                          <span className="home-search-meta">
-                            {[c.sub_menu_title, c.time, c.total_episodes ? `${c.total_episodes} 講` : '']
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  {homeMatches.length > HOME_SEARCH_LIMIT && (
-                    <p className="home-search-more">
-                      共 {homeMatches.length} 筆，以上為前 {HOME_SEARCH_LIMIT} 筆；請輸入更多關鍵字縮小範圍
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="home-hero-actions">
-          {yogaCourse && (
-            <button
-              className="home-action-btn primary"
-              onClick={() => onSelectCourse(yogaCourse)}
-              title="立即進入長老一生弘化之重心典藏《瑜伽師地論》"
-            >
-              🌟 開始研讀核心講記：《瑜伽師地論》
-            </button>
-          )}
-
-          {onOpenMobileMenu && (
-            <button
-              className="home-action-btn secondary mobile-only"
-              onClick={onOpenMobileMenu}
-              title="展開目錄檢視所有經論課程"
-            >
-              ☰ 展開 {totalCourses} 門全站目錄
-            </button>
-          )}
-        </div>
-      </section>
-      )}
-
-      {/* Continue Listening */}
+      {/* Continue Listening — first for returning readers: `/` always shows
+          the home page now, so this card is how they get back to a lecture. */}
       {hasCatalog && resumeCourse && recentProgress && (
         <section className="home-resume-card">
           <div className="resume-card-icon">⏱️</div>
@@ -377,6 +312,102 @@ export default function HomePortal({
             </button>
           </div>
         </section>
+      )}
+
+      {/* Hero Welcome Banner */}
+      {hasCatalog && (
+      <section className="home-hero-card">
+        <div className="home-hero-badge">
+          <span className="home-hero-flower">🌸</span>
+          <span className="home-hero-tag">妙境法軒 · 典藏總覽</span>
+        </div>
+
+        <h1 className="home-hero-title">玅境長老經典講記典藏庫</h1>
+
+        <p className="home-hero-subtitle">
+          弘揚佛陀大乘第一義諦正法 · 宣演般若空性與瑜伽止觀 · 永續清淨法音無償流通
+        </p>
+
+        <p className="home-hero-intro">
+          本站彙整法雲資訊網（<a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer" className="copyright-link">fayun.org</a>）珍藏之玅境長老歷年講經開示，收錄完整原始音訊、影音講記與高清講義手稿筆記，提供十方僧俗大眾沉浸修習、止觀雙運。
+        </p>
+
+        <div className="home-search" role="search">
+          <input
+            type="search"
+            className="home-search-input"
+            placeholder={`🔍 搜尋 ${totalCourses} 門課程：經論名稱、地點、年份…`}
+            aria-label="搜尋課程"
+            value={homeQuery}
+            onChange={(e) => {
+              setHomeQuery(e.target.value);
+              setActiveMatch(-1);
+            }}
+            onKeyDown={handleSearchKeyDown}
+            role="combobox"
+            aria-expanded={Boolean(homeMatches && homeMatches.length > 0)}
+            aria-controls="home-search-list"
+            aria-autocomplete="list"
+            aria-activedescendant={activeMatch >= 0 ? `home-match-${activeMatch}` : undefined}
+          />
+          {homeMatches && (
+            <div className="home-search-results" aria-live="polite">
+              {homeMatches.length === 0 ? (
+                <p className="home-search-empty">找不到符合「{deferredHomeQuery.trim()}」的課程</p>
+              ) : (
+                <>
+                  <ul className="home-search-list" id="home-search-list" role="listbox" aria-label="搜尋結果">
+                    {homeMatches.slice(0, HOME_SEARCH_LIMIT).map((c, i) => (
+                      <li key={c.id} id={`home-match-${i}`} role="option" aria-selected={i === activeMatch}>
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          className={`home-search-item ${i === activeMatch ? 'active' : ''}`}
+                          onClick={() => onSelectCourse(c)}
+                        >
+                          <span className="home-search-name">{c.name}</span>
+                          <span className="home-search-meta">
+                            {[c.sub_menu_title, c.time, c.total_episodes ? `${c.total_episodes} 講` : '']
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {homeMatches.length > HOME_SEARCH_LIMIT && (
+                    <p className="home-search-more">
+                      共 {homeMatches.length} 筆，以上為最相關的 {HOME_SEARCH_LIMIT} 筆；可再加關鍵字縮小範圍，或在左側目錄搜尋看全部
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="home-hero-actions">
+          {yogaCourse && (
+            <button
+              className="home-action-btn primary"
+              onClick={() => onSelectCourse(yogaCourse)}
+              title="立即進入長老一生弘化之重心典藏《瑜伽師地論》"
+            >
+              🌟 開始研讀核心講記：《瑜伽師地論》
+            </button>
+          )}
+
+          {onOpenMobileMenu && (
+            <button
+              className="home-action-btn secondary mobile-only"
+              onClick={onOpenMobileMenu}
+              title="展開目錄檢視所有經論課程"
+            >
+              ☰ 展開 {totalCourses} 門全站目錄
+            </button>
+          )}
+        </div>
+      </section>
       )}
 
       {/* Realtime Archive Stats Grid */}

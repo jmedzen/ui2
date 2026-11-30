@@ -162,7 +162,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
    * server's defaults and the client's stored values.
    */
   const [resumeAt, setResumeAt] = useState<number>(0);
-  const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
   const [sleepTimer, setSleepTimer] = useState<SleepTimerState>({ endsAt: null, endOfEpisode: false });
 
   /**
