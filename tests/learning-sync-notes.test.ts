@@ -1,0 +1,173 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
+import { DatabaseSync } from 'node:sqlite';
+
+import type { D1Database, D1PreparedStatement } from '@/lib/platform';
+import { POST as syncPost } from '@/app/api/sync/route';
+import { POST as statsPost } from '@/app/api/stats/route';
+import { generateSyncCode, isValidSyncCode, normalizeSyncCode } from '@/lib/syncCode';
+import { hashData } from '@/lib/learningSync';
+import {
+  NOTES_KEY,
+  addNote,
+  deleteNote,
+  notesForCourse,
+  notesToMarkdown,
+  readNoteMap,
+  updateNoteText
+} from '@/lib/studyNotes';
+import { mergeLearningValue } from '@/lib/learningBackup';
+import type { SafeStorage } from '@/lib/playbackStore';
+
+const CONTEXT = Symbol.for('__cloudflare-context__');
+
+function fakeD1(db: DatabaseSync): D1Database {
+  const prepare = (query: string, params: unknown[] = []): D1PreparedStatement => ({
+    bind: (...values: unknown[]) => prepare(query, values),
+    first: async <T>() => (db.prepare(query).get(...(params as never[])) as T | undefined) ?? null,
+    all: async <T>() => ({ results: db.prepare(query).all(...(params as never[])) as T[] }),
+    run: async () => {
+      const r = db.prepare(query).run(...(params as never[]));
+      return { meta: { changes: Number(r.changes) } };
+    }
+  });
+  return { prepare: (q) => prepare(q), batch: async () => [] };
+}
+
+function withD1<T>(fn: (db: DatabaseSync) => Promise<T>): Promise<T> {
+  const db = new DatabaseSync(':memory:');
+  for (const file of ['0005_usage_stats.sql', '0006_learning_sync.sql']) {
+    db.exec(fs.readFileSync(path.join(process.cwd(), 'migrations', file), 'utf-8'));
+  }
+  const g = globalThis as Record<symbol, unknown>;
+  g[CONTEXT] = { env: { DB: fakeD1(db) } };
+  return fn(db).finally(() => {
+    delete g[CONTEXT];
+    db.close();
+  });
+}
+
+function post(body: unknown): Request {
+  return new Request('https://ui2.example/api/sync', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+}
+
+test('sync codes: generated codes validate, typed codes are normalised', () => {
+  for (let i = 0; i < 50; i += 1) assert.ok(isValidSyncCode(generateSyncCode()));
+  assert.equal(normalizeSyncCode('abcd efgh jkmn pqrs'), 'ABCD-EFGH-JKMN-PQRS');
+  assert.ok(!isValidSyncCode('ABCD-EFGH-JKMN-PQR0'), '0 is not in the alphabet');
+});
+
+test('sync route: create, pull, compare-and-swap, delete', async () => {
+  await withD1(async (db) => {
+    const code = generateSyncCode();
+    let res = await syncPost(post({ op: 'pull', code }));
+    assert.deepEqual(await res.json(), { exists: false });
+
+    res = await syncPost(post({ op: 'push', code, data: { fayun_progress_v1: '{}' } }));
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).version, 1);
+
+    const row = db.prepare('SELECT id FROM sync_vault').get() as { id: string };
+    assert.ok(!row.id.includes(code.slice(0, 4)), 'the code itself is not stored');
+
+    res = await syncPost(post({ op: 'pull', code }));
+    const pulled = await res.json();
+    assert.equal(pulled.exists, true);
+    assert.deepEqual(pulled.data, { fayun_progress_v1: '{}' });
+
+    // Stale version: refused.
+    res = await syncPost(post({ op: 'push', code, data: { fayun_x: '1' }, version: 0 }));
+    assert.equal(res.status, 409);
+
+    // Right version but too soon after the last write.
+    res = await syncPost(post({ op: 'push', code, data: { fayun_x: '1' }, version: 1 }));
+    assert.equal(res.status, 429);
+    db.prepare('UPDATE sync_vault SET updated_at = 0').run();
+    res = await syncPost(post({ op: 'push', code, data: { fayun_x: '1' }, version: 1 }));
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).version, 2);
+
+    res = await syncPost(post({ op: 'push', code, data: { evil: '1' }, version: 2 }));
+    assert.equal(res.status, 400, 'only fayun_ keys');
+
+    res = await syncPost(post({ op: 'delete', code }));
+    assert.equal(res.status, 200);
+    assert.equal((db.prepare('SELECT COUNT(*) AS n FROM sync_vault').get() as { n: number }).n, 0);
+
+    res = await syncPost(post({ op: 'pull', code: 'nope' }));
+    assert.equal(res.status, 400);
+  });
+});
+
+test('sync route without D1 answers 503', async () => {
+  const res = await syncPost(post({ op: 'pull', code: generateSyncCode() }));
+  assert.equal(res.status, 503);
+});
+
+test('stats route counts known events per day and rejects others', async () => {
+  await withD1(async (db) => {
+    const send = (e: unknown) =>
+      statsPost(new Request('https://ui2.example/api/stats', { method: 'POST', body: JSON.stringify({ e }) }));
+    assert.equal((await send('visit')).status, 204);
+    assert.equal((await send('visit')).status, 204);
+    assert.equal((await send('resume_home')).status, 204);
+    assert.equal((await send('bogus')).status, 400);
+    const rows = db.prepare('SELECT event, count FROM usage_daily ORDER BY event').all() as { event: string; count: number }[];
+    assert.deepEqual(rows.map((r) => [r.event, r.count]), [['resume_home', 1], ['visit', 2]]);
+    const cross = await statsPost(
+      new Request('https://ui2.example/api/stats', {
+        method: 'POST',
+        headers: { 'sec-fetch-site': 'cross-site' },
+        body: JSON.stringify({ e: 'visit' })
+      })
+    );
+    assert.equal(cross.status, 403);
+  });
+});
+
+test('hashData is order-independent and change-sensitive', () => {
+  assert.equal(hashData({ a: '1', b: '2' }), hashData({ b: '2', a: '1' }));
+  assert.notEqual(hashData({ a: '1' }), hashData({ a: '2' }));
+});
+
+function memoryStorage(): SafeStorage {
+  const data: Record<string, string> = {};
+  return {
+    getItem: (k) => (k in data ? data[k] : null),
+    setItem: (k, v) => {
+      data[k] = v;
+    }
+  };
+}
+
+test('notes: add, edit, delete leaves a tombstone, markdown export', () => {
+  const s = memoryStorage();
+  const a = addNote({ courseId: 5, courseName: '金剛經', episode: '02.mp3', episodeIndex: 1, t: 125.7, text: '無住生心' }, s, 1000);
+  addNote({ courseId: 5, courseName: '金剛經', episode: '01.mp3', episodeIndex: 0, t: 30, text: '' }, s, 2000);
+  updateNoteText(a.id, '應無所住而生其心', s, 3000);
+  let map = readNoteMap(s);
+  assert.equal(map[a.id].text, '應無所住而生其心');
+  assert.equal(map[a.id].t, 125);
+  const ordered = notesForCourse(Object.values(map), 5);
+  assert.deepEqual(ordered.map((n) => n.episodeIndex), [0, 1]);
+  const md = notesToMarkdown(Object.values(map));
+  assert.match(md, /## 金剛經/);
+  assert.match(md, /\*\*2:05\*\*　應無所住而生其心/);
+  assert.match(md, /（書籤）/);
+
+  deleteNote(a.id, s, 4000);
+  map = readNoteMap(s);
+  assert.equal(map[a.id].deleted, true);
+  assert.equal(map[a.id].text, '');
+
+  // A sync with an older copy of the note does not bring it back.
+  const older = JSON.stringify({ [a.id]: { ...map[a.id], deleted: false, text: 'old', at: 3000 } });
+  const merged = JSON.parse(mergeLearningValue(NOTES_KEY, s.getItem(NOTES_KEY), older) as string);
+  assert.equal(merged[a.id].deleted, true);
+});

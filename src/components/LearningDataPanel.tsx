@@ -11,6 +11,8 @@ import {
   requestPersistentStorage
 } from '@/lib/learningBackup';
 import { trackEvent } from '@/lib/usageStats';
+import { getNotesSnapshot, notesToMarkdown } from '@/lib/studyNotes';
+import { downloadText } from './NotesTab';
 
 /**
  * 「學習紀錄」 in the settings dialog: download a backup file, restore one,
@@ -95,6 +97,20 @@ export default function LearningDataPanel({ children }: { children?: React.React
           onClick={() => fileRef.current?.click()}
         >
           ⬆️ 從備份檔還原
+        </button>
+        <button
+          type="button"
+          className="home-action-btn secondary"
+          onClick={() => {
+            const notes = getNotesSnapshot();
+            if (notes.length === 0) {
+              setNotice('還沒有任何筆記。聽講時按播放列的 🔖 就能記下時間點與心得。');
+              return;
+            }
+            downloadText(notesToMarkdown(notes), '妙境法軒-學習筆記.md');
+          }}
+        >
+          📝 匯出全部筆記
         </button>
         <input
           ref={fileRef}

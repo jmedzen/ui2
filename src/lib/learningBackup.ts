@@ -31,6 +31,7 @@ import {
   type SafeStorage
 } from './playbackStore';
 import { RECENT_COURSES_STORAGE_KEY, notifyRecentCourses, parseRecentCourseIds } from './recentCourses';
+import { notifyNotes } from './studyNotes';
 
 export const BACKUP_APP_ID = 'fayun-ui2-learning';
 export const BACKUP_FORMAT_VERSION = 1;
@@ -181,12 +182,24 @@ const MERGERS = new Map<string, Merger>([
   [COMPLETED_KEY, mergeCompleted],
   [FAVORITES_KEY, mergeFavorites],
   [RECENT_COURSES_STORAGE_KEY, mergeRecent],
-  ['fayun_video_progress_v1', (l, i) => mergeTimestampedMap(l, i, 100)]
+  ['fayun_video_progress_v1', (l, i) => mergeTimestampedMap(l, i, 100)],
+  // Notes keep tombstones (`deleted`), so a newer delete wins over an edit.
+  ['fayun_notes_v1', (l, i) => mergeTimestampedMap(l, i, 5000)],
+  ['fayun_course_meta_v1', (l, i) => mergeTimestampedMap(l, i, 400)],
+  ['fayun_pdf_pages_v1', (l, i) => mergeTimestampedMap(l, i, 500)],
+  // Counters: the larger value is the one that has seen more listening.
+  ['fayun_play_counts_v1', mergeMaxNumberMap],
+  ['fayun_listen_log_v1', mergeMaxNumberMap]
 ]);
 
 /** Lets other modules (notes, stats, …) register their merge rule. */
 export function registerLearningMerger(key: string, merger: Merger): void {
   MERGERS.set(key, merger);
+}
+
+/** Keys that carry learning records (and so take part in the sync). */
+export function syncedKeys(): string[] {
+  return [...MERGERS.keys()];
 }
 
 function isLearningKey(key: string): boolean {
@@ -304,6 +317,7 @@ export function notifyLearningDataReplaced(): void {
   replacedListeners.forEach((listener) => listener());
   notifyStoredLearningData();
   notifyRecentCourses();
+  notifyNotes();
 }
 
 /* ------------------------------------------------------------------ *

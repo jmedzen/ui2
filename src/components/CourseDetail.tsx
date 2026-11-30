@@ -23,6 +23,8 @@ import VideoPlayer from './VideoPlayer';
 import PdfViewer from './PdfViewer';
 import ListErrorState from './ListErrorState';
 import AudioTab from './AudioTab';
+import NotesTab from './NotesTab';
+import { getNotesServerSnapshot, getNotesSnapshot, subscribeNotes } from '@/lib/studyNotes';
 
 interface CourseDetailProps {
   course: CourseItem;
@@ -124,9 +126,9 @@ const videoIndexStoreFor = (courseId: number) =>
   });
 
 /** Tabs the detail pane can show; also used to validate the stored value. */
-type ActiveTab = 'audio' | 'video' | 'pdf' | 'info' | 'split' | 'study';
+type ActiveTab = 'audio' | 'video' | 'pdf' | 'info' | 'split' | 'study' | 'notes';
 
-const ACTIVE_TABS: readonly ActiveTab[] = ['audio', 'video', 'pdf', 'info', 'split', 'study'];
+const ACTIVE_TABS: readonly ActiveTab[] = ['audio', 'video', 'pdf', 'info', 'split', 'study', 'notes'];
 
 /**
  * Validates a value read back from localStorage.
@@ -156,7 +158,7 @@ export default function CourseDetail({
   onOpenCourse,
   onStartCourse
 }: CourseDetailProps) {
-  const { currentTrack, isPlaying, playTrack, togglePlay } = useAudio();
+  const { currentTrack, isPlaying, playTrack, togglePlay, seekTo } = useAudio();
 
 
   /** Episode index to scroll into view once it is rendered. */
@@ -375,6 +377,7 @@ export default function CourseDetail({
     order.push('pdf');
     if (hasStudyView) order.push('study');
     if (hasVideo && pdfTracks.length > 0) order.push('split');
+    order.push('notes');
     order.push('info');
     const i = order.indexOf(activeTab);
     let next: ActiveTab | null = null;
@@ -496,6 +499,9 @@ export default function CourseDetail({
     getCourseCompletedServerSnapshot
   );
 
+  const allNotes = useSyncExternalStore(subscribeNotes, getNotesSnapshot, getNotesServerSnapshot);
+  const noteCount = useMemo(() => allNotes.filter((n) => n.courseId === course.id).length, [allNotes, course.id]);
+
   /** Course-level progress: 「已聽完 12 / 40 集」 and the one-tap next step. */
   const episodeKeys = useMemo(
     () => audioTracks.map((t) => t.displayName || t.filename),
@@ -556,6 +562,7 @@ export default function CourseDetail({
         currentTrack?.courseId === course.id &&
         currentTrack.filename === (track.displayName || track.filename)
       ) {
+        if (position > 0) seekTo(position);
         if (!isPlaying) togglePlay();
       } else {
         playTrack(
@@ -573,7 +580,7 @@ export default function CourseDetail({
       }
       setPendingScrollIndex(index);
     },
-    [audioTracks, currentTrack, course.id, course.name, isPlaying, playTrack, togglePlay]
+    [audioTracks, currentTrack, course.id, course.name, isPlaying, playTrack, togglePlay, seekTo]
   );
 
   const filteredAudioTracks = useMemo(() => audioTracks.filter((t) => {
@@ -1020,6 +1027,17 @@ export default function CourseDetail({
             </button>
           )}
           <button
+            className={`tab-btn ${activeTab === 'notes' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'notes'}
+            onClick={() => handleTabClick('notes')}
+            id="course-tab-notes"
+            aria-controls="course-tabpanel"
+            tabIndex={activeTab === 'notes' ? 0 : -1}
+          >
+            🔖 我的筆記{noteCount > 0 ? ` (${noteCount})` : ''}
+          </button>
+          <button
             className={`tab-btn ${activeTab === 'info' ? 'active' : ''}`}
             role="tab"
             aria-selected={activeTab === 'info'}
@@ -1140,6 +1158,17 @@ export default function CourseDetail({
                 <PdfViewer pdfs={pdfTracks} courseTitle={course.name} />
               </div>
             </div>
+          )}
+
+          {activeTab === 'notes' && (
+            <NotesTab
+              courseId={course.id}
+              courseName={course.name}
+              onPlayAt={(episodeIndex, episodeKey, seconds) => {
+                const byKey = audioTracks.find((t) => (t.displayName || t.filename) === episodeKey);
+                startEpisode(byKey ? byKey.index : episodeIndex, seconds);
+              }}
+            />
           )}
 
           {/* 5. Course Archive Info Tab */}

@@ -32,6 +32,7 @@ import { pushRecentCourse } from '@/lib/recentCourses';
 import { useServiceWorker } from '@/lib/useServiceWorker';
 import { useOverlayHistory, isOverlayHistoryEntry } from '@/lib/useOverlayHistory';
 import { trackDailyVisit, trackEvent } from '@/lib/usageStats';
+import { useAutoSync } from '@/lib/useAutoSync';
 
 const THEME_STORAGE_KEY = 'fayun_theme';
 const FONT_SIZE_PX_STORAGE_KEY = 'fayun_font_size_px';
@@ -270,6 +271,8 @@ export default function Home() {
   useEffect(() => {
     trackDailyVisit();
   }, []);
+  // Cross-device sync, when the reader turned it on (audit item 7).
+  useAutoSync();
   // Initialize state immediately from bundled JSON data for 0ms load time.
   // Wrapped in useMemo so its identity is stable: the bare `(x as [] ) || []`
   // expression produced a new array reference on every render, which made any
