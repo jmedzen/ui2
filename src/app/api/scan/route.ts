@@ -13,13 +13,20 @@ import {
   runTaskScript
 } from '@/lib/serverTasks';
 import { getOptionalAdminAuth } from '@/lib/adminAuth';
+<<<<<<< HEAD
 import { appendAdminAudit } from '@/lib/adminAudit';
+=======
+import { appendAdminAudit, readRecentAuditLines } from '@/lib/adminAudit';
+>>>>>>> 53c5c339fe87f9103e552963a9fa87f1dbfe1781
 import { adminActor, authorizeAdmin, optionalAdmin } from '@/lib/adminGate';
 import { clientKeyFor } from '@/lib/clientIp';
 import { describeSchedule, readDailyState } from '@/lib/dailyMaintenance';
 import { WORKERS_UNAVAILABLE, isWorkers, workersDb } from '@/lib/platform';
+<<<<<<< HEAD
 import { SCAN_TASK as WORKERS_SCAN_TASK, taskStatus } from '@/lib/maintenance/runner';
 import { nudgeWorkersTask, startWorkersTask, workersLogText } from '@/lib/maintenance/workers';
+=======
+>>>>>>> 53c5c339fe87f9103e552963a9fa87f1dbfe1781
 import { countWorkersCourses, readCatalogGeneratedAt } from '@/lib/workersCatalog';
 
 /**
@@ -38,9 +45,15 @@ function newRunId(): string {
 export const dynamic = 'force-dynamic';
 
 /**
+<<<<<<< HEAD
  * Workers build: status from D1 (migration stage 4). A signed-in admin's poll
  * also advances the active batch run, so a run started from the panel keeps
  * going while the panel is open.
+=======
+ * Workers build: no scanner, lock file or scan log exists yet (stage 4 brings
+ * them back on D1). A signed-in admin sees the audit trail in the log window
+ * instead, which also confirms that Access sign-in and auditing work.
+>>>>>>> 53c5c339fe87f9103e552963a9fa87f1dbfe1781
  */
 async function getWorkersStatus(request: Request): Promise<NextResponse> {
   const admin = await optionalAdmin(request);
@@ -48,6 +61,7 @@ async function getWorkersStatus(request: Request): Promise<NextResponse> {
   let totalCourses = 0;
   let lastScan: string | null = null;
   let recentLogs: string | undefined;
+<<<<<<< HEAD
   let isRunning = false;
   let lastRun = null;
   try {
@@ -61,20 +75,37 @@ async function getWorkersStatus(request: Request): Promise<NextResponse> {
         recentLogs = await workersLogText(db, status);
         nudgeWorkersTask(db, status);
       }
+=======
+  try {
+    totalCourses = await countWorkersCourses();
+    lastScan = await readCatalogGeneratedAt();
+    if (admin && db) {
+      recentLogs = (await readRecentAuditLines(db)) || '（尚無管理紀錄）';
+>>>>>>> 53c5c339fe87f9103e552963a9fa87f1dbfe1781
     }
   } catch (error: unknown) {
     console.error('[API/Scan] D1 error:', error);
   }
   return NextResponse.json({
     status: 'active',
+<<<<<<< HEAD
     schedule: '每日排程將於 Cloudflare 版本的下一階段啟用',
     dailyMaintenance: null,
     isRunning,
+=======
+    schedule: '每日排程將於 Cloudflare 版本的後續階段啟用',
+    dailyMaintenance: null,
+    isRunning: false,
+>>>>>>> 53c5c339fe87f9103e552963a9fa87f1dbfe1781
     lastScan,
     totalCourses,
     recentLogs,
     logsRestricted: !admin,
+<<<<<<< HEAD
     lastRun
+=======
+    lastRun: null
+>>>>>>> 53c5c339fe87f9103e552963a9fa87f1dbfe1781
   }, { headers: NO_STORE });
 }
 
@@ -121,15 +152,20 @@ export async function POST(request: Request): Promise<NextResponse> {
       via: auth.via,
       actor: auth.via === 'access' ? adminActor(auth) : undefined,
       ip: clientKeyFor(request),
-      result: 'authorized'
+      result: isWorkers() ? 'unavailable' : 'authorized'
     });
 
+<<<<<<< HEAD
     // Workers build: the scanner runs as a D1-backed batch job.
     if (isWorkers()) {
       const db = workersDb();
       if (!db) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503 });
       return startWorkersTask(db, WORKERS_SCAN_TASK, auth.via === 'access' ? adminActor(auth) : null);
     }
+=======
+    // Workers build: the TypeScript scanner arrives in migration stage 4.
+    if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503 });
+>>>>>>> 53c5c339fe87f9103e552963a9fa87f1dbfe1781
 
     const lock = acquireScanLock();
     if (!lock.ok) {

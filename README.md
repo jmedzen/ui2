@@ -232,7 +232,11 @@ docker run -d -p 8410:8410 -v $(pwd)/data:/app/data --name ui2 ui2:latest
 專案正逐步遷移到 Cloudflare Workers（OpenNext 轉接，Workers Free 方案）。正式網站在切換前仍由 Docker 服務。
 同一份程式碼會依執行環境分流（`src/lib/platform.ts` 的 `isWorkers()`），所以 Docker 版的行為不變。
 
+<<<<<<< HEAD
 目前進度（階段 4）：Workers 版可以瀏覽、播放、看講義，媒體以 R2 快取，管理員以 Cloudflare Access 登入，掃描與修復以 D1 分批工作執行。
+=======
+目前進度（階段 3）：Workers 版可以瀏覽、播放、看講義，媒體以 R2 快取，管理員以 Cloudflare Access 登入。
+>>>>>>> 53c5c339fe87f9103e552963a9fa87f1dbfe1781
 
 | 功能 | Workers 版 |
 | --- | --- |
@@ -243,8 +247,12 @@ docker run -d -p 8410:8410 -v $(pwd)/data:/app/data --name ui2 ui2:latest
 | 管理寫入 | 與 Docker 版相同的 CSRF 與來源檢查；Access Service Token 相當於 `TASK_API_TOKEN`，可觸發維護但不能改網站網址 |
 | 網站網址 | 由 `wrangler.jsonc` 的 `SITE_URL` 固定，設定面板唯讀 |
 | 稽核紀錄 | 存 D1 `admin_audit`（`migrations/0003_admin_audit.sql`），保留 180 天；登入的管理員在紀錄視窗看得到 |
+<<<<<<< HEAD
 | 掃描、修復 | `src/lib/maintenance/`：`scan_fayun.py`、`auto_heal_catalog.py` 的 TypeScript 版。每批最多 35 個對 fayun.org 的請求，進度、鎖、暫存與紀錄存 D1（`migrations/0004_maintenance.sql`）。修復時一門課跨批次也能接續（已取得的回應會快取重播）；整輪完成才一次寫入目錄，並保留前一版快照可回復。`tests/maintenance-parity.test.ts` 以同一份目錄與模擬回應比對 Python 與 TypeScript 的輸出 |
 | 分批推進 | 開始時先跑第一批；之後由管理員開著的紀錄視窗輪詢推進，或呼叫 `POST /api/tasks/step`（Access Service Token）。階段 5 改由 Cron 推進 |
+=======
+| 掃描、修復 | 驗證通過後仍回應 503「尚未啟用」（階段 4 改寫成分批工作） |
+>>>>>>> 53c5c339fe87f9103e552963a9fa87f1dbfe1781
 
 **設定 Access**：在 Zero Trust 建立 Self-hosted 應用程式，只保護 `/admin/` 路徑（`/admin/access` 是登入入口，登入後導回首頁並打開設定面板），
 允許名單放管理員 Email。其他 API 不要放進 Access 應用程式，否則匿名訪客會被導向登入頁；它們由 Worker 自行驗證 cookie。

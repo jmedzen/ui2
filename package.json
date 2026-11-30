@@ -1,6 +1,10 @@
 {
   "name": "ui2",
+<<<<<<< HEAD
   "version": "2.15.0",
+=======
+  "version": "2.14.0",
+>>>>>>> 53c5c339fe87f9103e552963a9fa87f1dbfe1781
   "private": true,
   "engines": {
     "node": ">=24 <25",
