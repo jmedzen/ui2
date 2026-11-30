@@ -433,6 +433,7 @@ export default function HomePortal({
                           onClick={() => onSelectCourse(c)}
                         >
                           {c.name}
+                          {c.time ? ` · ${c.time}` : ''}
                         </button>
                       ))}
                     </p>
