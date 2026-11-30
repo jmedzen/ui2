@@ -4477,3 +4477,38 @@ button.now-playing-label {
   padding: 16px;
   color: var(--text-secondary);
 }
+
+/* Screen-reader-only text (status announcements). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+button.download-btn-sm {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.home-search-item.active {
+  background: var(--bg-hover);
+  outline: 2px solid var(--gold-accent);
+  outline-offset: -2px;
+}
+
+/* Phones: the long introduction pushed search and the shortcuts below the
+   fold; two lines are enough to set the tone. */
+@media (max-width: 960px) {
+  .home-hero-intro {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
