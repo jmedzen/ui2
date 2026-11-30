@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useAudio } from '@/context/AudioContext';
+import { buildCoursePath } from '@/lib/catalogUrl';
 import {
   REPEAT_LABELS,
   RATE_PRESETS,
@@ -57,6 +58,17 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
   } = useAudio();
 
   const [hoverTime, setHoverTime] = useState<number | null>(null);
+  /**
+   * Position under the finger while the progress slider is dragged. The seek
+   * happens on release: seeking on every step made iPhones re-buffer over and
+   * over during a drag.
+   */
+  const [dragTime, setDragTime] = useState<number | null>(null);
+  const commitDrag = () => {
+    if (dragTime === null) return;
+    seekTo(dragTime);
+    setDragTime(null);
+  };
   const [hoverPos, setHoverPos] = useState<number>(0);
   const [isSleepMenuOpen, setIsSleepMenuOpen] = useState<boolean>(false);
   /**
@@ -67,6 +79,21 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
    */
   const [isToolsOpen, setIsToolsOpen] = useState<boolean>(false);
   const sleepWidgetRef = useRef<HTMLDivElement | null>(null);
+  /** Result of the last 🔗 press, shown briefly on the button. */
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  /** Copies a link that opens this course at this episode (/course/<id>/ep/<n>). */
+  const copyEpisodeLink = async () => {
+    if (!currentTrack) return;
+    const url = `${window.location.origin}${buildCoursePath(currentTrack.courseId, currentTrack.index + 1)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+    setTimeout(() => setCopyState('idle'), 2000);
+  };
   /** Ticks once a second so the countdown label stays live. */
   const [, forceTick] = useState<number>(0);
 
@@ -182,6 +209,17 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
     <>
       {/* Compact Floating Restore Trigger when Minimized */}
       {!isExpanded && (
+        <div className="player-floating-group">
+        {/* Pause / resume without opening the bar again. */}
+        <button
+          type="button"
+          className="player-floating-toggle-btn"
+          onClick={togglePlay}
+          aria-label={isPlaying ? '暫停播放' : '繼續播放'}
+          title={isPlaying ? '暫停' : '繼續播放'}
+        >
+          {isPlaying ? '⏸' : '▶'}
+        </button>
         <button
           className="player-floating-restore-btn"
           onClick={toggleExpanded}
@@ -197,6 +235,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
           <span className="fab-label">{isPlaying ? '播放中' : '播放器'}</span>
           <span className="fab-arrow">▲</span>
         </button>
+        </div>
       )}
 
       {/* Main Persistent Bottom Player Bar */}
@@ -363,7 +402,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
             </div>
 
             <div className="progress-row">
-              <span className="time-text">{formatTime(currentTime)}</span>
+              <span className="time-text">{formatTime(dragTime ?? currentTime)}</span>
               <div
                 className="slider-wrapper"
                 onMouseMove={handleSliderMouseMove}
@@ -381,10 +420,14 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                   type="range"
                   min={0}
                   max={duration || 100}
-                  value={currentTime}
+                  value={dragTime ?? currentTime}
                   aria-label="播放進度"
-                  aria-valuetext={`${formatTime(currentTime)} / ${formatTime(duration)}`}
-                  onChange={(e) => seekTo(parseFloat(e.target.value))}
+                  aria-valuetext={`${formatTime(dragTime ?? currentTime)} / ${formatTime(duration)}`}
+                  onChange={(e) => setDragTime(parseFloat(e.target.value))}
+                  onPointerUp={commitDrag}
+                  onTouchEnd={commitDrag}
+                  onKeyUp={commitDrag}
+                  onBlur={commitDrag}
                   className="progress-slider"
                 />
               </div>
@@ -461,7 +504,9 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 title={`循環模式：${REPEAT_LABELS[repeatMode]}（點擊切換）`}
                 aria-label={`循環模式：${REPEAT_LABELS[repeatMode]}`}
               >
-                {repeatMode === 'one' ? '🔂' : '🔁'}
+                {/* Three distinct glyphs: 'off' and 'all' used to share 🔁 and
+                    differed only by colour. */}
+                {repeatMode === 'one' ? '🔂' : repeatMode === 'all' ? '🔁' : '➡️'}
               </button>
 
               <div className="sleep-timer-widget" ref={sleepWidgetRef}>
@@ -556,6 +601,19 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
             >
               ⬇️
             </a>
+
+            <button
+              type="button"
+              onClick={copyEpisodeLink}
+              className="download-btn-sm"
+              title="複製這一集的連結，可分享給他人"
+              aria-label="複製本集連結"
+            >
+              {copyState === 'copied' ? '✅' : copyState === 'failed' ? '⚠️' : '🔗'}
+            </button>
+            <span className="visually-hidden" role="status" aria-live="polite">
+              {copyState === 'copied' ? '已複製本集連結' : copyState === 'failed' ? '無法複製連結' : ''}
+            </span>
 
             <button
               onClick={toggleExpanded}

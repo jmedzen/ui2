@@ -44,6 +44,9 @@ interface CourseDetailProps {
    * episode, even when this course is already open.
    */
   focusPlayingToken?: number;
+  /** 1-based episode from a shared /course/<id>/ep/<n> link, shown once. */
+  focusEpisode?: number | null;
+  onFocusEpisodeConsumed?: () => void;
 }
 
 /**
@@ -125,7 +128,9 @@ export default function CourseDetail({
   onToggleFavorite,
   autoPlayRequest,
   onAutoPlayConsumed,
-  focusPlayingToken
+  focusPlayingToken,
+  focusEpisode,
+  onFocusEpisodeConsumed
 }: CourseDetailProps) {
   const { currentTrack, isPlaying, playTrack, togglePlay } = useAudio();
 
@@ -330,6 +335,28 @@ export default function CourseDetail({
     setActiveTab(tab);
   };
 
+  /**
+   * ← → Home End move between the course tabs (the WAI tabs pattern): only
+   * the selected tab is in the Tab order, the arrows pick the others.
+   */
+  const handleTabListKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const order: ActiveTab[] = ['audio'];
+    if (hasVideo) order.push('video');
+    order.push('pdf');
+    if (hasVideo && pdfTracks.length > 0) order.push('split');
+    order.push('info');
+    const i = order.indexOf(activeTab);
+    let next: ActiveTab | null = null;
+    if (e.key === 'ArrowRight') next = order[(i + 1) % order.length];
+    else if (e.key === 'ArrowLeft') next = order[(i - 1 + order.length) % order.length];
+    else if (e.key === 'Home') next = order[0];
+    else if (e.key === 'End') next = order[order.length - 1];
+    if (!next) return;
+    e.preventDefault();
+    handleTabClick(next);
+    requestAnimationFrame(() => document.getElementById(`course-tab-${next}`)?.focus());
+  };
+
   const handleVideoSelect = (idx: number) => {
     if (idx >= 0 && idx < videoTracks.length) {
       // The persistence effect watches `currentVideoIndex` and writes it, so no
@@ -419,8 +446,10 @@ export default function CourseDetail({
   const filteredAudioTracks = useMemo(() => audioTracks.filter((t) => {
     const matchVol = selectedVolume === 'all' || t.volume === selectedVolume;
     const q = episodeSearch.trim().toLowerCase();
+    // A bare number also finds that episode by its position (第 120 集).
     const matchSearch = q
-      ? (t.filename.toLowerCase().includes(q) ||
+      ? ((/^\d+$/.test(q) && t.index + 1 === Number(q)) ||
+         t.filename.toLowerCase().includes(q) ||
          (t.displayName && t.displayName.toLowerCase().includes(q)) ||
          (t.volume && t.volume.toLowerCase().includes(q)))
       : true;
@@ -521,6 +550,17 @@ export default function CourseDetail({
     revealEpisode(jumpTarget.index);
   }, [focusPlayingToken, jumpTarget, revealEpisode]);
 
+  // A shared episode link: show that episode once the list has loaded.
+  useEffect(() => {
+    if (!focusEpisode || audioTracks.length === 0) return;
+    const target = audioTracks.find((t) => t.index === focusEpisode - 1);
+    onFocusEpisodeConsumed?.();
+    if (!target) return;
+    // A one-shot response to the link, consumed above.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    revealEpisode(target.index);
+  }, [focusEpisode, audioTracks, revealEpisode, onFocusEpisodeConsumed]);
+
   const loadMoreRef = useRef<HTMLLIElement | null>(null);
   const loadMore = useCallback(() => {
     setVisibleCount((n) => n + EPISODE_BATCH_SIZE);
@@ -599,7 +639,8 @@ export default function CourseDetail({
           </div>
         </div>
 
-        <h1 className="course-title">{course.name}</h1>
+        {/* Focus target when a course opens, so screen readers announce it. */}
+        <h1 className="course-title" id="course-title" tabIndex={-1}>{course.name}</h1>
 
         <div className="course-meta-tags">
           <span className="meta-tag teacher">主講：玅境長老</span>
@@ -622,12 +663,20 @@ export default function CourseDetail({
 
       {/* Primary Content Area: Tabs + Display Panes */}
       <div className="shadow-card content-card">
-        <div className="tab-navigation" role="tablist" aria-label="課程內容">
+        <div
+          className="tab-navigation"
+          role="tablist"
+          aria-label="課程內容"
+          onKeyDown={handleTabListKeyDown}
+        >
           <button
             className={`tab-btn ${activeTab === 'audio' ? 'active' : ''}`}
             role="tab"
             aria-selected={activeTab === 'audio'}
             onClick={() => handleTabClick('audio')}
+            id="course-tab-audio"
+            aria-controls="course-tabpanel"
+            tabIndex={activeTab === 'audio' ? 0 : -1}
           >
             🎵 音訊錄音 ({audioTracks.length || course.total_episodes || 0})
           </button>
@@ -637,6 +686,9 @@ export default function CourseDetail({
               role="tab"
               aria-selected={activeTab === 'video'}
               onClick={() => handleTabClick('video')}
+              id="course-tab-video"
+              aria-controls="course-tabpanel"
+              tabIndex={activeTab === 'video' ? 0 : -1}
             >
               {/* Distinguish "still loading" from "loaded with 0 results": the
                   old `length || '載入中'` labelled a finished-but-empty list as
@@ -649,6 +701,9 @@ export default function CourseDetail({
             role="tab"
             aria-selected={activeTab === 'pdf'}
             onClick={() => handleTabClick('pdf')}
+            id="course-tab-pdf"
+            aria-controls="course-tabpanel"
+            tabIndex={activeTab === 'pdf' ? 0 : -1}
           >
             📄 筆記講義 ({pdfTracks.length})
           </button>
@@ -658,6 +713,9 @@ export default function CourseDetail({
               role="tab"
               aria-selected={activeTab === 'split'}
               onClick={() => handleTabClick('split')}
+              id="course-tab-split"
+              aria-controls="course-tabpanel"
+              tabIndex={activeTab === 'split' ? 0 : -1}
             >
               📺 影音+講義雙欄對照
             </button>
@@ -667,12 +725,20 @@ export default function CourseDetail({
             role="tab"
             aria-selected={activeTab === 'info'}
             onClick={() => handleTabClick('info')}
+            id="course-tab-info"
+            aria-controls="course-tabpanel"
+            tabIndex={activeTab === 'info' ? 0 : -1}
           >
             ℹ️ 典藏資訊
           </button>
         </div>
 
-        <div className="tab-content-pane" role="tabpanel">
+        <div
+          className="tab-content-pane"
+          role="tabpanel"
+          id="course-tabpanel"
+          aria-labelledby={`course-tab-${activeTab}`}
+        >
           {/* 1. Audio Track List Tab */}
           {activeTab === 'audio' && (
             <AudioTab
@@ -810,7 +876,7 @@ export default function CourseDetail({
                   </div>
                   <div className="info-item">
                     <span className="info-label">音訊總集數</span>
-                    <span className="info-value">{course.total_episodes} 集</span>
+                    <span className="info-value">{audioTracks.length || course.total_episodes || 0} 集</span>
                   </div>
                   <div className="info-item">
                     <span className="info-label">分類目錄</span>

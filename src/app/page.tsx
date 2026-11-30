@@ -29,10 +29,10 @@ import { buildCoursePath, currentCatalogLocation } from '@/lib/catalogUrl';
 import { createStringStore } from '@/lib/stringStore';
 import { pushRecentCourse } from '@/lib/recentCourses';
 import { useServiceWorker } from '@/lib/useServiceWorker';
+import { useOverlayHistory, isOverlayHistoryEntry } from '@/lib/useOverlayHistory';
 
 const THEME_STORAGE_KEY = 'fayun_theme';
 const FONT_SIZE_PX_STORAGE_KEY = 'fayun_font_size_px';
-const LAST_COURSE_STORAGE_KEY = 'fayun_last_selected_course_id';
 
 const MIN_FONT_SIZE_PX = 12;
 const MAX_FONT_SIZE_PX = 28;
@@ -120,6 +120,8 @@ interface MainLayoutProps {
   autoPlayRequest: AutoPlayRequest | null;
   onAutoPlayConsumed: () => void;
   focusPlayingToken: number;
+  focusEpisode: number | null;
+  onFocusEpisodeConsumed: () => void;
 }
 
 function MainLayout({
@@ -142,7 +144,9 @@ function MainLayout({
   onResume,
   autoPlayRequest,
   onAutoPlayConsumed,
-  focusPlayingToken
+  focusPlayingToken,
+  focusEpisode,
+  onFocusEpisodeConsumed
 }: MainLayoutProps) {
   const { currentTrack, isExpanded } = useAudio();
   const hasExpandedPlayer = Boolean(currentTrack && isExpanded);
@@ -205,6 +209,8 @@ function MainLayout({
             autoPlayRequest={autoPlayRequest}
             onAutoPlayConsumed={onAutoPlayConsumed}
             focusPlayingToken={focusPlayingToken}
+            focusEpisode={focusEpisode}
+            onFocusEpisodeConsumed={onFocusEpisodeConsumed}
           />
         ) : (
           <HomePortal
@@ -306,6 +312,8 @@ export default function Home() {
   const [autoPlayRequest, setAutoPlayRequest] = useState<AutoPlayRequest | null>(null);
   /** Bumped by the player's course link; the course list scrolls to the playing episode. */
   const [focusPlayingToken, setFocusPlayingToken] = useState<number>(0);
+  /** 1-based episode named by a shared /course/<id>/ep/<n> link, until shown. */
+  const [focusEpisode, setFocusEpisode] = useState<number | null>(null);
 
   // Auto-detect mobile viewport / user-agent across all browsers (including Firefox Mobile)
   useEffect(() => {
@@ -364,6 +372,13 @@ export default function Home() {
     };
   }, [isMobileSidebarOpen]);
 
+  // Back closes the phone drawer and the settings dialog before it leaves
+  // the page (Android back button, iOS back swipe).
+  const closeDrawer = useCallback(() => setIsMobileSidebarOpen(false), []);
+  const closeSettings = useCallback(() => setIsSettingsOpenState(false), []);
+  useOverlayHistory('drawer', isMobileViewport && isMobileSidebarOpen, closeDrawer);
+  useOverlayHistory('settings', isSettingsOpen, closeSettings);
+
   // Press Escape to exit Zen focus mode
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -412,29 +427,20 @@ export default function Home() {
       // Theme, font size and favorites are read through their stores, so they
       // need no restore step here; only the selection remains.
 
-      // The URL wins over the stored course: a shared link or a bookmark must
-      // open the course it names, not whatever was studied last.
+      // Only the URL opens a course. `/` always shows the home page, where
+      // 繼續上次的研讀 sits at the top (owner's choice, 2026-11-30): restoring
+      // the last course left the address bar at `/` while a course was shown,
+      // and returning readers never saw the home page.
       const fromUrl = currentCatalogLocation();
-      const savedCourseIdStr = localStorage.getItem(LAST_COURSE_STORAGE_KEY);
-      const savedTrackStr = localStorage.getItem('fayun_last_played_track');
-
-      let targetId: number | null = null;
-      if (fromUrl.courseId !== null) {
-        targetId = fromUrl.courseId;
-      } else if (savedCourseIdStr) {
-        targetId = parseInt(savedCourseIdStr, 10);
-      } else if (savedTrackStr) {
-        try {
-          const parsedTrack = JSON.parse(savedTrackStr);
-          if (parsedTrack?.currentTrack?.courseId) {
-            targetId = parsedTrack.currentTrack.courseId;
-          }
-        } catch {}
-      }
+      const targetId = fromUrl.courseId;
 
       if (targetId && !isNaN(targetId)) {
         const restoredCourse = initialCourses.find((c) => c.id === targetId);
         if (restoredCourse) {
+          // A shared episode link (/course/97/ep/12) shows that episode in the
+          // list; it does not start playing by itself (and iOS would refuse
+          // to without a tap anyway). See the last line of this block.
+          //
           // Deliberately a state write in an effect. The stored selection is an
           // external system (the URL and localStorage) and cannot be read during
           // render without desynchronising SSR from the first client paint, so
@@ -443,6 +449,7 @@ export default function Home() {
           // this runs exactly once.
           // eslint-disable-next-line react-hooks/set-state-in-effect
           setSelectedCourse(restoredCourse);
+          if (fromUrl.episode !== null) setFocusEpisode(fromUrl.episode);
         }
       }
     } catch (e) {
@@ -600,12 +607,17 @@ export default function Home() {
     setSelectedCourse(course);
     setIsMobileSidebarOpen(false);
     pushRecentCourse(course.id);
-    try {
-      localStorage.setItem(LAST_COURSE_STORAGE_KEY, String(course.id));
-    } catch (e) {
-      console.warn('Failed to save last course ID to localStorage:', e);
-    }
     pushCatalogUrl(course.id);
+    // A new course starts at its title: the pane kept the previous course's
+    // scroll position, so the new one opened half way down its list. Focus
+    // moves to the title too, so screen readers announce the new course.
+    if (typeof window !== 'undefined') {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0 });
+        document.querySelector('.main-content-wrapper')?.scrollTo({ top: 0 });
+        document.getElementById('course-title')?.focus({ preventScroll: true });
+      });
+    }
   };
 
   const handleSelectCourse = (course: CourseItem) => {
@@ -623,7 +635,14 @@ export default function Home() {
     if (typeof window === 'undefined') return;
     const next = buildCoursePath(courseId, episode);
     if (window.location.pathname + window.location.search === next) return;
-    window.history.pushState({ courseId }, '', next);
+    // Opening a course from the drawer: the drawer's own history entry (see
+    // useOverlayHistory) is replaced rather than stacked on, so Back then
+    // returns to the previous page and not to a closed drawer.
+    if (isOverlayHistoryEntry()) {
+      window.history.replaceState({ courseId }, '', next);
+    } else {
+      window.history.pushState({ courseId }, '', next);
+    }
   }, []);
 
   /**
@@ -722,12 +741,12 @@ export default function Home() {
     setIsMobileSidebarOpen(false);
     setIsZenMode(false);
     if (typeof window !== 'undefined' && window.location.pathname !== '/') {
-      window.history.pushState({ courseId: null }, '', '/');
-    }
-    try {
-      localStorage.removeItem(LAST_COURSE_STORAGE_KEY);
-    } catch (e) {
-      console.warn('Failed to clear last course in localStorage:', e);
+      // Same rule as pushCatalogUrl: replace a drawer's history entry.
+      if (isOverlayHistoryEntry()) {
+        window.history.replaceState({ courseId: null }, '', '/');
+      } else {
+        window.history.pushState({ courseId: null }, '', '/');
+      }
     }
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -815,6 +834,8 @@ export default function Home() {
           autoPlayRequest={autoPlayRequest}
           onAutoPlayConsumed={() => setAutoPlayRequest(null)}
           focusPlayingToken={focusPlayingToken}
+          focusEpisode={focusEpisode}
+          onFocusEpisodeConsumed={() => setFocusEpisode(null)}
         />
 
         {/* Settings Modal Panel */}

@@ -320,7 +320,10 @@ test('Whole-site leak hardening', async (t) => {
     assert.match(src, /if \(e\.key === 'Escape'\) setIsFullscreen\(false\);/);
     assert.match(src, /window\.addEventListener\('keydown', handleKeyDown\);/);
     assert.match(src, /window\.removeEventListener\('keydown', handleKeyDown\);/);
-    assert.match(src, /const lastCourseRef = useRef\(courseTitle\);/);
+    // v2.24.0: the per-course restore runs once per course (it also remembers
+    // the last handout); a background refresh only clamps the selection.
+    assert.match(src, /const restoredForRef = useRef<string \| null>\(null\);/);
+    assert.match(src, /setSelectedPdfIndex\(\(prev\) => \(prev < pdfs\.length \? prev : 0\)\);/);
     assert.doesNotMatch(src, /setSelectedPdfIndex\(0\);\s*\n\s*\}, \[courseTitle, pdfs\]\);/);
   });
 
