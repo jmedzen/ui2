@@ -29,6 +29,8 @@ import {
   type RepeatMode,
   type SleepTimerState
 } from '@/lib/playbackStore';
+import { requestPersistentStorage, subscribeLearningDataReplaced } from '@/lib/learningBackup';
+import { trackEvent } from '@/lib/usageStats';
 
 export interface PlayingTrack {
   courseId: number;
@@ -127,10 +129,12 @@ function seekWhenReady(audio: HTMLAudioElement, time: number, onSeek?: (t: numbe
  */
 function recordCompletedIn(ref: { current: CompletedMap }, courseId: number, filename: string) {
   const prev = ref.current;
+  const already = Boolean(prev[String(Math.trunc(courseId))]?.[filename]);
   const next = markEpisodeCompleted(prev, courseId, filename);
   if (next === prev) return;
   ref.current = next;
   saveCompletedMap(next);
+  if (!already) trackEvent('episode_complete');
 }
 
 function applyElementPlaybackRate(el: HTMLMediaElement | null, rate: number) {
@@ -176,6 +180,17 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const progressMapRef = useRef<ProgressMap>({});
   /** Finished episodes, read on mount and written when an episode ends. */
   const completedMapRef = useRef<CompletedMap>({});
+
+  // A restore or a sync merge rewrote storage: re-read it, or the next 5-second
+  // save would write this provider's older copy back over the merged one.
+  useEffect(
+    () =>
+      subscribeLearningDataReplaced(() => {
+        progressMapRef.current = readProgressMap();
+        completedMapRef.current = readCompletedMap();
+      }),
+    []
+  );
 
   /** Marks an episode as heard to the end, for the list and the home card. */
   const recordCompleted = useCallback((courseId: number, filename: string) => {
@@ -363,6 +378,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       if (next !== prev) {
         progressMapRef.current = next;
         saveProgressMap(next);
+        // Once there is something worth keeping, ask the browser not to evict it.
+        void requestPersistentStorage();
       }
       // Within the last stretch there is nothing left to resume, so the episode
       // counts as heard even when the reader stops just before the very end.

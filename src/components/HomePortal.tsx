@@ -16,6 +16,8 @@ import {
 } from '@/lib/dailyPicks';
 import { useIsHydrated, useDayIndex } from '@/lib/useDailyPicks';
 import { courseMatchesQuery, rankCourseMatches } from '@/lib/courseSearch';
+import type { FavoriteRecord } from '@/lib/playbackStore';
+import MyLearning from './MyLearning';
 
 /** How many matches the home page search lists before pointing to the tree. */
 const HOME_SEARCH_LIMIT = 8;
@@ -26,6 +28,8 @@ interface HomePortalProps {
   onOpenMobileMenu?: () => void;
   /** Resume the most recently played episode at its stored position. */
   onResume?: (course: CourseItem, filename: string, position: number, next?: boolean) => void;
+  /** The reader's favourites, listed under 我的學習. */
+  favorites?: FavoriteRecord[];
 }
 
 function formatResumeClock(seconds: number): string {
@@ -41,7 +45,8 @@ export default function HomePortal({
   courses,
   onSelectCourse,
   onOpenMobileMenu,
-  onResume
+  onResume,
+  favorites = []
 }: HomePortalProps) {
   // Find flagship courses.
   //
@@ -312,6 +317,17 @@ export default function HomePortal({
             </button>
           </div>
         </section>
+      )}
+
+      {/* Every course in progress and the favourites. */}
+      {hasCatalog && (
+        <MyLearning
+          courses={courses}
+          favorites={favorites}
+          excludeCourseId={resumeCourse?.id ?? null}
+          onSelectCourse={onSelectCourse}
+          onResume={onResume}
+        />
       )}
 
       {/* Hero Welcome Banner */}

@@ -30,6 +30,7 @@ import { createStringStore } from '@/lib/stringStore';
 import { pushRecentCourse } from '@/lib/recentCourses';
 import { useServiceWorker } from '@/lib/useServiceWorker';
 import { useOverlayHistory, isOverlayHistoryEntry } from '@/lib/useOverlayHistory';
+import { trackDailyVisit, trackEvent } from '@/lib/usageStats';
 
 const THEME_STORAGE_KEY = 'fayun_theme';
 const FONT_SIZE_PX_STORAGE_KEY = 'fayun_font_size_px';
@@ -218,6 +219,7 @@ function MainLayout({
             onSelectCourse={handleSelectCourse}
             onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
             onResume={onResume}
+            favorites={favorites}
           />
         )}
       </div>
@@ -232,6 +234,10 @@ const EDGE_SWIPE_MAX_X = 60;
 export default function Home() {
   // Registers the offline worker once the page has loaded (no-op in dev).
   const { isOfflineReady } = useServiceWorker();
+  // Anonymous: counts this device once a day, nothing else (audit item 16).
+  useEffect(() => {
+    trackDailyVisit();
+  }, []);
   // Initialize state immediately from bundled JSON data for 0ms load time.
   // Wrapped in useMemo so its identity is stable: the bare `(x as [] ) || []`
   // expression produced a new array reference on every render, which made any
@@ -652,6 +658,7 @@ export default function Home() {
    * the episode list does not exist until `CourseDetail` has discovered it.
    */
   const handleResumeFromHome = (course: CourseItem, filename: string, position: number, next?: boolean) => {
+    trackEvent('resume_home');
     setAutoPlayRequest({ filename, position, next });
     openCourse(course);
   };

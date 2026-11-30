@@ -86,6 +86,11 @@ function notify() {
   for (const listener of listeners) listener();
 }
 
+/** Re-reads storage for every subscriber (after a restore or a sync merge). */
+export function notifyRecentCourses(): void {
+  notify();
+}
+
 /**
  * Records a course as most-recently-studied and persists the result.
  *

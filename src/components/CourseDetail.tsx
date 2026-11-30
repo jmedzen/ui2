@@ -16,6 +16,8 @@ import {
   getCourseCompletedServerSnapshot,
   resumeTimeFor
 } from '@/lib/playbackStore';
+import { summarizeCourse, recordCourseEpisodeCount, formatClock } from '@/lib/courseProgress';
+import { trackEvent } from '@/lib/usageStats';
 import VideoPlayer from './VideoPlayer';
 import PdfViewer from './PdfViewer';
 import ListErrorState from './ListErrorState';
@@ -443,6 +445,64 @@ export default function CourseDetail({
     getCourseCompletedServerSnapshot
   );
 
+  /** Course-level progress: 「已聽完 12 / 40 集」 and the one-tap next step. */
+  const episodeKeys = useMemo(
+    () => audioTracks.map((t) => t.displayName || t.filename),
+    [audioTracks]
+  );
+  const courseSummary = useMemo(
+    () => summarizeCourse(episodeKeys, episodeProgress, episodeCompleted),
+    [episodeKeys, episodeProgress, episodeCompleted]
+  );
+
+  // Remember how many episodes this course really has, so the home page can
+  // show 「12 / 40」 for it without discovering the list again.
+  useEffect(() => {
+    if (isLoadingAudio || audioError || audioTracks.length === 0) return;
+    recordCourseEpisodeCount(course.id, audioTracks.length);
+  }, [course.id, audioTracks.length, isLoadingAudio, audioError]);
+
+  // Counted once when the last unheard episode of a course is finished while
+  // the course is open (not when an already finished course is opened).
+  const wasAllDoneRef = useRef<{ id: number; done: boolean } | null>(null);
+  useEffect(() => {
+    if (courseSummary.total === 0) return;
+    const prev = wasAllDoneRef.current;
+    if (prev && prev.id === course.id && !prev.done && courseSummary.allDone) {
+      trackEvent('course_complete');
+    }
+    wasAllDoneRef.current = { id: course.id, done: courseSummary.allDone };
+  }, [course.id, courseSummary.allDone, courseSummary.total]);
+
+  /** Starts an episode of this course from a position and shows it in the list. */
+  const startEpisode = useCallback(
+    (index: number, position: number) => {
+      const track = audioTracks.find((t) => t.index === index);
+      if (!track) return;
+      if (
+        currentTrack?.courseId === course.id &&
+        currentTrack.filename === (track.displayName || track.filename)
+      ) {
+        if (!isPlaying) togglePlay();
+      } else {
+        playTrack(
+          course.name,
+          course.id,
+          audioTracks.map((t) => ({
+            filename: t.displayName || t.filename,
+            url: t.url,
+            proxyUrl: t.proxyUrl,
+            index: t.index
+          })),
+          index,
+          position > 0 ? position : undefined
+        );
+      }
+      setPendingScrollIndex(index);
+    },
+    [audioTracks, currentTrack, course.id, course.name, isPlaying, playTrack, togglePlay]
+  );
+
   const filteredAudioTracks = useMemo(() => audioTracks.filter((t) => {
     const matchVol = selectedVolume === 'all' || t.volume === selectedVolume;
     const q = episodeSearch.trim().toLowerCase();
@@ -659,6 +719,62 @@ export default function CourseDetail({
             <span className="meta-tag pdf-badge">📄 包含 {course.pdfs.length} 份 PDF 筆記講義</span>
           )}
         </div>
+
+        {/* Course progress and the one-tap next step. */}
+        {!isLoadingAudio && !audioError && courseSummary.total > 0 && (
+          <div className="course-progress-card" role="group" aria-label="本課程學習進度">
+            <div className="course-progress-info">
+              <span className="course-progress-count">
+                {courseSummary.allDone
+                  ? `✓ 全部 ${courseSummary.total} 集已聽完`
+                  : courseSummary.untouched
+                    ? `共 ${courseSummary.total} 集，尚未開始`
+                    : `已聽完 ${courseSummary.finished} / ${courseSummary.total} 集`}
+              </span>
+              {!courseSummary.untouched && (
+                <span className="course-progress-percent">{courseSummary.percent}%</span>
+              )}
+              <div
+                className="course-progress-bar"
+                role="progressbar"
+                aria-label="已聽完的比例"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={courseSummary.percent}
+              >
+                <span style={{ width: `${courseSummary.percent}%` }} />
+              </div>
+            </div>
+            <div className="course-progress-actions">
+              {courseSummary.next ? (
+                <button
+                  type="button"
+                  className="home-action-btn primary"
+                  onClick={() => {
+                    if (!courseSummary.next) return;
+                    trackEvent('resume_course');
+                    startEpisode(courseSummary.next.index, courseSummary.next.position);
+                  }}
+                >
+                  {courseSummary.next.reason === 'resume'
+                    ? `▶ 接續第 ${courseSummary.next.index + 1} 集（${formatClock(courseSummary.next.position)}）`
+                    : courseSummary.next.reason === 'next'
+                      ? `▶ 繼續第 ${courseSummary.next.index + 1} 集`
+                      : '▶ 從第 1 集開始'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="home-action-btn secondary"
+                  onClick={() => startEpisode(audioTracks[0]?.index ?? 0, 0)}
+                  title="從第 1 集重新聽一遍"
+                >
+                  ↺ 從第 1 集複習
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Primary Content Area: Tabs + Display Panes */}

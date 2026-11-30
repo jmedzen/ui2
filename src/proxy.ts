@@ -18,11 +18,20 @@ function contentSecurityPolicy(): string {
   // directives still block external script injection, plugins, framing and
   // form exfiltration. The dev-only eval/ws allowances are absent in builds.
   const allowInsecureHttp = process.env.ADMIN_ALLOW_INSECURE_HTTP === '1';
-  const scriptSrc = ["'self'", "'unsafe-inline'", ...(DEVELOPMENT ? ["'unsafe-eval'", 'blob:'] : [])];
+  // Cloudflare Web Analytics (cookie-free, anonymous) injects its beacon from
+  // static.cloudflareinsights.com and reports to cloudflareinsights.com when
+  // it is switched on in the dashboard; without these the CSP would block it.
+  const scriptSrc = [
+    "'self'",
+    "'unsafe-inline'",
+    'https://static.cloudflareinsights.com',
+    ...(DEVELOPMENT ? ["'unsafe-eval'", 'blob:'] : [])
+  ];
   const connectSrc = [
     "'self'",
     'https://www.fayun.org',
     'https://fayun.org',
+    'https://cloudflareinsights.com',
     ...(DEVELOPMENT ? ['ws:', 'wss:'] : [])
   ];
 
