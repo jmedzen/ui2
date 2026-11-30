@@ -8,6 +8,11 @@ import { useAudioTracks } from '@/lib/useAudioTracks';
 import { useVideoTracks } from '@/lib/useVideoTracks';
 import { usePdfTracks } from '@/lib/usePdfTracks';
 import { EPISODE_BATCH_SIZE } from '@/lib/courseMedia';
+import {
+  subscribeProgress,
+  getCourseProgressSnapshot,
+  getCourseProgressServerSnapshot
+} from '@/lib/playbackStore';
 import VideoPlayer from './VideoPlayer';
 import PdfViewer from './PdfViewer';
 import ListErrorState from './ListErrorState';
@@ -295,9 +300,9 @@ export default function CourseDetail({
     if ((tab === 'video' || tab === 'split') && !hasVideo) {
       return;
     }
-    if (tab === 'video' && isPlaying) {
-      togglePlay();
-    }
+    // Opening the video tab no longer pauses the audio by itself: a reader
+    // could switch tabs to look and lose their place in the lecture. The
+    // video player pauses the audio when a video actually starts playing.
     // The store persists and notifies subscribers; no separate localStorage
     // write here, which would be a second path to the same key.
     setActiveTab(tab);
@@ -362,6 +367,13 @@ export default function CourseDetail({
     );
     onAutoPlayConsumed?.();
   }, [autoPlayRequest, audioTracks, course.name, course.id, playTrack, onAutoPlayConsumed]);
+
+  // Partly heard episodes of this course, for the 「聽到 12:30」 marks.
+  const episodeProgress = useSyncExternalStore(
+    subscribeProgress,
+    () => getCourseProgressSnapshot(course.id),
+    getCourseProgressServerSnapshot
+  );
 
   const filteredAudioTracks = useMemo(() => audioTracks.filter((t) => {
     const matchVol = selectedVolume === 'all' || t.volume === selectedVolume;
@@ -441,12 +453,14 @@ export default function CourseDetail({
             >
               妙境法軒
             </span>
-            <span>/</span>
-            <span>{course.main_menu_title}</span>
-            <span>/</span>
+            {/* On phones only 妙境法軒 / sub-menu remains: the course name is
+                the heading right below, and the full trail wrapped to 3 lines. */}
+            <span className="bc-main" aria-hidden="true">/</span>
+            <span className="bc-main">{course.main_menu_title}</span>
+            <span aria-hidden="true">/</span>
             <span>{course.sub_menu_title}</span>
-            <span>/</span>
-            <span className="current">{course.name}</span>
+            <span className="bc-current" aria-hidden="true">/</span>
+            <span className="current bc-current">{course.name}</span>
           </div>
 
           <div className="course-header-actions">
@@ -564,6 +578,7 @@ export default function CourseDetail({
                 currentTrack?.courseId === course.id ? currentTrack.filename : null
               }
               isPlaying={isPlaying}
+              progress={episodeProgress}
               onPlay={(track) =>
                 playTrack(
                   course.name,
@@ -672,17 +687,26 @@ export default function CourseDetail({
                     <span className="info-label">分類目錄</span>
                     <span className="info-value">{course.main_menu_title} ➔ {course.sub_menu_title}</span>
                   </div>
-                  <div className="info-item">
-                    <span className="info-label">音訊資料夾路徑</span>
-                    <span className="info-code">{course.audio_path || '無'}</span>
-                  </div>
-                  {course.video_path && (
-                    <div className="info-item">
-                      <span className="info-label">影音資料夾路徑</span>
-                      <span className="info-code">{course.video_path}</span>
-                    </div>
-                  )}
                 </div>
+
+                {/* Upstream folder paths are maintenance detail, not something a
+                    listener needs; folded away instead of listed with the
+                    course facts. */}
+                <details className="info-tech-details">
+                  <summary>技術資訊（典藏資料夾路徑）</summary>
+                  <div className="info-grid">
+                    <div className="info-item">
+                      <span className="info-label">音訊資料夾路徑</span>
+                      <span className="info-code">{course.audio_path || '無'}</span>
+                    </div>
+                    {course.video_path && (
+                      <div className="info-item">
+                        <span className="info-label">影音資料夾路徑</span>
+                        <span className="info-code">{course.video_path}</span>
+                      </div>
+                    )}
+                  </div>
+                </details>
 
                 {course.comment && (
                   <div className="comment-box">

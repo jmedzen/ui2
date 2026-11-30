@@ -340,6 +340,52 @@ export function getResumeServerSnapshot(): HomeResumePoint | null {
   return null;
 }
 
+/**
+ * Stable per-course snapshot of in-progress episodes, keyed by the filename
+ * the player stores (display name when there is one).
+ *
+ * Memoised against the raw JSON like `getResumeSnapshot`, and per course, so
+ * `useSyncExternalStore` sees the same object until this course's entries
+ * actually change. Finished episodes are not in the map (they are deleted on
+ * completion), so this only describes partly heard episodes.
+ */
+const EMPTY_COURSE_PROGRESS: Readonly<Record<string, EpisodeProgress>> = Object.freeze({});
+let courseSnapshotRaw: string | null | undefined;
+let courseSnapshotMap: ProgressMap = {};
+const courseSnapshotCache = new Map<number, Readonly<Record<string, EpisodeProgress>>>();
+
+export function getCourseProgressSnapshot(courseId: number): Readonly<Record<string, EpisodeProgress>> {
+  const storage = browserStorage();
+  let raw: string | null = null;
+  try {
+    raw = storage?.getItem(PROGRESS_KEY) ?? null;
+  } catch {
+    raw = null;
+  }
+
+  if (raw !== courseSnapshotRaw) {
+    courseSnapshotRaw = raw;
+    courseSnapshotMap = readProgressMap(storage);
+    // Keep an unchanged course's object so its subscribers do not re-render.
+    for (const [id, cached] of courseSnapshotCache) {
+      const fresh = courseSnapshotMap[courseKey(id)];
+      if (!fresh || JSON.stringify(fresh) !== JSON.stringify(cached)) {
+        courseSnapshotCache.delete(id);
+      }
+    }
+  }
+
+  const cached = courseSnapshotCache.get(courseId);
+  if (cached) return cached;
+  const value = courseSnapshotMap[courseKey(courseId)] ?? EMPTY_COURSE_PROGRESS;
+  courseSnapshotCache.set(courseId, value);
+  return value;
+}
+
+export function getCourseProgressServerSnapshot(): Readonly<Record<string, EpisodeProgress>> {
+  return EMPTY_COURSE_PROGRESS;
+}
+
 /** Newest episode of a course that is worth resuming, or null. */
 export function latestEpisodeFor(
   map: ProgressMap,

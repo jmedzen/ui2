@@ -221,17 +221,20 @@ export default function GlobalAudioPlayer() {
                   </button>
                 </span>
               )}
+              {/* Playback route: a server detail most listeners do not need
+                  spelled out, so it is an icon with the explanation in the
+                  tooltip (it used to read 「⚡ 網頁主機 (✅ 已快取)」). */}
               {currentTrack.activeRoute === 'direct' ? (
-                <span className="route-badge-tag route-badge-direct" title="播放來源：Fayun.org 直連 (主機背景預載中)">
-                  🌐 Direct Fayun (⏳ 預載中)
+                <span className="route-badge-tag route-badge-direct" aria-label="播放來源：Fayun.org 直連" title="播放來源：直接連到 fayun.org（本站正在背景預存）">
+                  🌐
                 </span>
               ) : currentTrack.isServerCached ? (
-                <span className="route-badge-tag route-badge-cached" title="播放來源：網頁主機磁碟 (0ms 本地串流)">
-                  ⚡ 網頁主機 (✅ 已快取)
+                <span className="route-badge-tag route-badge-cached" aria-label="播放來源：已快取" title="播放來源：本站快取（已存好，播放最快）">
+                  ⚡
                 </span>
               ) : (
-                <span className="route-badge-tag route-badge-caching" title="播放來源：網頁主機 (邊聽邊快取中)">
-                  ⚡ 網頁主機 (⏳ 邊聽邊快取...)
+                <span className="route-badge-tag route-badge-caching" aria-label="播放來源：邊聽邊快取" title="播放來源：本站（邊聽邊存入快取）">
+                  ⏳
                 </span>
               )}
             </div>

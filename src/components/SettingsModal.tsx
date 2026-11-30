@@ -21,6 +21,8 @@ interface SettingsModalProps {
   fontSizePx: number;
   onSelectFontSize: (sizePx: number) => void;
   onRefreshCourses?: () => Promise<void>;
+  /** Tab shown when the dialog opens. 'logs' after returning from the Access sign-in. */
+  initialTab?: 'preferences' | 'logs';
 }
 
 export default function SettingsModal({
@@ -30,9 +32,17 @@ export default function SettingsModal({
   onSelectTheme,
   fontSizePx,
   onSelectFontSize,
-  onRefreshCourses
+  onRefreshCourses,
+  initialTab = 'preferences'
 }: SettingsModalProps) {
-  const [activeTab, setActiveTab] = useState<'preferences' | 'logs'>('preferences');
+  const [activeTab, setActiveTab] = useState<'preferences' | 'logs'>(initialTab);
+  // Each time the dialog opens it starts on the requested tab (adjusting state
+  // during render rather than in an effect, as elsewhere in this app).
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) setActiveTab(initialTab);
+  }
   const [logs, setLogs] = useState<string>('讀取日誌中...');
   // Structured outcome of the most recent run. Completion is detected from this
   // (by matching the run id returned by POST) instead of by searching the log
@@ -220,6 +230,12 @@ export default function SettingsModal({
     // safeFetchJson is a stable useCallback with no deps, so neither can cause
     // this callback to be recreated on every render.
   }, [setLastRun, safeFetchJson]);
+
+  const openAdminTab = useCallback(() => {
+    setActiveTab('logs');
+    void fetchAdminSession();
+    void fetchLogs();
+  }, [fetchAdminSession, fetchLogs]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -579,22 +595,27 @@ export default function SettingsModal({
             >
               🎨 系統偏好設定
             </button>
-            <button
-              className={`settings-tab-btn ${activeTab === 'logs' ? 'active' : ''}`}
-              onClick={() => {
-                setActiveTab('logs');
-                void fetchAdminSession();
-                void fetchLogs();
-              }}
-            >
-              📜 媒體同步與掃描紀錄
-            </button>
+            {/* The sync log is a maintenance tool: readers do not see the tab.
+                They reach the sign-in card through the small link at the
+                bottom of the preferences tab instead. */}
+            {(isAdminAuthenticated || activeTab === 'logs') && (
+              <button
+                className={`settings-tab-btn ${activeTab === 'logs' ? 'active' : ''}`}
+                onClick={openAdminTab}
+              >
+                📜 媒體同步與掃描紀錄
+              </button>
+            )}
           </div>
 
           <div className="modal-header-actions">
-            <span className="window-width-badge" title="目前彈窗寬度 (可按住右邊緣拖曳)">
-              {Math.round(modalWidth)}px ↔️
-            </span>
+            {/* The pixel width means nothing to readers; admins resizing the
+                log window still see it. */}
+            {isAdminAuthenticated && (
+              <span className="window-width-badge" title="目前彈窗寬度 (可按住右邊緣拖曳)">
+                {Math.round(modalWidth)}px ↔️
+              </span>
+            )}
             <button className="settings-modal-close" onClick={onClose} title="關閉">
               ✕
             </button>
@@ -725,6 +746,14 @@ export default function SettingsModal({
                   </div>
                 </div>
               </div>
+
+              {!isAdminAuthenticated && (
+                <p className="admin-entry-line">
+                  <button type="button" className="admin-entry-link" onClick={openAdminTab}>
+                    🔑 管理員登入
+                  </button>
+                </p>
+              )}
             </>
           ) : (
             /* Log Tab Content */

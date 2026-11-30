@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useCallback, useSyncExternalStore } from 'react';
+import React, { useMemo, useCallback, useDeferredValue, useState, useSyncExternalStore } from 'react';
 import { CourseItem } from '@/types/course';
 import {
   subscribeProgress,
@@ -15,6 +15,10 @@ import {
   DAILY_PICK_COUNT
 } from '@/lib/dailyPicks';
 import { useIsHydrated, useDayIndex } from '@/lib/useDailyPicks';
+import { courseMatchesQuery } from '@/lib/courseSearch';
+
+/** How many matches the home page search lists before pointing to the tree. */
+const HOME_SEARCH_LIMIT = 8;
 
 interface HomePortalProps {
   courses: CourseItem[];
@@ -98,15 +102,8 @@ export default function HomePortal({
   const featuredCourses = useMemo(() => {
     const list: { course: CourseItem; tag: string; desc: string; icon: string }[] = [];
 
-    if (yogaCourse) {
-      list.push({
-        course: yogaCourse,
-        tag: '核心論藏 · 鎮院大論',
-        desc: '玅境長老一生學修弘化最核心巨著，深究百卷大論與真實義品之甚深境界。',
-        icon: '🌟'
-      });
-    }
-
+    // 《瑜伽師地論》 is not repeated here: the hero button and the 論藏 card
+    // already lead to it, and a third card for it pushed the others down.
     if (diamondCourse) {
       list.push({
         course: diamondCourse,
@@ -153,7 +150,7 @@ export default function HomePortal({
     }
 
     return list;
-  }, [yogaCourse, diamondCourse, prajnaCourse, ahanCourse, sastraCourse, samathaCourse]);
+  }, [diamondCourse, prajnaCourse, ahanCourse, sastraCourse, samathaCourse]);
 
   // Total statistics. The bundled catalog is always present at first paint, so
   // these are real counts; the previous hardcoded fallbacks (684/478/413) would
@@ -176,7 +173,22 @@ export default function HomePortal({
     return courses.find((c) => c.id === recentProgress.courseId) ?? null;
   }, [recentProgress, courses]);
 
+  /**
+   * Home page search.
+   *
+   * The only search used to be in the sidebar, which on a phone sits behind
+   * the 目錄選單 drawer. Same matching as the tree (`courseMatchesQuery`).
+   */
+  const [homeQuery, setHomeQuery] = useState<string>('');
+  const deferredHomeQuery = useDeferredValue(homeQuery);
+  const homeMatches = useMemo(() => {
+    const q = deferredHomeQuery.trim();
+    if (!q) return null;
+    return courses.filter((c) => courseMatchesQuery(c, q));
+  }, [courses, deferredHomeQuery]);
+
   const totalCourses = courses.length;
+  const totalAudioCourses = useMemo(() => courses.filter((c) => Boolean(c.audio_path)).length, [courses]);
   const totalVideoCourses = useMemo(() => courses.filter((c) => Boolean(c.video_path)).length, [courses]);
   const totalPdfCourses = useMemo(() => courses.filter((c) => c.pdfs && c.pdfs.length > 0).length, [courses]);
   const hasCatalog = totalCourses > 0;
@@ -193,11 +205,12 @@ export default function HomePortal({
   const dayIndex = useDayIndex();
   const dailyPicks = useMemo(() => {
     if (!isHydrated || !hasCatalog) return [];
-    // Exclude the six flagship courses so the rotating trio never repeats a card
-    // that is already fixed on the same page.
+    // Exclude the flagship courses (the featured cards and the hero's
+    // 《瑜伽師地論》) so the rotating trio never repeats one already on the page.
     const flagshipIds = featuredCourses.map((entry) => entry.course.id);
+    if (yogaCourse) flagshipIds.push(yogaCourse.id);
     return pickDailyPicks(courses, dayIndex, DAILY_PICK_COUNT, { excludeIds: flagshipIds });
-  }, [isHydrated, courses, dayIndex, hasCatalog, featuredCourses]);
+  }, [isHydrated, courses, dayIndex, hasCatalog, featuredCourses, yogaCourse]);
 
   // Pure function of the day index, so the label rolls over at midnight with
   // the picks and never reads the clock during render.
@@ -238,6 +251,50 @@ export default function HomePortal({
         <p className="home-hero-intro">
           本站彙整法雲資訊網（<a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer" className="copyright-link">fayun.org</a>）珍藏之玅境長老歷年講經開示，收錄完整原始音訊、影音講記與高清講義手稿筆記，提供十方僧俗大眾沉浸修習、止觀雙運。
         </p>
+
+        <div className="home-search" role="search">
+          <input
+            type="search"
+            className="home-search-input"
+            placeholder={`🔍 搜尋 ${totalCourses} 門課程：經論名稱、地點、年份…`}
+            aria-label="搜尋課程"
+            value={homeQuery}
+            onChange={(e) => setHomeQuery(e.target.value)}
+          />
+          {homeMatches && (
+            <div className="home-search-results" aria-live="polite">
+              {homeMatches.length === 0 ? (
+                <p className="home-search-empty">找不到符合「{deferredHomeQuery.trim()}」的課程</p>
+              ) : (
+                <>
+                  <ul className="home-search-list">
+                    {homeMatches.slice(0, HOME_SEARCH_LIMIT).map((c) => (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          className="home-search-item"
+                          onClick={() => onSelectCourse(c)}
+                        >
+                          <span className="home-search-name">{c.name}</span>
+                          <span className="home-search-meta">
+                            {[c.sub_menu_title, c.time, c.total_episodes ? `${c.total_episodes} 講` : '']
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {homeMatches.length > HOME_SEARCH_LIMIT && (
+                    <p className="home-search-more">
+                      共 {homeMatches.length} 筆，以上為前 {HOME_SEARCH_LIMIT} 筆；請輸入更多關鍵字縮小範圍
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
 
         <div className="home-hero-actions">
           {yogaCourse && (
@@ -327,8 +384,9 @@ export default function HomePortal({
         <div className="home-stat-card">
           <span className="stat-icon">🎙️</span>
           <div className="stat-data">
-            <span className="stat-number">100%</span>
-            <span className="stat-label">長老原音音訊全典藏</span>
+            {/* A real count: "100%" was a slogan, and 161 courses have no audio. */}
+            <span className="stat-number">{totalAudioCourses}</span>
+            <span className="stat-label">門長老原音錄音</span>
           </div>
         </div>
 
