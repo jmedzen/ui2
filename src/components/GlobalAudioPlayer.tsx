@@ -51,6 +51,17 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
   } = useAudio();
 
   const [hoverTime, setHoverTime] = useState<number | null>(null);
+  /**
+   * Position under the finger while the progress slider is dragged. The seek
+   * happens on release: seeking on every step made iPhones re-buffer over and
+   * over during a drag.
+   */
+  const [dragTime, setDragTime] = useState<number | null>(null);
+  const commitDrag = () => {
+    if (dragTime === null) return;
+    seekTo(dragTime);
+    setDragTime(null);
+  };
   const [hoverPos, setHoverPos] = useState<number>(0);
   const [isSleepMenuOpen, setIsSleepMenuOpen] = useState<boolean>(false);
   /**
@@ -176,6 +187,17 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
     <>
       {/* Compact Floating Restore Trigger when Minimized */}
       {!isExpanded && (
+        <div className="player-floating-group">
+        {/* Pause / resume without opening the bar again. */}
+        <button
+          type="button"
+          className="player-floating-toggle-btn"
+          onClick={togglePlay}
+          aria-label={isPlaying ? '暫停播放' : '繼續播放'}
+          title={isPlaying ? '暫停' : '繼續播放'}
+        >
+          {isPlaying ? '⏸' : '▶'}
+        </button>
         <button
           className="player-floating-restore-btn"
           onClick={toggleExpanded}
@@ -191,6 +213,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
           <span className="fab-label">{isPlaying ? '播放中' : '播放器'}</span>
           <span className="fab-arrow">▲</span>
         </button>
+        </div>
       )}
 
       {/* Main Persistent Bottom Player Bar */}
@@ -357,7 +380,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
             </div>
 
             <div className="progress-row">
-              <span className="time-text">{formatTime(currentTime)}</span>
+              <span className="time-text">{formatTime(dragTime ?? currentTime)}</span>
               <div
                 className="slider-wrapper"
                 onMouseMove={handleSliderMouseMove}
@@ -375,10 +398,14 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                   type="range"
                   min={0}
                   max={duration || 100}
-                  value={currentTime}
+                  value={dragTime ?? currentTime}
                   aria-label="播放進度"
-                  aria-valuetext={`${formatTime(currentTime)} / ${formatTime(duration)}`}
-                  onChange={(e) => seekTo(parseFloat(e.target.value))}
+                  aria-valuetext={`${formatTime(dragTime ?? currentTime)} / ${formatTime(duration)}`}
+                  onChange={(e) => setDragTime(parseFloat(e.target.value))}
+                  onPointerUp={commitDrag}
+                  onTouchEnd={commitDrag}
+                  onKeyUp={commitDrag}
+                  onBlur={commitDrag}
                   className="progress-slider"
                 />
               </div>

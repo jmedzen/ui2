@@ -40,6 +40,36 @@ function applyElementPlaybackRate(el: HTMLMediaElement | null, rate: number) {
   } catch {}
 }
 
+/**
+ * Where each video was left, so returning to a lecture video resumes it.
+ * One small map (url -> seconds), newest 100 kept.
+ */
+const VIDEO_PROGRESS_KEY = 'fayun_video_progress_v1';
+const MAX_VIDEO_PROGRESS = 100;
+
+function readVideoProgress(): Record<string, { t: number; at: number }> {
+  try {
+    const raw = window.localStorage.getItem(VIDEO_PROGRESS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveVideoPosition(url: string, t: number): void {
+  try {
+    const map = readVideoProgress();
+    if (t > 0) map[url] = { t, at: Date.now() };
+    else delete map[url];
+    const kept = Object.entries(map)
+      .filter(([, v]) => v && Number.isFinite(v.t) && Number.isFinite(v.at))
+      .sort((a, b) => b[1].at - a[1].at)
+      .slice(0, MAX_VIDEO_PROGRESS);
+    window.localStorage.setItem(VIDEO_PROGRESS_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {}
+}
+
 export default function VideoPlayer({
   tracks,
   currentTrackIndex,
@@ -50,6 +80,8 @@ export default function VideoPlayer({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoRequestIdRef = useRef<number>(0);
   const [playbackRate, setPlaybackRate] = useState<number>(1.0);
+  /** Throttles the position saves to one every 5 seconds. */
+  const lastVideoSaveRef = useRef<number>(0);
   const [autoPlayNext, setAutoPlayNext] = useState<boolean>(true);
 
   // Dual-path route & cache status state
@@ -286,7 +318,29 @@ export default function VideoPlayer({
           controlsList="nodownload"
           className="video-element"
           onPlay={handleVideoPlay}
+          onLoadedMetadata={(e) => {
+            // Resume where this video was left (not in the first 15 s or
+            // the last 30 s, where starting over is what a reader expects).
+            const video = e.currentTarget;
+            const key = currentTrack?.proxyUrl;
+            if (!key) return;
+            const saved = readVideoProgress()[key]?.t ?? 0;
+            const total = video.duration;
+            if (saved >= 15 && (!Number.isFinite(total) || saved < total - 30)) {
+              try {
+                video.currentTime = saved;
+              } catch {}
+            }
+          }}
+          onTimeUpdate={(e) => {
+            const key = currentTrack?.proxyUrl;
+            const now = Date.now();
+            if (!key || now - lastVideoSaveRef.current < 5000) return;
+            lastVideoSaveRef.current = now;
+            saveVideoPosition(key, e.currentTarget.currentTime);
+          }}
           onEnded={() => {
+            if (currentTrack?.proxyUrl) saveVideoPosition(currentTrack.proxyUrl, 0);
             if (autoPlayNext && hasNext) {
               handleSelectTrack(currentTrackIndex + 1);
             }

@@ -22,6 +22,7 @@ import { dailyRunState } from '@/lib/maintenance/daily';
 import { SCAN_TASK as WORKERS_SCAN_TASK, taskStatus } from '@/lib/maintenance/runner';
 import { nudgeWorkersTask, startWorkersTask, workersLogText } from '@/lib/maintenance/workers';
 import { countWorkersCourses, readCatalogGeneratedAt } from '@/lib/workersCatalog';
+import { workersCacheStats, workersMediaCache } from '@/lib/workersMediaCache';
 
 /**
  * These endpoints report live process state (a lock file, a log tail, a run
@@ -52,6 +53,7 @@ async function getWorkersStatus(request: Request): Promise<NextResponse> {
   let isRunning = false;
   let lastRun = null;
   let dailyMaintenance = null;
+  let cacheStats: Awaited<ReturnType<typeof workersCacheStats>> | undefined;
   const dailyConfig = readDailyConfig({ ...workersEnv() } as Record<string, string | undefined>);
   try {
     totalCourses = await countWorkersCourses();
@@ -64,6 +66,11 @@ async function getWorkersStatus(request: Request): Promise<NextResponse> {
       if (admin) {
         recentLogs = await workersLogText(db, status);
         nudgeWorkersTask(db, status);
+        // R2 cache usage for the admin panel (the Docker build reports it
+        // from disk; this build used to send nothing, so the panel showed a
+        // stale 20 GB placeholder).
+        const cache = workersMediaCache();
+        if (cache) cacheStats = await workersCacheStats(cache);
       }
     }
   } catch (error: unknown) {
@@ -78,7 +85,8 @@ async function getWorkersStatus(request: Request): Promise<NextResponse> {
     totalCourses,
     recentLogs,
     logsRestricted: !admin,
-    lastRun
+    lastRun,
+    cacheStats
   }, { headers: NO_STORE });
 }
 

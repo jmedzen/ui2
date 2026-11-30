@@ -62,7 +62,7 @@ test('log refresh — the modal polls while the log tab is open', async (t) => {
     const pollEffect = code.slice(code.indexOf("activeTab !== 'logs'"));
     assert.match(
       pollEffect.slice(0, 900),
-      /fetchLogs\(\)/,
+      /fetchLogs\((\{ silent: true \})?\)/,
       'the polling effect must refresh the log text via fetchLogs'
     );
   });
@@ -114,9 +114,12 @@ test('log refresh — the trigger notice cannot be erased or duplicated', async 
     assert.match(code, /onClick=\{\(\) => setLocalNotice\(''\)\}/, 'the notice must be dismissible');
   });
 
-  await t.test('the notice clears once the run finishes', () => {
+  await t.test('the notice is replaced once the run finishes or the panel stops following it', () => {
+    // v2.24.0: the "⏳ 已觸發" banner is replaced by a finished / still-running
+    // message instead of being cleared (or, past the poll budget, left as is).
     const code = stripComments(readModal());
-    assert.match(code, /if \(finished\) setLocalNotice\(''\)/, 'a finished run must clear the banner');
+    assert.match(code, /setLocalNotice\(finishNotice\('媒體同步', finished\)\)/, 'scan banner must be replaced');
+    assert.match(code, /setLocalNotice\(finishNotice\('巡檢修復', finished\)\)/, 'heal banner must be replaced');
   });
 });
 
