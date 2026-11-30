@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-21 07:13:42",
+  "generated_at": "2026-11-30 23:45:30",
   "total_courses": 684,
   "menu_schema": {
     "dharma": {
@@ -14604,8 +14604,8 @@
       "time": "1995",
       "total_episodes": 6,
       "audio_path": "/media/淨土相關/持戒念佛/audio",
-      "video_path": null,
-      "lecture_path": null,
+      "video_path": "/media/淨土相關/持戒念佛/video",
+      "lecture_path": "/media/淨土相關/持戒念佛/bilu",
       "poster_path": null,
       "comment": null,
       "pdfs": []
@@ -14860,25 +14860,6 @@
       ]
     },
     {
-      "id": 253,
-      "name": "佛學問答",
-      "main_menu": "teaching",
-      "main_menu_title": "開示與法語",
-      "sub_menu": "kaishi",
-      "sub_menu_title": "專題講座與開示",
-      "topic": "kaishi_others",
-      "topic_title": "法會與專題開示",
-      "location": "台北大愛基金會",
-      "time": "1999",
-      "total_episodes": 2,
-      "audio_path": "/media/隨緣化導/佛學問答-台北/audio",
-      "video_path": null,
-      "lecture_path": null,
-      "poster_path": null,
-      "comment": null,
-      "pdfs": []
-    },
-    {
       "id": 269,
       "name": "佛學問答",
       "main_menu": "teaching",
@@ -14898,6 +14879,25 @@
       "pdfs": []
     },
     {
+      "id": 271,
+      "name": "佛學問答",
+      "main_menu": "teaching",
+      "main_menu_title": "開示與法語",
+      "sub_menu": "kaishi",
+      "sub_menu_title": "專題講座與開示",
+      "topic": "kaishi_others",
+      "topic_title": "法會與專題開示",
+      "location": "台北福慧共修會",
+      "time": "1995",
+      "total_episodes": 1,
+      "audio_path": null,
+      "video_path": null,
+      "lecture_path": null,
+      "poster_path": null,
+      "comment": null,
+      "pdfs": []
+    },
+    {
       "id": 395,
       "name": "佛學問答",
       "main_menu": "teaching",
@@ -14910,6 +14910,25 @@
       "time": "1998",
       "total_episodes": 2,
       "audio_path": "/media/隨緣化導/佛學問答-福嚴佛學院/audio",
+      "video_path": null,
+      "lecture_path": null,
+      "poster_path": null,
+      "comment": null,
+      "pdfs": []
+    },
+    {
+      "id": 253,
+      "name": "佛學問答-大愛基金會",
+      "main_menu": "teaching",
+      "main_menu_title": "開示與法語",
+      "sub_menu": "kaishi",
+      "sub_menu_title": "專題講座與開示",
+      "topic": "kaishi_others",
+      "topic_title": "法會與專題開示",
+      "location": "台北大愛基金會",
+      "time": "1999",
+      "total_episodes": 2,
+      "audio_path": "/media/隨緣化導/佛學問答-台北/audio",
       "video_path": null,
       "lecture_path": null,
       "poster_path": null,
@@ -15418,7 +15437,7 @@
     },
     {
       "id": 243,
-      "name": "初機學佛的次第",
+      "name": "初發心學習佛法的次第",
       "main_menu": "teaching",
       "main_menu_title": "開示與法語",
       "sub_menu": "kaishi",
@@ -15427,10 +15446,10 @@
       "topic_title": "法會與專題開示",
       "location": "加州南灣菩提學會",
       "time": "1997",
-      "total_episodes": 1,
+      "total_episodes": 2,
       "audio_path": "/media/隨緣化導/初機學佛的次第/audio",
-      "video_path": null,
-      "lecture_path": null,
+      "video_path": "/media/隨緣化導/初發心學習佛法的次第/video",
+      "lecture_path": "/media/隨緣化導/初發心學習佛法的次第/bilu",
       "poster_path": null,
       "comment": null,
       "pdfs": []
@@ -15724,6 +15743,25 @@
           "url": "https://www.fayun.org/ftpadmin/media/隨緣化導/如何消除煩惱/bilu/如何消除煩惱．筆錄.pdf"
         }
       ]
+    },
+    {
+      "id": 273,
+      "name": "如何消除煩惱",
+      "main_menu": "teaching",
+      "main_menu_title": "開示與法語",
+      "sub_menu": "kaishi",
+      "sub_menu_title": "專題講座與開示",
+      "topic": "kaishi_others",
+      "topic_title": "法會與專題開示",
+      "location": "新竹福林堂",
+      "time": "2000",
+      "total_episodes": 1,
+      "audio_path": null,
+      "video_path": null,
+      "lecture_path": null,
+      "poster_path": null,
+      "comment": null,
+      "pdfs": []
     },
     {
       "id": 293,
@@ -16297,44 +16335,6 @@
           "url": "https://www.fayun.org/ftpadmin/media/隨緣化導/會通中觀和唯識要義—從修止觀的角度/bilu/會通中觀和唯識要義—從修止觀的角度.pdf"
         }
       ]
-    },
-    {
-      "id": 271,
-      "name": "梁皇法會佛學問答",
-      "main_menu": "teaching",
-      "main_menu_title": "開示與法語",
-      "sub_menu": "kaishi",
-      "sub_menu_title": "專題講座與開示",
-      "topic": "kaishi_others",
-      "topic_title": "法會與專題開示",
-      "location": "美國法雲寺佛學院",
-      "time": "1997",
-      "total_episodes": 1,
-      "audio_path": null,
-      "video_path": null,
-      "lecture_path": null,
-      "poster_path": null,
-      "comment": null,
-      "pdfs": []
-    },
-    {
-      "id": 273,
-      "name": "梁皇法會佛學問答",
-      "main_menu": "teaching",
-      "main_menu_title": "開示與法語",
-      "sub_menu": "kaishi",
-      "sub_menu_title": "專題講座與開示",
-      "topic": "kaishi_others",
-      "topic_title": "法會與專題開示",
-      "location": "美國法雲寺佛學院",
-      "time": "1998",
-      "total_episodes": 1,
-      "audio_path": null,
-      "video_path": null,
-      "lecture_path": null,
-      "poster_path": null,
-      "comment": null,
-      "pdfs": []
     },
     {
       "id": 214,
