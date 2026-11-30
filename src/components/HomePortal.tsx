@@ -19,6 +19,7 @@ import { courseMatchesQuery, rankCourseMatches, suggestCourses } from '@/lib/cou
 import { trackEvent } from '@/lib/usageStats';
 import type { FavoriteRecord } from '@/lib/playbackStore';
 import MyLearning from './MyLearning';
+import LearningPaths from './LearningPaths';
 
 /** How many matches the home page search lists before pointing to the tree. */
 const HOME_SEARCH_LIMIT = 8;
@@ -349,6 +350,11 @@ export default function HomePortal({
           nextCourseFor={nextCourseFor}
           onStartCourse={onStartCourse}
         />
+      )}
+
+      {/* Suggested study paths (從這裡開始), or progress along the chosen one. */}
+      {hasCatalog && (
+        <LearningPaths courses={courses} onSelectCourse={onSelectCourse} onStartCourse={onStartCourse} />
       )}
 
       {/* Hero Welcome Banner */}

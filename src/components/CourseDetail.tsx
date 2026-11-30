@@ -19,6 +19,7 @@ import {
 import { summarizeCourse, recordCourseEpisodeCount, formatClock } from '@/lib/courseProgress';
 import { trackEvent } from '@/lib/usageStats';
 import { pdfIndexForEpisode } from '@/lib/pdfEpisodeMatch';
+import { courseGuide } from '@/lib/courseGuide';
 import VideoPlayer from './VideoPlayer';
 import PdfViewer from './PdfViewer';
 import ListErrorState from './ListErrorState';
@@ -500,6 +501,7 @@ export default function CourseDetail({
   );
 
   const allNotes = useSyncExternalStore(subscribeNotes, getNotesSnapshot, getNotesServerSnapshot);
+  const guide = useMemo(() => courseGuide(course), [course]);
   const noteCount = useMemo(() => allNotes.filter((n) => n.courseId === course.id).length, [allNotes, course.id]);
 
   /** Course-level progress: 「已聽完 12 / 40 集」 and the one-tap next step. */
@@ -835,6 +837,14 @@ export default function CourseDetail({
 
         {/* Focus target when a course opens, so screen readers announce it. */}
         <h1 className="course-title" id="course-title" tabIndex={-1}>{course.name}</h1>
+
+        <p className="course-guide">
+          <span className={`course-level level-${guide.level}`} title={guide.levelNote}>
+            建議程度：{guide.level}
+          </span>
+          {guide.pathNote && <span className="course-guide-path">🧭 {guide.pathNote}</span>}
+          {guide.text && <span className="course-guide-text">{guide.text}</span>}
+        </p>
 
         <div className="course-meta-tags">
           <span className="meta-tag teacher">主講：玅境長老</span>

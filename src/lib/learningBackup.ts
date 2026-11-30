@@ -32,6 +32,7 @@ import {
 } from './playbackStore';
 import { RECENT_COURSES_STORAGE_KEY, notifyRecentCourses, parseRecentCourseIds } from './recentCourses';
 import { notifyNotes } from './studyNotes';
+import { LEARNING_PATH_KEY, notifyChosenPath, parseChosenPath } from './learningPaths';
 
 export const BACKUP_APP_ID = 'fayun-ui2-learning';
 export const BACKUP_FORMAT_VERSION = 1;
@@ -172,6 +173,14 @@ export function mergeMaxNumberMap(local: string | null, incoming: string): strin
   return JSON.stringify(out);
 }
 
+function mergeNewerChoice(local: string | null, incoming: string): string | null {
+  const a = parseChosenPath(local);
+  const b = parseChosenPath(incoming);
+  if (!b) return local;
+  if (!a || b.at > a.at) return incoming;
+  return local;
+}
+
 /**
  * Keys with their own merge rule. Other `fayun_` keys (preferences, the last
  * tab per course, …) are copied only when this device has no value yet, so a
@@ -189,7 +198,9 @@ const MERGERS = new Map<string, Merger>([
   ['fayun_pdf_pages_v1', (l, i) => mergeTimestampedMap(l, i, 500)],
   // Counters: the larger value is the one that has seen more listening.
   ['fayun_play_counts_v1', mergeMaxNumberMap],
-  ['fayun_listen_log_v1', mergeMaxNumberMap]
+  ['fayun_listen_log_v1', mergeMaxNumberMap],
+  // The chosen learning path: the newer choice (or newer "stopped") wins.
+  [LEARNING_PATH_KEY, mergeNewerChoice]
 ]);
 
 /** Lets other modules (notes, stats, …) register their merge rule. */
@@ -318,6 +329,7 @@ export function notifyLearningDataReplaced(): void {
   notifyStoredLearningData();
   notifyRecentCourses();
   notifyNotes();
+  notifyChosenPath();
 }
 
 /* ------------------------------------------------------------------ *
