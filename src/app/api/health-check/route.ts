@@ -15,8 +15,10 @@ import { getOptionalAdminAuth } from '@/lib/adminAuth';
 import { adminActor, authorizeAdmin } from '@/lib/adminGate';
 import { appendAdminAudit } from '@/lib/adminAudit';
 import { clientKeyFor } from '@/lib/clientIp';
-import { WORKERS_UNAVAILABLE, isWorkers } from '@/lib/platform';
-import { countWorkersCourses } from '@/lib/workersCatalog';
+import { WORKERS_UNAVAILABLE, isWorkers, workersDb } from '@/lib/platform';
+import { HEAL_TASK as WORKERS_HEAL_TASK, taskStatus } from '@/lib/maintenance/runner';
+import { startWorkersTask } from '@/lib/maintenance/workers';
+import { countWorkersCourses, readCatalogHeader } from '@/lib/workersCatalog';
 
 /**
  * These endpoints report live process state (a lock file, a log tail, a run
@@ -33,24 +35,26 @@ function newRunId(): string {
 
 export const dynamic = 'force-dynamic';
 
-/**
- * Workers build: no scanner, lock file or run log exists yet (stage 4 brings
- * them back on D1), so the public status reports the catalog size only.
- */
+/** Workers build: catalog and run state from D1 (migration stage 4). */
 async function getWorkersStatus(): Promise<NextResponse> {
   let totalCourses = 0;
+  let header: Record<string, unknown> = {};
+  let status = null;
   try {
     totalCourses = await countWorkersCourses();
+    header = await readCatalogHeader();
+    const db = workersDb();
+    if (db) status = await taskStatus(db);
   } catch (error: unknown) {
     console.error('[API/Health-Check] D1 error:', error);
   }
   return NextResponse.json({
     status: 'active',
-    isRunning: false,
-    lastAutoHeal: 'Never',
+    isRunning: status?.isRunning ?? false,
+    lastAutoHeal: typeof header.last_auto_healed_at === 'string' ? header.last_auto_healed_at : 'Never',
     totalCourses,
-    totalRepaired: 0,
-    lastRun: null,
+    totalRepaired: typeof header.total_repaired_courses === 'number' ? header.total_repaired_courses : 0,
+    lastRun: status?.lastRun ?? null,
     logsRestricted: true
   }, { headers: NO_STORE });
 }
@@ -91,11 +95,15 @@ export async function POST(request: Request): Promise<NextResponse> {
       via: auth.via,
       actor: auth.via === 'access' ? adminActor(auth) : undefined,
       ip: clientKeyFor(request),
-      result: isWorkers() ? 'unavailable' : 'authorized'
+      result: 'authorized'
     });
 
-    // Workers build: the TypeScript repair job arrives in migration stage 4.
-    if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503, headers: NO_STORE });
+    // Workers build: the healer runs as a D1-backed batch job.
+    if (isWorkers()) {
+      const db = workersDb();
+      if (!db) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503, headers: NO_STORE });
+      return startWorkersTask(db, WORKERS_HEAL_TASK, auth.via === 'access' ? adminActor(auth) : null);
+    }
 
     const lock = acquireScanLock();
     if (!lock.ok) {

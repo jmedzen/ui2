@@ -114,7 +114,10 @@ async function asWorkers<T>(
     env: { DB: fakeD1(db), SITE_URL: 'https://ui2.mahabodhi.co', ...vars },
     ctx: { waitUntil: (p: Promise<unknown>) => pending.push(p) }
   };
-  globalThis.fetch = ((input: RequestInfo | URL) => certsFetch(String(input))) as typeof fetch;
+  globalThis.fetch = ((input: RequestInfo | URL) =>
+    String(input).startsWith(`https://${TEAM}/`)
+      ? certsFetch(String(input))
+      : Promise.resolve(new Response('offline', { status: 503 }))) as typeof fetch;
   try {
     const result = await fn();
     await Promise.all(pending);
@@ -281,9 +284,8 @@ test('service tokens may run maintenance but not change the site identity', asyn
     assert.strictEqual(site.status, 403);
 
     const scan = await postScan(adminRequest('/api/scan', { method: 'POST', token: service, via: 'header', csrf: false }));
-    // Authorized, but the scanner itself arrives in stage 4.
-    assert.strictEqual(scan.status, 503);
-    assert.strictEqual((await scan.json()).code, 'WORKERS_FEATURE_UNAVAILABLE');
+    assert.strictEqual(scan.status, 200);
+    assert.strictEqual((await scan.json()).status, 'started');
   });
 });
 

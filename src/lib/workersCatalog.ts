@@ -68,15 +68,21 @@ export async function countWorkersCourses(db: D1Database | null = workersDb()): 
   return row?.n ?? 0;
 }
 
+/** The stored catalog header (everything but `courses`), or {} when absent. */
+export async function readCatalogHeader(db: D1Database | null = workersDb()): Promise<Record<string, unknown>> {
+  if (!db) return {};
+  const row = await db.prepare("SELECT value FROM catalog_meta WHERE key = 'header'").first<{ value: string }>();
+  if (!row) return {};
+  try {
+    const header = JSON.parse(row.value) as unknown;
+    return header && typeof header === 'object' && !Array.isArray(header) ? (header as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 /** The catalog's `generated_at` (last scan time) from the stored header. */
 export async function readCatalogGeneratedAt(db: D1Database | null = workersDb()): Promise<string | null> {
-  if (!db) return null;
-  const row = await db.prepare("SELECT value FROM catalog_meta WHERE key = 'header'").first<{ value: string }>();
-  if (!row) return null;
-  try {
-    const header = JSON.parse(row.value) as { generated_at?: unknown };
-    return typeof header.generated_at === 'string' ? header.generated_at : null;
-  } catch {
-    return null;
-  }
+  const header = await readCatalogHeader(db);
+  return typeof header.generated_at === 'string' ? header.generated_at : null;
 }
