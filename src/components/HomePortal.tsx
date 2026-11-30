@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useCallback, useDeferredValue, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useCallback, useDeferredValue, useState, useSyncExternalStore } from 'react';
 import { CourseItem } from '@/types/course';
 import {
   subscribeProgress,
@@ -15,7 +15,8 @@ import {
   DAILY_PICK_COUNT
 } from '@/lib/dailyPicks';
 import { useIsHydrated, useDayIndex } from '@/lib/useDailyPicks';
-import { courseMatchesQuery, rankCourseMatches } from '@/lib/courseSearch';
+import { courseMatchesQuery, rankCourseMatches, suggestCourses } from '@/lib/courseSearch';
+import { trackEvent } from '@/lib/usageStats';
 import type { FavoriteRecord } from '@/lib/playbackStore';
 import MyLearning from './MyLearning';
 
@@ -197,6 +198,18 @@ export default function HomePortal({
     if (!q) return null;
     return rankCourseMatches(courses.filter((c) => courseMatchesQuery(c, q)), q);
   }, [courses, deferredHomeQuery]);
+  /** Near matches offered when nothing matches (typos, a variant character, a partial title). */
+  const homeSuggestions = useMemo(
+    () => (homeMatches && homeMatches.length === 0 ? suggestCourses(courses, deferredHomeQuery.trim()) : []),
+    [homeMatches, courses, deferredHomeQuery]
+  );
+  // Count a fruitless search once the reader has stopped typing, not per keystroke.
+  const noResult = Boolean(homeMatches && homeMatches.length === 0);
+  useEffect(() => {
+    if (!noResult) return;
+    const timer = setTimeout(() => trackEvent('search_no_result'), 2500);
+    return () => clearTimeout(timer);
+  }, [noResult, deferredHomeQuery]);
   /** Highlighted result for ↑ ↓ and Enter, -1 for none. */
   const [activeMatch, setActiveMatch] = useState<number>(-1);
 
@@ -377,7 +390,24 @@ export default function HomePortal({
           {homeMatches && (
             <div className="home-search-results" aria-live="polite">
               {homeMatches.length === 0 ? (
-                <p className="home-search-empty">找不到符合「{deferredHomeQuery.trim()}」的課程</p>
+                <div className="home-search-empty">
+                  <p>找不到符合「{deferredHomeQuery.trim()}」的課程</p>
+                  {homeSuggestions.length > 0 && (
+                    <p className="home-search-suggest">
+                      您是不是要找：
+                      {homeSuggestions.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className="division-chip"
+                          onClick={() => onSelectCourse(c)}
+                        >
+                          {c.name}
+                        </button>
+                      ))}
+                    </p>
+                  )}
+                </div>
               ) : (
                 <>
                   <ul className="home-search-list" id="home-search-list" role="listbox" aria-label="搜尋結果">

@@ -4449,6 +4449,18 @@ button.recent-study-header {
   margin: 6px 2px 0;
 }
 
+.home-search-empty p {
+  margin: 0;
+}
+
+.home-search-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px !important;
+}
+
 /* 典藏資訊: upstream paths folded away */
 .info-tech-details {
   margin-top: 14px;
