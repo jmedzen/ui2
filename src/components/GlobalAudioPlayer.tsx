@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAudio } from '@/context/AudioContext';
 import {
   REPEAT_LABELS,
@@ -41,6 +41,14 @@ export default function GlobalAudioPlayer() {
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverPos, setHoverPos] = useState<number>(0);
   const [isSleepMenuOpen, setIsSleepMenuOpen] = useState<boolean>(false);
+  /**
+   * Whether the secondary controls (speed, repeat, sleep, volume, download) are
+   * shown on a narrow screen. On a phone they used to be always visible, which
+   * made the bar 219 px tall on an iPhone SE (39% of the screen) and pushed the
+   * episode list out of view. Desktop CSS ignores this flag.
+   */
+  const [isToolsOpen, setIsToolsOpen] = useState<boolean>(false);
+  const sleepWidgetRef = useRef<HTMLDivElement | null>(null);
   /** Ticks once a second so the countdown label stays live. */
   const [, forceTick] = useState<number>(0);
 
@@ -58,6 +66,25 @@ export default function GlobalAudioPlayer() {
     setHoverPos(percent * 100);
   };
 
+  // The sleep menu closes on Escape or on a click outside it, like any menu.
+  useEffect(() => {
+    if (!isSleepMenuOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsSleepMenuOpen(false);
+    };
+    const handlePointer = (e: PointerEvent) => {
+      if (sleepWidgetRef.current && !sleepWidgetRef.current.contains(e.target as Node)) {
+        setIsSleepMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    window.addEventListener('pointerdown', handlePointer);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('pointerdown', handlePointer);
+    };
+  }, [isSleepMenuOpen]);
+
   // Keyboard Shortcuts (Space: play/pause, Left/Right: seek -5s/+5s, M: mute)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -71,6 +98,22 @@ export default function GlobalAudioPlayer() {
       // would steal Space/arrows from PDF.js. Skip embedded documents and
       // contenteditable hosts too.
       if (activeTag === 'iframe' || active?.isContentEditable) {
+        return;
+      }
+      // Space and the arrow keys belong to the focused control when there is
+      // one: Space presses a focused button or link (keyboard users could not
+      // activate any button while a track was loaded), and the arrows move
+      // between tabs and menu items.
+      const role = active?.getAttribute('role') || '';
+      const isInteractive =
+        activeTag === 'button' ||
+        activeTag === 'a' ||
+        activeTag === 'summary' ||
+        ['button', 'tab', 'menuitem', 'link', 'switch', 'checkbox', 'option'].includes(role);
+      if (isInteractive && (e.code === 'Space' || e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) {
         return;
       }
 
@@ -124,7 +167,11 @@ export default function GlobalAudioPlayer() {
       )}
 
       {/* Main Persistent Bottom Player Bar */}
-      <div className={`global-player-bar ${isExpanded ? 'expanded' : 'minimized'}`}>
+      <div
+        className={`global-player-bar ${isExpanded ? 'expanded' : 'minimized'} ${isToolsOpen ? 'tools-open' : ''}`}
+        role="region"
+        aria-label="音訊播放器"
+      >
         {/* Top Edge Collapse Tab */}
         {isExpanded && (
           <button
@@ -187,6 +234,29 @@ export default function GlobalAudioPlayer() {
                   ⚡ 網頁主機 (⏳ 邊聽邊快取...)
                 </span>
               )}
+            </div>
+            {/* Narrow screens only (hidden by CSS on desktop): the secondary
+                controls fold away behind 更多, and 隱藏 lives here instead of
+                the top-edge tab, which overlapped the page content. */}
+            <div className="player-mobile-actions">
+              <button
+                type="button"
+                className={`player-more-btn ${isToolsOpen ? 'active' : ''}`}
+                onClick={() => setIsToolsOpen((open) => !open)}
+                aria-expanded={isToolsOpen}
+                aria-controls="global-player-tools"
+                aria-label={isToolsOpen ? '收起速度、音量等控制' : '顯示速度、音量等控制'}
+              >
+                {isToolsOpen ? '收起' : '⋯ 更多'}
+              </button>
+              <button
+                type="button"
+                className="player-more-btn"
+                onClick={toggleExpanded}
+                aria-label="隱藏播放列"
+              >
+                ▼
+              </button>
             </div>
           </div>
 
@@ -257,6 +327,8 @@ export default function GlobalAudioPlayer() {
                   min={0}
                   max={duration || 100}
                   value={currentTime}
+                  aria-label="播放進度"
+                  aria-valuetext={`${formatTime(currentTime)} / ${formatTime(duration)}`}
                   onChange={(e) => seekTo(parseFloat(e.target.value))}
                   className="progress-slider"
                 />
@@ -266,13 +338,15 @@ export default function GlobalAudioPlayer() {
           </div>
 
           {/* Right Tools (Speed, Volume, Download, Toggle) */}
-          <div className="global-player-tools">
+          <div className="global-player-tools" id="global-player-tools">
             <div className="speed-buttons-sm">
               {[0.75, 1.0, 1.25, 1.5, 2.0].map((rate) => (
                 <button
                   key={rate}
                   onClick={() => setRate(rate)}
                   className={`speed-btn-sm ${playbackRate === rate ? 'active' : ''}`}
+                  aria-pressed={playbackRate === rate}
+                  aria-label={`播放速度 ${rate} 倍`}
                 >
                   {rate}x
                 </button>
@@ -289,7 +363,7 @@ export default function GlobalAudioPlayer() {
                 {repeatMode === 'one' ? '🔂' : '🔁'}
               </button>
 
-              <div className="sleep-timer-widget">
+              <div className="sleep-timer-widget" ref={sleepWidgetRef}>
                 <button
                   onClick={() => setIsSleepMenuOpen((prev) => !prev)}
                   className={`player-tool-btn ${sleepTimer.endsAt || sleepTimer.endOfEpisode ? 'active' : ''}`}
@@ -365,6 +439,8 @@ export default function GlobalAudioPlayer() {
                 value={isMuted ? 0 : volume}
                 onChange={(e) => setVol(parseFloat(e.target.value))}
                 className="volume-slider-sm"
+                aria-label="音量"
+                aria-valuetext={`${Math.round((isMuted ? 0 : volume) * 100)}%`}
               />
             </div>
 
@@ -375,6 +451,7 @@ export default function GlobalAudioPlayer() {
               rel="noopener noreferrer"
               className="download-btn-sm"
               title="下載音訊 MP3/M4A"
+              aria-label={`下載本集音訊：${currentTrack.filename}`}
             >
               ⬇️
             </a>

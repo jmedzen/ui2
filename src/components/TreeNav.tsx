@@ -1,13 +1,12 @@
 'use client';
 
-import React, { useState, useMemo, useDeferredValue, useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useMemo, useDeferredValue, useSyncExternalStore } from 'react';
 import { CourseItem, TreeNode, ThemeType } from '@/types/course';
 import { useAudio } from '@/context/AudioContext';
 import { isFavorite, type FavoriteRecord } from '@/lib/playbackStore';
 import {
   getRecentCoursesSnapshot,
   getRecentCoursesServerSnapshot,
-  pushRecentCourse,
   subscribeRecentCourses
 } from '@/lib/recentCourses';
 
@@ -64,14 +63,39 @@ export default function TreeNav({
   /**
    * Selection handler for every entry point in the sidebar.
    *
-   * Recording the visit here (a click handler) rather than in an effect keeps
-   * the write on the interaction that caused it, so there is no second render
-   * just to update the recent list.
+   * The visit is recorded by the page's `openCourse`, so a course opened from
+   * the home page lands in 最近研讀 too (it used to be recorded only here).
    */
   const handleOpenCourse = (course: CourseItem) => {
-    pushRecentCourse(course.id);
     onSelectCourse(course);
   };
+
+  /**
+   * Reveals the open course in the tree.
+   *
+   * Opening a course from the home page, 繼續研讀 or a deep link left the tree
+   * fully collapsed, so the sidebar gave no hint where the course lives. The
+   * ancestors are expanded during render (the same adjust-on-change idiom the
+   * other components use) and the row is scrolled into view after commit.
+   */
+  const [revealedCourseId, setRevealedCourseId] = useState<number | null>(null);
+  if (selectedCourse && revealedCourseId !== selectedCourse.id) {
+    setRevealedCourseId(selectedCourse.id);
+    const c = selectedCourse;
+    setExpandedNodes((prev) => ({
+      ...prev,
+      [`main-${c.main_menu}`]: true,
+      [`sub-${c.main_menu}-${c.sub_menu}`]: true,
+      [`topic-${c.sub_menu}-${c.topic}`]: true
+    }));
+  }
+
+  const selectedCourseId = selectedCourse?.id ?? null;
+  useEffect(() => {
+    if (selectedCourseId === null) return;
+    const row = document.querySelector<HTMLElement>(`[data-course-id="${selectedCourseId}"]`);
+    row?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [selectedCourseId]);
 
   const recentList = useMemo(() => {
     // Index the catalog once so the "recently studied" lookup stays O(n) overall
@@ -240,63 +264,53 @@ export default function TreeNav({
         const hasVideo = !!node.course?.video_path;
         const isCurrentlyPlayingCourse = currentTrack && currentTrack.courseId === node.course?.id;
 
+        const favored = node.course ? isFavorite(favorites, node.course.id) : false;
+
         return (
           <li key={node.id} className="tree-leaf-item">
-            <button
-              onClick={() => node.course && handleOpenCourse(node.course)}
-              className={`tree-leaf-btn ${isSelected ? 'selected' : ''}`}
-              style={{ paddingLeft: `${depth * 14 + 16}px` }}
-            >
-              <span className="leaf-icon">
-                {isCurrentlyPlayingCourse ? (
-                  <span className="tree-playing-icon" title="背景播放中">🔊</span>
-                ) : hasVideo ? (
-                  '🎬'
-                ) : (
-                  '📜'
+            <div className="tree-leaf-row">
+              <button
+                onClick={() => node.course && handleOpenCourse(node.course)}
+                className={`tree-leaf-btn ${isSelected ? 'selected' : ''}`}
+                style={{ paddingLeft: `${depth * 14 + 16}px` }}
+                data-course-id={node.course?.id}
+                aria-current={isSelected ? 'page' : undefined}
+              >
+                <span className="leaf-icon" aria-hidden="true">
+                  {isCurrentlyPlayingCourse ? (
+                    <span className="tree-playing-icon" title="背景播放中">🔊</span>
+                  ) : hasVideo ? (
+                    '🎬'
+                  ) : (
+                    '📜'
+                  )}
+                </span>
+                <span className={`leaf-title ${isCurrentlyPlayingCourse ? 'playing-highlight' : ''}`}>
+                  {node.label}
+                </span>
+                {hasVideo && <span className="badge-video" title="包含影音影片">🎥 影音</span>}
+                {node.course?.total_episodes ? (
+                  <span className="badge-episodes">{node.course.total_episodes}集</span>
+                ) : null}
+                {node.course?.pdfs && node.course.pdfs.length > 0 && (
+                  <span className="badge-pdf" title={`包含 ${node.course.pdfs.length} 份 PDF 講義筆記`}>📄 講義</span>
                 )}
-              </span>
-              <span className={`leaf-title ${isCurrentlyPlayingCourse ? 'playing-highlight' : ''}`}>
-                {node.label}
-              </span>
-              {hasVideo && <span className="badge-video" title="包含影音影片">🎥 影音</span>}
-              {node.course?.total_episodes ? (
-                <span className="badge-episodes">{node.course.total_episodes}集</span>
-              ) : null}
-              {node.course?.pdfs && node.course.pdfs.length > 0 && (
-                <span className="badge-pdf" title={`包含 ${node.course.pdfs.length} 份 PDF 講義筆記`}>📄 講義</span>
-              )}
+              </button>
               {node.course && (
-                <span
-                  role="button"
-                  tabIndex={0}
-                  className={`leaf-favorite-btn ${isFavorite(favorites, node.course.id) ? 'active' : ''}`}
-                  title={
-                    isFavorite(favorites, node.course.id)
-                      ? '移除收藏'
-                      : '加入收藏（可在側欄「我的收藏」快速回到本課程）'
-                  }
-                  aria-label={
-                    isFavorite(favorites, node.course.id) ? '移除收藏' : '加入收藏'
-                  }
-                  aria-pressed={isFavorite(favorites, node.course.id)}
-                  onClick={(e) => {
-                    // The row itself selects the course; the star must not.
-                    e.stopPropagation();
+                <button
+                  type="button"
+                  className={`leaf-favorite-btn ${favored ? 'active' : ''}`}
+                  title={favored ? '移除收藏' : '加入收藏（可在側欄「我的收藏」快速回到本課程）'}
+                  aria-label={favored ? `從收藏移除《${node.label}》` : `收藏《${node.label}》`}
+                  aria-pressed={favored}
+                  onClick={() => {
                     if (node.course) onToggleFavorite(node.course);
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      if (node.course) onToggleFavorite(node.course);
-                    }
-                  }}
                 >
-                  {isFavorite(favorites, node.course.id) ? '★' : '☆'}
-                </span>
+                  {favored ? '★' : '☆'}
+                </button>
               )}
-            </button>
+            </div>
           </li>
         );
       }
@@ -305,19 +319,21 @@ export default function TreeNav({
 
       return (
         <li key={node.id} className="tree-branch-item">
-          <div
+          <button
+            type="button"
             className={`tree-branch-header ${node.type}`}
             style={{ paddingLeft: `${depth * 14 + 12}px` }}
             onClick={() => hasChildren && toggleNode(node.id)}
+            aria-expanded={hasChildren ? isExpanded : undefined}
           >
-            <span className={`arrow-icon ${isExpanded ? 'open' : ''}`}>
+            <span className={`arrow-icon ${isExpanded ? 'open' : ''}`} aria-hidden="true">
               {hasChildren ? '▶' : '•'}
             </span>
             <span className="branch-label">{node.label}</span>
             {node.count !== undefined && (
-              <span className="branch-count">({node.count})</span>
+              <span className="branch-count" aria-label={`${node.count} 門課程`}>({node.count})</span>
             )}
-          </div>
+          </button>
           {hasChildren && isExpanded && (
             <ul className="tree-sub-list">{renderTreeNodes(node.children!, depth + 1)}</ul>
           )}
@@ -373,12 +389,13 @@ export default function TreeNav({
           <input
             type="text"
             placeholder="搜尋經論名稱、地點、年份..."
+            aria-label="搜尋課程"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="search-input"
           />
           {searchQuery && (
-            <button className="search-clear" onClick={() => setSearchQuery('')}>
+            <button className="search-clear" onClick={() => setSearchQuery('')} aria-label="清除搜尋">
               ✕
             </button>
           )}
@@ -432,8 +449,10 @@ export default function TreeNav({
       {/* Recently Visited Courses Shortcut */}
       {recentList.length > 0 && !deferredSearchQuery.trim() && (
         <div className="recent-study-section">
-          <div
+          <button
+            type="button"
             className="recent-study-header"
+            aria-expanded={isRecentOpen}
             onClick={() => setIsRecentOpen(!isRecentOpen)}
             title="點擊展開/收合最近研讀課程"
           >
@@ -441,7 +460,7 @@ export default function TreeNav({
             <span className={`recent-arrow ${isRecentOpen ? 'open' : ''}`}>
               {isRecentOpen ? '▼' : '▶'}
             </span>
-          </div>
+          </button>
           {isRecentOpen && (
             <div className="recent-study-chips">
               {recentList.map((c) => (
@@ -463,8 +482,10 @@ export default function TreeNav({
       {/* My Favorites */}
       {favoriteList.length > 0 && !deferredSearchQuery.trim() && (
         <div className="recent-study-section favorites-section">
-          <div
+          <button
+            type="button"
             className="recent-study-header"
+            aria-expanded={isFavoritesOpen}
             onClick={() => setIsFavoritesOpen(!isFavoritesOpen)}
             title="點擊展開/收合我的收藏"
           >
@@ -472,7 +493,7 @@ export default function TreeNav({
             <span className={`recent-arrow ${isFavoritesOpen ? 'open' : ''}`}>
               {isFavoritesOpen ? '▼' : '▶'}
             </span>
-          </div>
+          </button>
           {isFavoritesOpen && (
             <div className="recent-study-chips">
               {favoriteList.map((c) => (
@@ -504,7 +525,11 @@ export default function TreeNav({
         {treeData.length > 0 ? (
           <ul className="tree-root-list">{renderTreeNodes(treeData)}</ul>
         ) : (
-          <div className="no-search-results">未找到符合「{searchQuery}」的課程</div>
+          <div className="no-search-results">
+            {searchQuery.trim()
+              ? `未找到符合「${searchQuery.trim()}」的課程`
+              : '這個分類目前沒有課程'}
+          </div>
         )}
       </nav>
 

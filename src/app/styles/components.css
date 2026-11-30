@@ -644,13 +644,9 @@
   font-size: calc(14px * var(--font-scale));
 }
 
-.tab-btn.split-btn {
-  color: var(--gold-accent);
-  border: 1px solid var(--gold-accent);
-  border-radius: 6px;
-  padding: 6px 12px;
-  margin: 0 4px;
-}
+/* The split-view tab used to carry a gold outline, which made it look selected
+   even when it was not (and louder than the tab that actually was). It now
+   looks like every other tab. */
 
 /* Video Player Component Styling */
 .video-player-card {
@@ -3843,4 +3839,189 @@ select:focus-visible {
    the entire content pane. */
 .main-content-wrapper:focus {
   outline: none;
+}
+
+/* ------------------------------------------------------------------ *
+ * Phone player: compact by default
+ *
+ * With every control visible the bar was 219 px tall on an iPhone SE (39% of
+ * the screen), so the episode list was barely reachable, and the top-edge
+ * 隱藏 tab sat on top of the episode search box. On narrow screens the bar
+ * now shows title, transport and progress; speed, repeat, sleep, volume and
+ * download sit behind 更多, and 隱藏 moves into the bar.
+ * ------------------------------------------------------------------ */
+.player-mobile-actions {
+  display: none;
+}
+
+.player-more-btn {
+  background: var(--bg-hover);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 8px;
+  min-height: 36px;
+  min-width: 40px;
+  padding: 4px 10px;
+  font-size: calc(13px * var(--font-scale));
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.player-more-btn.active {
+  border-color: var(--gold-accent);
+  color: var(--gold-accent);
+}
+
+@media (max-width: 960px), screen and (max-device-width: 960px) {
+  .player-mobile-actions {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .global-player-info {
+    min-width: 0;
+  }
+
+  .global-player-info .title-block {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .global-player-info .track-name-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The playback-route badge is a server detail; not worth a line on a phone. */
+  .global-player-info .route-badge-tag,
+  .global-player-info .status-text {
+    display: none;
+  }
+
+  .global-player-collapse-tab {
+    display: none;
+  }
+
+  .global-player-bar:not(.tools-open) .global-player-tools {
+    display: none;
+  }
+
+  .global-player-bar.tools-open .global-player-tools {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  /* 隱藏 already sits next to 更多. */
+  .global-player-tools .toggle-btn {
+    display: none;
+  }
+
+  /* Episode rows: on a 320 px screen the action labels wrapped one character
+     per line (「播／放／中」). Keep them on one line; the file name wraps. */
+  .episode-actions .play-track-btn,
+  .episode-actions .now-playing-label,
+  .episode-actions .download-track-link {
+    white-space: nowrap;
+  }
+
+  .episode-info {
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .episode-info .episode-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .episode-actions {
+    flex-shrink: 0;
+    gap: 8px;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Settings dialog on phones
+ *
+ * The card carries an inline width (820 px by default, drag-resizable) and
+ * `min-width: 480px`, which beat `max-width: 95vw`: on an iPhone the dialog
+ * overflowed both edges and the ✕ button was off screen. Resizing is a
+ * desktop affordance, so on narrow screens the card simply fills the width.
+ * ------------------------------------------------------------------ */
+@media (max-width: 960px), screen and (max-device-width: 960px) {
+  .settings-modal-card {
+    width: calc(100vw - 16px) !important;
+    min-width: 0;
+    max-width: calc(100vw - 16px);
+  }
+
+  .modal-resize-handle-right,
+  .modal-resize-handle-corner,
+  .window-width-badge {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Sidebar tree: branch headers and section toggles are real buttons now
+ * (keyboard and screen reader access). Reset the native button look so they
+ * render exactly as the old <div>s did.
+ * ------------------------------------------------------------------ */
+button.tree-branch-header,
+button.recent-study-header {
+  width: 100%;
+  background: none;
+  border: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.recent-study-header {
+  color: inherit;
+}
+
+/* The favourite star used to be a role="button" span nested inside the course
+   button (interactive content inside a button). It is now a sibling button,
+   laid over the right edge of the row so the layout is unchanged. */
+.tree-leaf-row {
+  position: relative;
+}
+
+.tree-leaf-row .tree-leaf-btn {
+  padding-right: 32px;
+}
+
+.tree-leaf-row .leaf-favorite-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  min-width: 24px;
+  min-height: 24px;
+  background: none;
+  border: none;
+  font-family: inherit;
+}
+
+.tree-leaf-row:hover .leaf-favorite-btn,
+.tree-leaf-row .tree-leaf-btn.selected + .leaf-favorite-btn {
+  opacity: 1;
+}
+
+/* Touch screens have no hover, so a hover-only star could never be found. */
+@media (hover: none) {
+  .tree-leaf-row .leaf-favorite-btn {
+    opacity: 0.6;
+  }
+}
+
+/* Contrast: the purple 影音講記檔 chip was below WCAG AA on the dark themes. */
+.meta-tag.video-badge-tag {
+  color: var(--text-primary);
 }
