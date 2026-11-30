@@ -238,7 +238,7 @@ docker run -d -p 8410:8410 -v $(pwd)/data:/app/data --name ui2 ui2:latest
 | --- | --- |
 | 首頁 | 建置時預先產生（`SITE_URL` 固定），直接由靜態資源回應 |
 | 課程目錄 `/api/courses` | 讀 D1（`migrations/`、`scripts/cf-import-catalog.mjs`） |
-| 媒體代理 `/api/proxy` | R2 快取（`src/lib/workersMediaCache.ts`）：命中時由 R2 依 Range 回應；未命中時邊轉發邊在背景把整個檔案存入 R2。索引與 LRU 在 D1，總量上限 9 GiB、單檔上限 200 MiB，`MEDIA_CACHE=off` 可關閉 |
+| 媒體代理 `/api/proxy` | R2 快取（`src/lib/workersMediaCache.ts`）：命中時由 R2 依 Range 回應；未命中時邊轉發邊在背景把整個檔案存入 R2。索引與 LRU 在 D1，總量上限 2 GiB、單檔上限 200 MiB，`MEDIA_CACHE=off` 可關閉 |
 | 管理後台、掃描、修復 | 回應 503「尚未啟用」（階段 3 起改用 Cloudflare Access） |
 
 ```bash

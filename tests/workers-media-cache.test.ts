@@ -301,7 +301,7 @@ test('vars set the cache budgets', async () => {
     assert.strictEqual(cache?.maxFileBytes, 56);
   });
   await asWorkers({ vars: { MEDIA_CACHE_MAX_BYTES: 'junk' } }, async () => {
-    assert.strictEqual(workersMediaCache()?.maxBytes, 9 * 1024 ** 3);
+    assert.strictEqual(workersMediaCache()?.maxBytes, 2 * 1024 ** 3);
   });
 });
 

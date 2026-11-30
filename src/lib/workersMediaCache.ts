@@ -10,12 +10,12 @@ import { workersEnv, type D1Database, type R2Bucket, type R2ObjectBody, type R2O
  * - 10 ms CPU per request. Bytes never pass through JavaScript: cache hits
  *   stream the R2 body as is, and fills hand the upstream body to R2 directly
  *   (wrapped in a FixedLengthStream, which workerd pipes natively).
- * - R2's free tier is 10 GB, so the default budget is 9 GB with LRU eviction.
+ * - R2's free tier is 10 GB, so the default budget is 2 GiB (owner's choice) with LRU eviction.
  * - D1 writes are metered, so a hit refreshes `last_access` at most once per
  *   TOUCH_INTERVAL_S instead of on every Range request a player makes.
  */
 
-export const DEFAULT_MAX_BYTES = 9 * 1024 ** 3;
+export const DEFAULT_MAX_BYTES = 2 * 1024 ** 3;
 export const DEFAULT_MAX_FILE_BYTES = 200 * 1024 ** 2;
 const TOUCH_INTERVAL_S = 3600;
 const EVICT_BATCH = 50;
