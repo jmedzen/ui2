@@ -1,3 +1,5 @@
+import { isWorkers } from './platform';
+
 /**
  * The single gate every server-side request to the media origin goes through.
  *
@@ -92,6 +94,14 @@ export interface UpstreamFetchOptions {
   timeoutMs?: number;
   idleTimeoutMs?: number;
   maxRedirects?: number;
+  /**
+   * Wrap the body in the idle-timeout stream (default: true, except on the
+   * Cloudflare Workers build). The wrapper moves every chunk through
+   * JavaScript, which on Workers costs CPU per chunk against a 10 ms budget and
+   * turns a native, length-known body into one R2 cannot store. Workers has
+   * its own limits on stalled subrequests, so the guard is redundant there.
+   */
+  idleGuard?: boolean;
 }
 
 /**
@@ -186,7 +196,8 @@ export async function fetchUpstream(
 
       if (!REDIRECT_STATUSES.has(res.status)) {
         clearTimeout(headerTimer);
-        return withIdleGuard(res, controller, idleTimeoutMs);
+        const guard = options.idleGuard ?? !isWorkers();
+        return guard ? withIdleGuard(res, controller, idleTimeoutMs) : res;
       }
 
       // A redirect body is never used; release the socket before the next hop.

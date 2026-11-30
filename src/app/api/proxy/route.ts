@@ -10,7 +10,17 @@ import {
   UpstreamPolicyError,
   UpstreamTimeoutError
 } from '@/lib/upstream';
-import { isWorkers } from '@/lib/platform';
+import { isWorkers, runInBackground } from '@/lib/platform';
+import {
+  fillMedia,
+  isFillInFlight,
+  lookupMedia,
+  mediaKey,
+  readMedia,
+  touchMedia,
+  workersMediaCache,
+  type WorkersMediaCache
+} from '@/lib/workersMediaCache';
 
 /* ------------------------------------------------------------------ *
  * S1: rate limiting for the expensive `preload` action
@@ -319,6 +329,29 @@ function resolveProxyTarget(searchParams: URLSearchParams): ResolvedProxyTarget 
   };
 }
 
+/** Upstream request headers shared by playback and cache fills. */
+function upstreamRequestHeaders(): Record<string, string> {
+  return {
+    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Referer': 'https://www.fayun.org/',
+    'Accept': '*/*'
+  };
+}
+
+/** Workers build: copies the asset into R2 after the response is sent. */
+function startR2Fill(cache: WorkersMediaCache, key: string, targetUrl: string): void {
+  runInBackground(
+    fillMedia(cache, key, targetUrl, {
+      headers: upstreamRequestHeaders(),
+      rejectContentType: isActiveDocumentType
+    }).then((result) => {
+      if (!result.stored && result.reason !== 'in-flight') {
+        console.warn(`[Proxy] R2 cache fill skipped (${result.reason}) for ${key}`);
+      }
+    })
+  );
+}
+
 function methodNotAllowed(message: string, allow: string): NextResponse {
   return NextResponse.json(
     { error: message },
@@ -415,9 +448,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const { targetUrl, cacheFilePath } = resolved;
     cacheFilePathForLog = cacheFilePath;
 
-    // Workers build: no disk cache to warm until R2 caching lands (stage 2).
-    // Accept and ignore, so the client's fire-and-forget call stays quiet.
-    if (isWorkers()) {
+    // Workers build without an R2 cache (unbound or MEDIA_CACHE=off): accept
+    // and ignore, so the client's fire-and-forget call stays quiet.
+    const r2 = isWorkers() ? workersMediaCache() : null;
+    if (isWorkers() && !r2) {
       return NextResponse.json(
         { status: 'disabled' },
         { status: 202, headers: { 'Cache-Control': 'no-store, max-age=0', 'X-Robots-Tag': 'noindex' } }
@@ -445,7 +479,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    if (!isCached(cacheFilePath)) {
+    if (r2) {
+      const key = mediaKey(cacheFilePath);
+      if (!isFillInFlight(key) && !(await lookupMedia(r2, key))) startR2Fill(r2, key, targetUrl);
+    } else if (!isCached(cacheFilePath)) {
       void cacheRemoteMedia(targetUrl, cacheFilePath);
     }
 
@@ -489,16 +526,22 @@ export async function GET(request: NextRequest) {
     const { targetUrl, cacheFilePath, ext } = resolved;
     cacheFilePathForLog = cacheFilePath;
 
-    const reqHeaders: Record<string, string> = {
-      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      'Referer': 'https://www.fayun.org/',
-      'Accept': '*/*'
-    };
+    const reqHeaders = upstreamRequestHeaders();
+    // Workers build: the R2 cache (null when unbound or MEDIA_CACHE=off).
+    const r2 = isWorkers() ? workersMediaCache() : null;
+    const r2Key = mediaKey(cacheFilePath);
 
     // Action: Status check endpoint
+    if (action === 'status' && isWorkers()) {
+      const info = r2 ? await lookupMedia(r2, r2Key) : null;
+      return NextResponse.json(
+        { isCached: !!info, size: info?.size ?? 0, targetUrl },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
     if (action === 'status') {
-      // Workers build: nothing is ever cached (pure pass-through until stage 2).
-      let cached = !isWorkers() && isCached(cacheFilePath);
+      let cached = isCached(cacheFilePath);
       // A poisoned entry (an HTML error page stored under a media name) reports
       // as *not* cached so the client stops preferring the broken local copy.
       if (cached && (await fileLooksLikeHtml(cacheFilePath))) {
@@ -543,9 +586,46 @@ export async function GET(request: NextRequest) {
     // -------------------------------------------------------------
     // CASE 1: CACHE HIT - Serve directly from Server Disk
     // -------------------------------------------------------------
-    // The Workers build has no persistent disk: skip both the cache-hit path
-    // and the background download, and stream straight from upstream.
+    // The Workers build has no persistent disk: the R2 cache below replaces
+    // both the disk cache-hit path and the disk background download.
     const diskCache = !isWorkers();
+
+    // -------------------------------------------------------------
+    // CASE 1b (Workers): CACHE HIT - Serve from R2
+    // -------------------------------------------------------------
+    if (r2) {
+      const info = await lookupMedia(r2, r2Key);
+      if (info) {
+        const fileSize = info.size;
+        const parsed = parseSingleRange(request.headers.get('range'), fileSize);
+        const resHeaders = new Headers();
+        resHeaders.set('Content-Type', contentType);
+        resHeaders.set('Accept-Ranges', 'bytes');
+        resHeaders.set('X-Proxy-Cache', 'HIT');
+        resHeaders.set('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+        applySecurityHeaders(resHeaders, contentType);
+
+        if (parsed === 'unsatisfiable') {
+          resHeaders.set('Content-Range', `bytes */${fileSize}`);
+          return new NextResponse(null, { status: 416, headers: resHeaders });
+        }
+
+        const ranged = parsed && parsed.kind === 'ok' ? parsed : null;
+        const object = await readMedia(r2, r2Key, ranged ?? undefined);
+        // A null body means the object was evicted between head and get; fall
+        // through to the live proxy path.
+        if (object) {
+          runInBackground(touchMedia(r2, r2Key));
+          if (ranged) {
+            resHeaders.set('Content-Range', `bytes ${ranged.start}-${ranged.end}/${fileSize}`);
+            resHeaders.set('Content-Length', String(ranged.end - ranged.start + 1));
+            return new NextResponse(object.body as unknown as BodyInit, { status: 206, headers: resHeaders });
+          }
+          resHeaders.set('Content-Length', String(fileSize));
+          return new NextResponse(object.body as unknown as BodyInit, { status: 200, headers: resHeaders });
+        }
+      }
+    }
 
     if (diskCache && isCached(cacheFilePath)) {
       updateAccessTime(cacheFilePath);
@@ -634,11 +714,16 @@ export async function GET(request: NextRequest) {
     // this request actually STARTS a new download. Repeats, scrubs and already
     // cached files consume nothing, so legitimate viewing is unaffected while
     // mass distinct-file abuse is bounded.
-    const startingNewDownload = diskCache && !isCached(cacheFilePath) && !isDownloadInFlight(cacheFilePath);
+    // On Workers the R2 lookup above already established the miss.
+    const startingNewDownload = r2
+      ? !isFillInFlight(r2Key)
+      : diskCache && !isCached(cacheFilePath) && !isDownloadInFlight(cacheFilePath);
     if (startingNewDownload) {
       if (!checkCacheMissDownloadLimit(request)) {
         // Playback still proceeds; only the background caching is skipped.
         console.warn('[Proxy] Cache-miss download budget exhausted; serving without caching.');
+      } else if (r2) {
+        startR2Fill(r2, r2Key, targetUrl);
       } else {
         void cacheRemoteMedia(targetUrl, cacheFilePath);
       }

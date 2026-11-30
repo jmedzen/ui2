@@ -232,13 +232,13 @@ docker run -d -p 8410:8410 -v $(pwd)/data:/app/data --name ui2 ui2:latest
 專案正逐步遷移到 Cloudflare Workers（OpenNext 轉接，Workers Free 方案）。正式網站在切換前仍由 Docker 服務。
 同一份程式碼會依執行環境分流（`src/lib/platform.ts` 的 `isWorkers()`），所以 Docker 版的行為不變。
 
-目前進度（階段 1）：Workers 版可以瀏覽、播放、看講義。
+目前進度（階段 2）：Workers 版可以瀏覽、播放、看講義，媒體以 R2 快取。
 
 | 功能 | Workers 版 |
 | --- | --- |
 | 首頁 | 建置時預先產生（`SITE_URL` 固定），直接由靜態資源回應 |
 | 課程目錄 `/api/courses` | 讀 D1（`migrations/`、`scripts/cf-import-catalog.mjs`） |
-| 媒體代理 `/api/proxy` | 純轉發，支援 Range，尚無快取（階段 2 改用 R2） |
+| 媒體代理 `/api/proxy` | R2 快取（`src/lib/workersMediaCache.ts`）：命中時由 R2 依 Range 回應；未命中時邊轉發邊在背景把整個檔案存入 R2。索引與 LRU 在 D1，總量上限 9 GiB、單檔上限 200 MiB，`MEDIA_CACHE=off` 可關閉 |
 | 管理後台、掃描、修復 | 回應 503「尚未啟用」（階段 3 起改用 Cloudflare Access） |
 
 ```bash

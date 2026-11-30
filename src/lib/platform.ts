@@ -25,10 +25,44 @@ export interface D1Database {
   batch(statements: D1PreparedStatement[]): Promise<unknown[]>;
 }
 
-/** Bindings declared in wrangler.jsonc. */
+/** Minimal R2 surface used by the media cache. */
+export interface R2ObjectInfo {
+  key: string;
+  size: number;
+  httpMetadata?: { contentType?: string };
+}
+
+export interface R2ObjectBody extends R2ObjectInfo {
+  body: ReadableStream<Uint8Array>;
+}
+
+export interface R2Bucket {
+  head(key: string): Promise<R2ObjectInfo | null>;
+  get(key: string, options?: { range?: { offset: number; length: number } }): Promise<R2ObjectBody | null>;
+  put(
+    key: string,
+    value: ReadableStream<Uint8Array> | ArrayBuffer | Uint8Array | string,
+    options?: { httpMetadata?: { contentType?: string } }
+  ): Promise<R2ObjectInfo | null>;
+  delete(keys: string | string[]): Promise<void>;
+}
+
+/** Bindings and vars declared in wrangler.jsonc. */
 export interface WorkersEnv {
   DB?: D1Database;
+  MEDIA?: R2Bucket;
   SITE_URL?: string;
+  /** "off" disables the R2 media cache (pure pass-through). */
+  MEDIA_CACHE?: string;
+  /** Total R2 cache budget in bytes. */
+  MEDIA_CACHE_MAX_BYTES?: string;
+  /** Largest single object that is cached, in bytes. */
+  MEDIA_CACHE_MAX_FILE_BYTES?: string;
+}
+
+interface WorkersContext {
+  env?: WorkersEnv;
+  ctx?: { waitUntil(promise: Promise<unknown>): void };
 }
 
 const CLOUDFLARE_CONTEXT = Symbol.for('__cloudflare-context__');
@@ -44,9 +78,21 @@ export function isWorkers(): boolean {
  * directly (rather than importing `getCloudflareContext`) keeps the adapter out
  * of the Docker image, where it is only a dev dependency.
  */
+function workersContext(): WorkersContext | undefined {
+  return (globalThis as Record<symbol, WorkersContext | undefined>)[CLOUDFLARE_CONTEXT];
+}
+
 export function workersEnv(): WorkersEnv | null {
-  const ctx = (globalThis as Record<symbol, { env?: WorkersEnv } | undefined>)[CLOUDFLARE_CONTEXT];
-  return ctx?.env ?? null;
+  return workersContext()?.env ?? null;
+}
+
+/**
+ * Keeps background work alive after the response is sent. Outside Workers (or
+ * without a request context) the promise simply runs unawaited, as before.
+ */
+export function runInBackground(promise: Promise<unknown>): void {
+  const guarded = promise.catch((error: unknown) => console.error('[Background] Task failed:', error));
+  workersContext()?.ctx?.waitUntil(guarded);
 }
 
 /** The D1 binding, or null when it is not configured. */

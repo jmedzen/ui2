@@ -27,10 +27,24 @@
 			"migrations_dir": "migrations"
 		}
 	],
+	"r2_buckets": [
+		{
+			// Media cache (stage 2). Provisioned on deploy like the database.
+			// Index and LRU state live in D1 (migrations/0002_media_cache.sql).
+			"binding": "MEDIA",
+			"bucket_name": "ui2-media"
+		}
+	],
 	"vars": {
 		// Canonical origin for og:url and canonical links. Fixed here, so the
 		// admin panel shows it read-only and the home page can be prerendered.
-		"SITE_URL": "https://ui2.mahabodhi.co"
+		"SITE_URL": "https://ui2.mahabodhi.co",
+		// R2 media cache. 9 GiB keeps the bucket inside R2's 10 GB free tier;
+		// single files above 200 MiB stream through without being cached.
+		// Set MEDIA_CACHE to "off" for pure pass-through.
+		"MEDIA_CACHE": "on",
+		"MEDIA_CACHE_MAX_BYTES": "9663676416",
+		"MEDIA_CACHE_MAX_FILE_BYTES": "209715200"
 	},
 	"observability": {
 		"enabled": true
