@@ -1,4 +1,9 @@
-export type ThemeType = 'dark' | 'light' | 'pine' | 'sandalwood' | 'zen' | 'gruvbox';
+/**
+ * The six themes: three light (light, celadon, moonlight) and three dark
+ * (dark, sandalwood, pine). `light` and `dark` are the pair that "follow
+ * system" switches between.
+ */
+export type ThemeType = 'light' | 'celadon' | 'moonlight' | 'dark' | 'sandalwood' | 'pine';
 export type FontSizeScale = 'small' | 'normal' | 'large' | 'xlarge';
 
 export interface PdfItem {

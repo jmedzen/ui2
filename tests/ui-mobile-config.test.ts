@@ -20,13 +20,13 @@ test('UI, Mobile Configuration & Theme Integrity Suite', async (t) => {
     );
   });
 
-  await t.test('globals.css defines Zen Modern serif fonts and all 6 themes', () => {
+  await t.test('globals.css defines Zen Modern serif fonts and all 6 themes (3 light, 3 dark)', () => {
     const css = readAllStyles();
 
     assert.ok(css.includes('--font-serif'), 'Must define --font-serif for classical Chinese texts');
     assert.ok(css.includes('Noto Serif TC') || css.includes('Songti TC'), 'Must include classical serif font fallbacks');
 
-    const themes = ['dark', 'light', 'pine', 'sandalwood', 'zen', 'gruvbox'];
+    const themes = ['light', 'celadon', 'moonlight', 'dark', 'sandalwood', 'pine'];
     for (const theme of themes) {
       assert.ok(css.includes(`[data-theme='${theme}']`) || css.includes(`.app-root.${theme}`), `Theme styling for ${theme} must exist`);
     }

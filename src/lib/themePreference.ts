@@ -12,17 +12,29 @@ import type { ThemeType } from '@/types/course';
 
 export type ThemePreference = ThemeType | 'system';
 
-export const THEME_PREFERENCES: ThemePreference[] = [
-  'system',
-  'dark',
-  'light',
-  'pine',
-  'sandalwood',
-  'zen',
-  'gruvbox'
-];
+export const LIGHT_THEMES: ThemeType[] = ['light', 'celadon', 'moonlight'];
+export const DARK_THEMES: ThemeType[] = ['dark', 'sandalwood', 'pine'];
+
+export const THEME_PREFERENCES: ThemePreference[] = ['system', ...LIGHT_THEMES, ...DARK_THEMES];
 
 export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'dark';
+
+/**
+ * Themes that existed before the 2026-11 redesign, mapped to their nearest
+ * successor so a returning reader keeps a similar look instead of being reset
+ * to the default.
+ */
+const LEGACY_THEMES: Record<string, ThemePreference> = {
+  zen: 'light',
+  gruvbox: 'sandalwood'
+};
+
+/** Parses a stored value, upgrading retired theme names. */
+export function parseThemePreference(raw: unknown): ThemePreference {
+  if (isThemePreference(raw)) return raw;
+  if (typeof raw === 'string' && raw in LEGACY_THEMES) return LEGACY_THEMES[raw];
+  return DEFAULT_THEME_PREFERENCE;
+}
 
 export function isThemePreference(value: unknown): value is ThemePreference {
   return typeof value === 'string' && (THEME_PREFERENCES as string[]).includes(value);
@@ -53,13 +65,22 @@ export function systemPrefersDark(): boolean {
   }
 }
 
-/** Human-readable label for the settings panel. */
-export const THEME_LABELS: Record<ThemePreference, { icon: string; name: string; tag: string }> = {
-  system: { icon: '🖥️', name: '跟隨系統', tag: '自動' },
-  dark: { icon: '🌙', name: '玄夜禪月', tag: '深色' },
-  light: { icon: '☀️', name: '淨白雲卷', tag: '淺色' },
-  pine: { icon: '🍃', name: '松林竹韻', tag: '竹綠' },
-  sandalwood: { icon: '🪵', name: '古木沉香', tag: '茶木' },
-  zen: { icon: '🍵', name: '日式禪風', tag: '和風抹茶' },
-  gruvbox: { icon: '🌾', name: 'Gruvbox', tag: '復古暖調' }
+export interface ThemeMeta {
+  /** Display name in the settings picker. */
+  name: string;
+  /** Romanised or English subtitle, shown small under the name. */
+  latin: string;
+  /** One short line on the mood of the theme. */
+  desc: string;
+}
+
+/** Human-readable labels for the settings panel. */
+export const THEME_LABELS: Record<ThemePreference, ThemeMeta> = {
+  system: { name: '跟隨系統', latin: 'Auto', desc: '白天宣紙，夜晚玄夜，隨裝置外觀自動切換' },
+  light: { name: '宣紙', latin: 'Rice Paper', desc: '暖白紙色、墨字、古銅金' },
+  celadon: { name: '青瓷', latin: 'Celadon', desc: '宋瓷灰青、釉綠、清涼明淨' },
+  moonlight: { name: '月白', latin: 'Moon White', desc: '淡藍月白、藍染靛青' },
+  dark: { name: '玄夜', latin: 'Ink Night', desc: '墨黑、紙色字、燈下柔金' },
+  sandalwood: { name: '沉香', latin: 'Agarwood', desc: '深木色、香琥珀、溫暖夜讀' },
+  pine: { name: '松煙', latin: 'Pine Soot', desc: '松煙墨綠、淡青瓷、山寺幽靜' }
 };
