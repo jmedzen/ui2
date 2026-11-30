@@ -5,6 +5,18 @@
 	"main": "worker.ts",
 	"compatibility_date": "2026-11-01",
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	// Production (stage 6): the Worker answers on the site's own domain.
+	// Cloudflare creates the DNS record and certificate on deploy, which fails
+	// while a Tunnel public hostname still holds the name, so the cutover
+	// removes that hostname first (see README). workers.dev stays on as the
+	// test address, still behind its Access policy.
+	"routes": [
+		{
+			"pattern": "ui2.mahabodhi.co",
+			"custom_domain": true
+		}
+	],
+	"workers_dev": true,
 	"assets": {
 		"directory": ".open-next/assets",
 		"binding": "ASSETS"
@@ -49,7 +61,9 @@
 		// Cloudflare Access for the admin (stage 3). The team domain looks like
 		// "<team>.cloudflareaccess.com"; the AUD tag is shown on the Access
 		// application's overview. Neither is secret. While either is empty, admin
-		// endpoints answer 503 ADMIN_ACCESS_NOT_CONFIGURED.
+		// endpoints answer 503 ADMIN_ACCESS_NOT_CONFIGURED. ACCESS_AUD takes
+		// several tags separated by commas: one per Access application (the
+		// workers.dev one, and the production domain's /admin/ application).
 		"ACCESS_TEAM_DOMAIN": "mahabodhi.cloudflareaccess.com",
 		"ACCESS_AUD": "6c55a22dabde164a87f1b32c11da6fade23c1835f17bcd873f4ca16286d0345e",
 		// Daily automatic scan + repair (stage 5), same settings as Docker.

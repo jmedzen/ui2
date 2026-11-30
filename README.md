@@ -232,7 +232,7 @@ docker run -d -p 8410:8410 -v $(pwd)/data:/app/data --name ui2 ui2:latest
 專案正逐步遷移到 Cloudflare Workers（OpenNext 轉接，Workers Free 方案）。正式網站在切換前仍由 Docker 服務。
 同一份程式碼會依執行環境分流（`src/lib/platform.ts` 的 `isWorkers()`），所以 Docker 版的行為不變。
 
-目前進度（階段 5）：Workers 版可以瀏覽、播放、看講義，媒體以 R2 快取，管理員以 Cloudflare Access 登入，掃描與修復以 D1 分批工作執行，並由 Cron 每天自動執行。
+目前進度（階段 6 準備中）：Workers 版可以瀏覽、播放、看講義，媒體以 R2 快取，管理員以 Cloudflare Access 登入，掃描與修復以 D1 分批工作執行，並由 Cron 每天自動執行。
 
 | 功能 | Workers 版 |
 | --- | --- |
@@ -262,6 +262,32 @@ npm run cf:preview   # 建置後在本機 workerd 執行（http://localhost:8787
 GitHub Actions 的「Deploy Workers preview」流程（手動觸發）會建置、部署、套用 D1 遷移，並在 D1 是空的時候匯入目錄
 （勾選 `import_catalog` 可強制重新匯入）。需要在儲存庫 Secrets 設定 `CLOUDFLARE_API_TOKEN`（需含 Workers 與 D1 編輯權限）
 與 `CLOUDFLARE_ACCOUNT_ID`。
+
+### 切換正式網站（階段 6）
+
+`wrangler.jsonc` 已把 Worker 掛在 `ui2.mahabodhi.co`（Custom Domain），`workers.dev` 保留為測試網址。
+這個網域目前由 Cloudflare Tunnel 的 Public Hostname 指向 NAS 上的 Docker，兩者不能同時存在，所以照下列順序做：
+
+1. **準備**（不影響正式網站）：
+   - 確認 workers.dev 上 Cron 有在推進工作（`wrangler tail` 看得到 `scheduled` 事件）。
+   - 在 Zero Trust 建立 Self-hosted 應用程式，網域 `ui2.mahabodhi.co`、路徑 `admin`，允許名單放管理員 Email。
+   - 把它的 AUD 加到 `ACCESS_AUD`（逗號分隔，保留 workers.dev 那一個），提交。
+2. **切換**（約 1～2 分鐘無法連線）：
+   - 在 Zero Trust → Networks → Tunnels 刪除 `ui2.mahabodhi.co` 的 Public Hostname。Tunnel 本身與其他主機名稱保留。
+   - 接著在部署用的電腦執行 `npm run cf:deploy`，Cloudflare 會建立 DNS 紀錄與憑證。
+3. **驗證**：
+   - 首頁、播放（拖曳進度）、講義、深層連結 `/course/97/ep/12` 都正常。
+   - `/admin/access` 會導向 Access 登入，登入後設定面板顯示 Email。
+   - 24 小時內看 Workers Observability 的錯誤與 CPU 時間；隔天早上確認 04:00 的每日維護成功。
+4. **待命**：Docker 繼續在 NAS 上執行，只是沒有流量。它自己的每日掃描讓 `data/` 保持新鮮，需要退回時資料不會太舊。兩週後再以另一個 PR 移除 Docker、Caddy、Python 腳本與 GHCR 流程。
+
+**退回 Docker**：
+1. 需要時，先在 NAS 的專案目錄執行 `node scripts/cf-export-catalog.mjs`，把 Workers 版目前的目錄寫回 `data/courses_db.json`（原檔留成 `.bak`）。
+   一定要在下一步之前做：workers.dev 整站都在 Access 後面，指令無法從那裡讀取。
+2. 在 Workers → ui2 → Settings → Domains & Routes 移除 `ui2.mahabodhi.co`。
+3. 在 Tunnel 把 Public Hostname 加回去，指向原本的 Docker 服務。
+
+只是程式有問題時，不必退回 Docker：`npx wrangler rollback` 回到上一個 Worker 版本即可。
 
 ## 🔐 環境變數與安全設定 (Environment Variables)
 
