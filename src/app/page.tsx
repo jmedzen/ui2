@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo, useSyncExtern
 import { CourseItem, ThemeType } from '@/types/course';
 import { AudioProvider, useAudio } from '@/context/AudioContext';
 import TreeNav from '@/components/TreeNav';
-import CourseDetail from '@/components/CourseDetail';
+import CourseDetail, { type AutoPlayRequest } from '@/components/CourseDetail';
 import HomePortal from '@/components/HomePortal';
 import GlobalAudioPlayer from '@/components/GlobalAudioPlayer';
 import SettingsModal from '@/components/SettingsModal';
@@ -116,9 +116,10 @@ interface MainLayoutProps {
   favorites: FavoriteRecord[];
   onToggleFavorite: (course: CourseItem) => void;
   /** Opens a course and starts the named episode at a position. */
-  onResume: (course: CourseItem, filename: string, position: number) => void;
-  autoPlayRequest: { filename: string; position: number } | null;
+  onResume: (course: CourseItem, filename: string, position: number, next?: boolean) => void;
+  autoPlayRequest: AutoPlayRequest | null;
   onAutoPlayConsumed: () => void;
+  focusPlayingToken: number;
 }
 
 function MainLayout({
@@ -140,7 +141,8 @@ function MainLayout({
   onToggleFavorite,
   onResume,
   autoPlayRequest,
-  onAutoPlayConsumed
+  onAutoPlayConsumed,
+  focusPlayingToken
 }: MainLayoutProps) {
   const { currentTrack, isExpanded } = useAudio();
   const hasExpandedPlayer = Boolean(currentTrack && isExpanded);
@@ -202,6 +204,7 @@ function MainLayout({
             onToggleFavorite={() => onToggleFavorite(selectedCourse)}
             autoPlayRequest={autoPlayRequest}
             onAutoPlayConsumed={onAutoPlayConsumed}
+            focusPlayingToken={focusPlayingToken}
           />
         ) : (
           <HomePortal
@@ -300,7 +303,9 @@ export default function Home() {
    * `playTrack` lives in the audio context, which is *below* this component, so
    * the request is passed down to `CourseDetail` rather than played here.
    */
-  const [autoPlayRequest, setAutoPlayRequest] = useState<{ filename: string; position: number } | null>(null);
+  const [autoPlayRequest, setAutoPlayRequest] = useState<AutoPlayRequest | null>(null);
+  /** Bumped by the player's course link; the course list scrolls to the playing episode. */
+  const [focusPlayingToken, setFocusPlayingToken] = useState<number>(0);
 
   // Auto-detect mobile viewport / user-agent across all browsers (including Firefox Mobile)
   useEffect(() => {
@@ -627,9 +632,17 @@ export default function Home() {
    * Selecting the course and queueing the episode are separate steps because
    * the episode list does not exist until `CourseDetail` has discovered it.
    */
-  const handleResumeFromHome = (course: CourseItem, filename: string, position: number) => {
-    setAutoPlayRequest({ filename, position });
+  const handleResumeFromHome = (course: CourseItem, filename: string, position: number, next?: boolean) => {
+    setAutoPlayRequest({ filename, position, next });
     openCourse(course);
+  };
+
+  /** The player's course link: open that course and show the playing episode. */
+  const handleOpenPlayingCourse = (courseId: number) => {
+    const course = courses.find((c) => c.id === courseId);
+    if (!course) return;
+    if (selectedCourse?.id !== course.id) openCourse(course);
+    setFocusPlayingToken((n) => n + 1);
   };
 
   /**
@@ -801,6 +814,7 @@ export default function Home() {
           onResume={handleResumeFromHome}
           autoPlayRequest={autoPlayRequest}
           onAutoPlayConsumed={() => setAutoPlayRequest(null)}
+          focusPlayingToken={focusPlayingToken}
         />
 
         {/* Settings Modal Panel */}
@@ -816,7 +830,7 @@ export default function Home() {
         />
 
         {/* Global Floating Audio Player */}
-        <GlobalAudioPlayer />
+        <GlobalAudioPlayer onOpenPlayingCourse={handleOpenPlayingCourse} />
       </div>
     </AudioProvider>
   );

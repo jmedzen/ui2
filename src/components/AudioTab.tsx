@@ -3,7 +3,7 @@
 import React from 'react';
 
 import type { AudioTrackInfo } from '@/lib/courseMedia';
-import type { EpisodeProgress } from '@/lib/playbackStore';
+import { isEpisodeFinished, type EpisodeProgress } from '@/lib/playbackStore';
 import ListErrorState from './ListErrorState';
 
 interface AudioTabProps {
@@ -25,7 +25,17 @@ interface AudioTabProps {
   isPlaying: boolean;
   /** Partly heard episodes, keyed by the filename the player stores. */
   progress?: Readonly<Record<string, EpisodeProgress>>;
+  /** Episodes heard to the end (filename -> when), keyed like `progress`. */
+  completed?: Readonly<Record<string, number>>;
   onPlay: (track: AudioTrackInfo) => void;
+  /**
+   * The episode the 「跳到」 button scrolls to: the one in the player when it
+   * belongs to this course, else the last partly heard one. Null hides it.
+   */
+  jumpTarget?: { index: number; label: string } | null;
+  onJump?: () => void;
+  /** Clears the search box and the volume filter. */
+  onClearFilters?: () => void;
   hasMore: boolean;
   onLoadMore: () => void;
   loadMoreRef: React.RefObject<HTMLLIElement | null>;
@@ -61,7 +71,11 @@ export default function AudioTab({
   currentFilename,
   isPlaying,
   progress,
+  completed,
   onPlay,
+  jumpTarget,
+  onJump,
+  onClearFilters,
   hasMore,
   onLoadMore,
   loadMoreRef
@@ -115,6 +129,14 @@ export default function AudioTab({
         <span className="track-count-info">
           顯示 {filteredTracks.length} / {tracks.length} 集
         </span>
+
+        {/* 969 episodes load 100 at a time, so the one playing (or the one to
+            continue) is often far below the first batch. */}
+        {jumpTarget && onJump && (
+          <button type="button" className="episode-jump-btn" onClick={onJump}>
+            ⤓ {jumpTarget.label}（第 {jumpTarget.index + 1} 集）
+          </button>
+        )}
       </div>
 
       {isLoading ? (
@@ -130,18 +152,31 @@ export default function AudioTab({
         </div>
       ) : (
         <ul className="episodes-list">
+          {filteredTracks.length === 0 && (
+            <li className="episodes-empty-filter" role="status">
+              找不到符合{episodeSearch.trim() ? `「${episodeSearch.trim()}」` : '這個卷次'}的單集。
+              {onClearFilters && (
+                <button type="button" className="load-more-btn" onClick={onClearFilters}>
+                  清除搜尋與篩選
+                </button>
+              )}
+            </li>
+          )}
           {visibleTracks.map((track) => {
-            const isCurrentlyPlayingTrack = currentFilename === (track.displayName || track.filename);
+            const key = track.displayName || track.filename;
+            const isCurrentlyPlayingTrack = currentFilename === key;
             // Where the reader stopped in this episode, so the next one to
             // listen to can be found in a 969-episode list.
-            const heard = progress?.[track.displayName || track.filename];
+            const finished = isEpisodeFinished(completed?.[key], progress?.[key]);
+            const heard = finished ? undefined : progress?.[key];
             const heardPercent =
               heard && heard.d > 0 ? Math.min(100, Math.max(0, (heard.t / heard.d) * 100)) : null;
 
             return (
               <li
                 key={track.index}
-                className={`episode-item ${isCurrentlyPlayingTrack ? 'playing' : ''}`}
+                id={`episode-${track.index}`}
+                className={`episode-item ${isCurrentlyPlayingTrack ? 'playing' : ''} ${finished ? 'finished' : ''}`}
                 onClick={() => onPlay(track)}
               >
                 <span className="episode-index">{track.index + 1}</span>
@@ -150,6 +185,11 @@ export default function AudioTab({
                     <span className="track-volume-pill">{track.volume}</span>
                   )}
                   <span className="episode-name">{track.filename}</span>
+                  {finished && !isCurrentlyPlayingTrack && (
+                    <span className="episode-finished" title="這一集已聽完">
+                      ✓ 已聽完
+                    </span>
+                  )}
                   {heard && !isCurrentlyPlayingTrack && (
                     <span className="episode-heard" title="上次聽到的位置，點擊播放會從這裡接續">
                       聽到 {formatClock(heard.t)}
@@ -164,9 +204,15 @@ export default function AudioTab({
                 </div>
                 <div className="episode-actions">
                   {isCurrentlyPlayingTrack ? (
-                    <span className="now-playing-label">
-                      {isPlaying ? '▶ 播放中' : '⏸ 暫停中'}
-                    </span>
+                    // A button, not a label: pressing the playing row pauses
+                    // or resumes it (the row's own click does the same).
+                    <button
+                      type="button"
+                      className="now-playing-label"
+                      aria-label={isPlaying ? `暫停第 ${track.index + 1} 集` : `繼續播放第 ${track.index + 1} 集`}
+                    >
+                      {isPlaying ? '⏸ 播放中' : '▶ 已暫停'}
+                    </button>
                   ) : (
                     <button
                       className="play-track-btn"

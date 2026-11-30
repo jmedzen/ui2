@@ -19,6 +19,11 @@ import {
   savePlayerPrefs,
   normalizeRate,
   DEFAULT_PLAYER_PREFS,
+  readCompletedMap,
+  saveCompletedMap,
+  markEpisodeCompleted,
+  RESUME_END_GUARD_SECONDS,
+  type CompletedMap,
   nextRepeatMode as computeNextRepeatMode,
   type ProgressMap,
   type RepeatMode,
@@ -46,6 +51,12 @@ interface AudioContextType {
   volume: number;
   isMuted: boolean;
   isExpanded: boolean;
+  /** True while the element waits for data (slow network, seeking). */
+  isBuffering: boolean;
+  /** Reader-facing message when the episode could not be loaded, else null. */
+  playbackError: string | null;
+  /** Reloads the current episode at its position, through the other route. */
+  retryPlayback: () => void;
   /** Reserved resume point for the current episode, 0 when none. */
   resumeAt: number;
   /** Clears the stored position for the current episode. */
@@ -88,6 +99,40 @@ const STORAGE_KEY = 'fayun_last_played_track';
  * so the one-shot element-creation effect can call it without widening its
  * dependency array.
  */
+/**
+ * Seeks once the element knows its timeline.
+ *
+ * Seeking before metadata has loaded either throws or is discarded by the
+ * browser, so the position is applied on `loadedmetadata`.
+ */
+function seekWhenReady(audio: HTMLAudioElement, time: number, onSeek?: (t: number) => void) {
+  if (!(time > 0)) return;
+  const seekOnce = () => {
+    audio.removeEventListener('loadedmetadata', seekOnce);
+    try {
+      audio.currentTime = time;
+      onSeek?.(time);
+    } catch {}
+  };
+  if (audio.readyState >= 1) {
+    seekOnce();
+  } else {
+    audio.addEventListener('loadedmetadata', seekOnce);
+  }
+}
+
+/**
+ * Records a finished episode through a ref-held map. Module scope so the
+ * one-shot element effect can call it without a dependency.
+ */
+function recordCompletedIn(ref: { current: CompletedMap }, courseId: number, filename: string) {
+  const prev = ref.current;
+  const next = markEpisodeCompleted(prev, courseId, filename);
+  if (next === prev) return;
+  ref.current = next;
+  saveCompletedMap(next);
+}
+
 function applyElementPlaybackRate(el: HTMLMediaElement | null, rate: number) {
   if (!el) return;
   try {
@@ -107,6 +152,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [volume, setVolume] = useState<number>(1.0);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [isExpanded, setIsExpanded] = useState<boolean>(true);
+  const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
 
   /**
    * Listening progress, repeat mode and the sleep timer.
@@ -127,6 +174,13 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
    * consumer once every five seconds during playback, for no visual change.
    */
   const progressMapRef = useRef<ProgressMap>({});
+  /** Finished episodes, read on mount and written when an episode ends. */
+  const completedMapRef = useRef<CompletedMap>({});
+
+  /** Marks an episode as heard to the end, for the list and the home card. */
+  const recordCompleted = useCallback((courseId: number, filename: string) => {
+    recordCompletedIn(completedMapRef, courseId, filename);
+  }, []);
 
   /**
    * Ref mirrors for the two settings the one-shot `ended` handler reads.
@@ -255,6 +309,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
     const storedProgress = readProgressMap();
     progressMapRef.current = storedProgress;
+    completedMapRef.current = readCompletedMap();
 
     // Offer to resume the episode that was last played, so a reload lands on
     // the right spot instead of the top of a 40-minute lecture.
@@ -283,6 +338,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const track = currentTrackRef.current;
     if (!track) return;
     let lastSaved = 0;
+    let markedDone = false;
 
     const persist = (force = false) => {
       const audio = audioRef.current;
@@ -304,9 +360,16 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         Number.isFinite(total) ? total : 0,
         now
       );
-      if (next === prev) return;
-      progressMapRef.current = next;
-      saveProgressMap(next);
+      if (next !== prev) {
+        progressMapRef.current = next;
+        saveProgressMap(next);
+      }
+      // Within the last stretch there is nothing left to resume, so the episode
+      // counts as heard even when the reader stops just before the very end.
+      if (!markedDone && Number.isFinite(total) && total > 0 && position >= total - RESUME_END_GUARD_SECONDS) {
+        markedDone = true;
+        recordCompleted(track.courseId, track.filename);
+      }
     };
 
     const interval = setInterval(() => persist(), 5000);
@@ -326,7 +389,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('pagehide', handleHide);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [currentTrack?.courseId, currentTrack?.filename]);
+  }, [currentTrack?.courseId, currentTrack?.filename, recordCompleted]);
 
   // Persist speed / volume / mute / repeat whenever one of them changes.
   const prefsHydratedRef = useRef<boolean>(false);
@@ -451,6 +514,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const handleEnded = () => {
       setIsPlaying(false);
 
+      const finished = currentTrackRef.current;
+      if (finished) recordCompletedIn(completedMapRef, finished.courseId, finished.filename);
+
       // A sleep timer that was armed "at end of episode" stops here, before any
       // auto-advance: the point of the feature is to fall asleep to one talk,
       // not to start the next one an hour later.
@@ -464,6 +530,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
       // Single-episode repeat restarts the same track instead of advancing.
       if (curr && repeatModeRef.current === 'one') {
+        // The previous resume hint belongs to the earlier start of this
+        // episode; the repeat starts from the top.
+        setResumeAt(0);
         const reqId = ++playRequestIdRef.current;
         Promise.all([
           getOptimalMediaRoute(curr.proxyUrl, curr.url),
@@ -512,10 +581,19 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
             };
             setCurrentTrack(updatedTrack);
 
+            // The resume hint must describe THIS episode: it used to keep the
+            // previous one's value, so a new episode showed 「從 20:00 續聽」
+            // for its first 20 minutes. A partly heard next episode resumes.
+            const nextResume = resumeTimeFor(
+              getEpisodeProgress(progressMapRef.current, target.courseId, target.filename)
+            );
+            setResumeAt(nextResume);
+
             if (audioRef.current) {
               audioRef.current.src = routeRes.activeUrl;
               applyElementPlaybackRate(audioRef.current, playbackRateRef.current);
               audioRef.current.load();
+              seekWhenReady(audioRef.current, nextResume, setCurrentTime);
               audioRef.current
                 .play()
                 .then(() => setIsPlaying(true))
@@ -529,13 +607,54 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    audio.addEventListener('timeupdate', handleTimeUpdate);    audio.addEventListener('loadedmetadata', handleTimeUpdate);
+    // The element is the source of truth for play/pause. Our own handlers set
+    // the flag only after play()/pause() calls, so a pause the system made (a
+    // phone call, unplugged headphones, another app taking audio) left the UI
+    // showing 播放中 and the button needed two presses.
+    const handlePlay = () => {
+      setIsPlaying(true);
+      setPlaybackError(null);
+    };
+    const handlePause = () => {
+      setIsPlaying(false);
+      setIsBuffering(false);
+    };
+    const handleWaiting = () => setIsBuffering(true);
+    const handlePlaying = () => {
+      setIsBuffering(false);
+      setPlaybackError(null);
+    };
+    const handleError = () => {
+      // An element with no source (cleared on unmount) also reports an error;
+      // only a real load failure is worth telling the reader about.
+      if (!audio.getAttribute('src')) return;
+      setIsBuffering(false);
+      setIsPlaying(false);
+      setPlaybackError('這一集暫時無法播放，可能是網路或來源連線問題。');
+    };
+
+    audio.addEventListener('timeupdate', handleTimeUpdate);
+    audio.addEventListener('loadedmetadata', handleTimeUpdate);
     audio.addEventListener('ended', handleEnded);
+    audio.addEventListener('play', handlePlay);
+    audio.addEventListener('pause', handlePause);
+    audio.addEventListener('waiting', handleWaiting);
+    audio.addEventListener('stalled', handleWaiting);
+    audio.addEventListener('playing', handlePlaying);
+    audio.addEventListener('canplay', handlePlaying);
+    audio.addEventListener('error', handleError);
 
     return () => {
       audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('loadedmetadata', handleTimeUpdate);
       audio.removeEventListener('ended', handleEnded);
+      audio.removeEventListener('play', handlePlay);
+      audio.removeEventListener('pause', handlePause);
+      audio.removeEventListener('waiting', handleWaiting);
+      audio.removeEventListener('stalled', handleWaiting);
+      audio.removeEventListener('playing', handlePlaying);
+      audio.removeEventListener('canplay', handlePlaying);
+      audio.removeEventListener('error', handleError);
       audio.pause();
       // Clearing src alone does not reliably abort the in-flight media request;
       // removing the attribute and re-loading releases the network stream.
@@ -577,6 +696,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
     setIsExpanded(true);
     setPlaylist(formattedPlaylist);
+    setPlaybackError(null);
 
     // Resolve where to start: an explicit `startAt` (used by the "continue
     // listening" card and by deep links) wins; otherwise resume the stored
@@ -612,17 +732,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         // Seeking before metadata has loaded either throws or is discarded by
         // the browser, so apply the resume point once the element knows its
         // timeline. `loadedmetadata` is guaranteed to fire after load() here.
-        if (resumePoint > 0) {
-          const audio = audioRef.current;
-          const seekOnce = () => {
-            audio.removeEventListener('loadedmetadata', seekOnce);
-            try {
-              audio.currentTime = resumePoint;
-              setCurrentTime(resumePoint);
-            } catch {}
-          };
-          audio.addEventListener('loadedmetadata', seekOnce);
-        }
+        seekWhenReady(audioRef.current, resumePoint, setCurrentTime);
 
         audioRef.current
           .play()
@@ -635,28 +745,64 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     });
   }, [volume, isMuted, applyElementVolume]);
 
+  /**
+   * Starts or resumes the loaded episode.
+   *
+   * After a reload the restored episode has no source yet. This path used to
+   * assign the bare URL and play from 0:00 while the bar still said
+   * 「從 05:12 續聽」, and five seconds later the progress save overwrote the
+   * stored 05:12 with 0:04. It now goes through `playTrack`, which picks the
+   * route and seeks to the resume point like a click in the episode list.
+   */
+  const startPlayback = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !currentTrack) return;
+    if (!audio.getAttribute('src')) {
+      if (playlist.length > 0) {
+        playTrack(
+          currentTrack.courseTitle,
+          currentTrack.courseId,
+          playlist,
+          currentTrack.index,
+          resumeAt > 0 ? resumeAt : undefined
+        );
+        return;
+      }
+      audio.src = currentTrack.proxyUrl;
+      applyElementPlaybackRate(audio, playbackRateRef.current);
+      seekWhenReady(audio, resumeAt, setCurrentTime);
+    }
+    triggerBackgroundServerCache(currentTrack.proxyUrl);
+    audio.play().catch(() => setIsPlaying(false));
+  }, [currentTrack, playlist, playTrack, resumeAt]);
+
   const togglePlay = useCallback(() => {
     if (!audioRef.current || !currentTrack) return;
-    if (isPlaying) {
+    if (!audioRef.current.paused) {
       audioRef.current.pause();
-      setIsPlaying(false);
     } else {
-      if (!audioRef.current.src) {
-        audioRef.current.src = currentTrack.proxyUrl;
-        // Assigning `src` runs the load algorithm, which resets the rate; a
-        // paused track that was never started reaches this branch and would
-        // otherwise play at 1.0x.
-        applyElementPlaybackRate(audioRef.current, playbackRateRef.current);
-      }
-      // Always trigger background cache on play
-      triggerBackgroundServerCache(currentTrack.proxyUrl);
-
-      audioRef.current
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => setIsPlaying(false));
+      startPlayback();
     }
-  }, [currentTrack, isPlaying]);
+  }, [currentTrack, startPlayback]);
+
+  /**
+   * Reloads the current episode where it stopped, through the other route
+   * (direct to fayun.org vs. this site's proxy), after a load error.
+   */
+  const retryPlayback = useCallback(() => {
+    const audio = audioRef.current;
+    const track = currentTrackRef.current;
+    if (!audio || !track) return;
+    const position = Number.isFinite(audio.currentTime) && audio.currentTime > 0 ? audio.currentTime : resumeAt;
+    const useDirect = track.activeRoute !== 'direct';
+    setPlaybackError(null);
+    setCurrentTrack({ ...track, activeRoute: useDirect ? 'direct' : 'proxy' });
+    audio.src = useDirect ? track.url : track.proxyUrl;
+    applyElementPlaybackRate(audio, playbackRateRef.current);
+    audio.load();
+    seekWhenReady(audio, position, setCurrentTime);
+    audio.play().catch(() => setIsPlaying(false));
+  }, [resumeAt]);
 
   const playNext = useCallback(() => {
     if (!currentTrack || playlist.length === 0) return;
@@ -674,6 +820,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     }
   }, [currentTrack, playlist, playTrack]);
 
+  // The media-session handlers reach the latest relative seek through this
+  // ref (it is defined further down and kept current by an effect there).
+  const seekRelativeRef = useRef<(seconds: number) => void>(() => {});
+
   // MediaSession API Integration for Lock Screen & Native Notification Controls (Chrome, Safari, Firefox)
   useEffect(() => {
     if (typeof window === 'undefined' || !('mediaSession' in navigator)) return;
@@ -683,7 +833,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: currentTrack.filename.replace(/\.[^/.]+$/, ''),
           artist: '玅境長老',
-          album: currentTrack.courseTitle
+          album: currentTrack.courseTitle,
+          artwork: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }]
         });
         navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
       } catch {}
@@ -694,16 +845,21 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === 'undefined' || !('mediaSession' in navigator)) return;
 
     try {
+      // Same path as the on-screen button, so the lock screen also resumes a
+      // restored episode at its stored position instead of 0:00.
       navigator.mediaSession.setActionHandler('play', () => {
-        if (audioRef.current) {
-          audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
-        }
+        startPlayback();
       });
       navigator.mediaSession.setActionHandler('pause', () => {
-        if (audioRef.current) {
-          audioRef.current.pause();
-          setIsPlaying(false);
-        }
+        audioRef.current?.pause();
+      });
+      // Lectures are navigated by skipping back a few seconds; without these
+      // the lock screen offers only previous/next episode.
+      navigator.mediaSession.setActionHandler('seekbackward', (details) => {
+        seekRelativeRef.current(-(details.seekOffset || 10));
+      });
+      navigator.mediaSession.setActionHandler('seekforward', (details) => {
+        seekRelativeRef.current(details.seekOffset || 10);
       });
       navigator.mediaSession.setActionHandler('previoustrack', () => {
         playPrev();
@@ -718,7 +874,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         }
       });
     } catch {}
-  }, [playNext, playPrev]);
+  }, [playNext, playPrev, startPlayback]);
 
   const seekTo = useCallback((time: number) => {
     if (audioRef.current) {
@@ -742,6 +898,24 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       setCurrentTime(newTime);
     }
   }, []);
+
+  useEffect(() => {
+    seekRelativeRef.current = seekRelative;
+  }, [seekRelative]);
+
+  // Lock-screen progress bar. Updated when the timeline or speed changes, not
+  // on every tick: the system extrapolates from position and rate itself.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('mediaSession' in navigator)) return;
+    if (!(duration > 0)) return;
+    try {
+      navigator.mediaSession.setPositionState?.({
+        duration,
+        playbackRate,
+        position: Math.min(audioRef.current?.currentTime ?? 0, duration)
+      });
+    } catch {}
+  }, [duration, playbackRate, isPlaying, currentTrack?.filename]);
 
   const setRate = useCallback((requested: number) => {
     // Presets and the stepper both land here; snapping keeps the value on the
@@ -859,6 +1033,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         volume,
         isMuted,
         isExpanded,
+        isBuffering,
+        playbackError,
+        retryPlayback,
         resumeAt,
         clearResume,
         repeatMode,

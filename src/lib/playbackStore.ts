@@ -18,12 +18,17 @@
 export const PROGRESS_KEY = 'fayun_progress_v1';
 export const FAVORITES_KEY = 'fayun_favorites_v1';
 export const PLAYER_PREFS_KEY = 'fayun_player_prefs_v1';
+export const COMPLETED_KEY = 'fayun_completed_v1';
 
 /** How many distinct courses may keep a resume point. */
 export const MAX_PROGRESS_COURSES = 200;
 /** How many episodes per course may keep a resume point. */
 export const MAX_PROGRESS_EPISODES = 400;
 export const MAX_FAVORITES = 500;
+/** How many courses may keep a list of finished episodes. */
+export const MAX_COMPLETED_COURSES = 200;
+/** Finished episodes kept per course (本地分 alone has 969). */
+export const MAX_COMPLETED_EPISODES = 2000;
 
 /**
  * A position closer than this to either end is not worth resuming.
@@ -278,7 +283,7 @@ export function subscribeProgress(listener: () => void): () => void {
  * string. Re-parsing on every call would hand React a fresh object each time
  * and loop. Returns null when there is nothing worth resuming.
  */
-let snapshotRaw: string | null | undefined;
+let snapshotRaw: string | undefined;
 let snapshotValue: HomeResumePoint | null = null;
 
 export interface HomeResumePoint {
@@ -288,19 +293,28 @@ export interface HomeResumePoint {
   duration: number;
   /** Timestamp of the last save, used only for ordering. */
   at: number;
+  /**
+   * True when the newest activity is a finished episode: the home card then
+   * offers the next episode instead of a position in this one.
+   */
+  finished?: boolean;
 }
 
 export function getResumeSnapshot(): HomeResumePoint | null {
   const storage = browserStorage();
   let raw: string | null = null;
+  let rawDone: string | null = null;
   try {
     raw = storage?.getItem(PROGRESS_KEY) ?? null;
+    rawDone = storage?.getItem(COMPLETED_KEY) ?? null;
   } catch {
     raw = null;
+    rawDone = null;
   }
 
-  if (raw === snapshotRaw) return snapshotValue;
-  snapshotRaw = raw;
+  const key = `${raw}\u0000${rawDone}`;
+  if (key === snapshotRaw) return snapshotValue;
+  snapshotRaw = key;
 
   let map: ProgressMap = {};
   try {
@@ -310,14 +324,25 @@ export function getResumeSnapshot(): HomeResumePoint | null {
   }
 
   const latest = mostRecentProgress(map);
-  if (!latest) {
-    snapshotValue = null;
+  const done = mostRecentCompleted(readCompletedMap(storage));
+  const position = latest ? resumeTimeFor(latest.progress) : 0;
+
+  // A finished episode newer than any resume point means the reader got to the
+  // end of one talk: the useful next step is the following episode.
+  if (done && (!latest || position <= 0 || done.at > latest.progress.at)) {
+    snapshotValue = {
+      courseId: done.courseId,
+      filename: done.filename,
+      position: 0,
+      duration: 0,
+      at: done.at,
+      finished: true
+    };
     return snapshotValue;
   }
 
-  const position = resumeTimeFor(latest.progress);
   snapshotValue =
-    position > 0
+    latest && position > 0
       ? {
           courseId: latest.courseId,
           filename: latest.filename,
@@ -420,6 +445,142 @@ export function mostRecentProgress(
     }
   }
   return best;
+}
+
+/* ------------------------------------------------------------------ *
+ * Finished episodes
+ * ------------------------------------------------------------------ */
+
+/**
+ * courseId -> (episode filename -> epoch ms when it was finished).
+ *
+ * Kept apart from the progress map: a finished episode has no resume point,
+ * so the progress map deletes it, and the episode list then could not tell
+ * "heard to the end" from "never played". A separate, larger cap also keeps a
+ * 969-episode course's history from crowding out resume points.
+ */
+export type CompletedMap = Record<string, Record<string, number>>;
+
+export function readCompletedMap(storage: SafeStorage | null = browserStorage()): CompletedMap {
+  const raw = readJson(storage, COMPLETED_KEY);
+  if (!raw || typeof raw !== 'object') return {};
+  const out: CompletedMap = {};
+  for (const [cid, episodes] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d+$/.test(cid) || !episodes || typeof episodes !== 'object') continue;
+    const cleaned: Record<string, number> = {};
+    for (const [filename, at] of Object.entries(episodes as Record<string, unknown>)) {
+      const when = finiteNonNegative(at);
+      if (filename && when > 0) cleaned[filename] = when;
+    }
+    if (Object.keys(cleaned).length > 0) out[cid] = cleaned;
+  }
+  return out;
+}
+
+/** Returns a new map with the episode marked finished (or the same map if unchanged). */
+export function markEpisodeCompleted(
+  map: CompletedMap,
+  courseId: number,
+  filename: string,
+  now: number = Date.now()
+): CompletedMap {
+  if (!filename || !Number.isFinite(courseId)) return map;
+  const key = courseKey(courseId);
+  const episodes: Record<string, number> = { ...(map[key] || {}), [filename]: now };
+  const names = Object.keys(episodes);
+  let trimmed = episodes;
+  if (names.length > MAX_COMPLETED_EPISODES) {
+    trimmed = {};
+    names
+      .sort((a, b) => episodes[b] - episodes[a])
+      .slice(0, MAX_COMPLETED_EPISODES)
+      .forEach((name) => {
+        trimmed[name] = episodes[name];
+      });
+  }
+  const next: CompletedMap = { ...map, [key]: trimmed };
+  const ids = Object.keys(next);
+  if (ids.length > MAX_COMPLETED_COURSES) {
+    const newest = (id: string) => Object.values(next[id]).reduce((acc, at) => Math.max(acc, at), 0);
+    ids
+      .sort((a, b) => newest(b) - newest(a))
+      .slice(MAX_COMPLETED_COURSES)
+      .forEach((id) => delete next[id]);
+  }
+  return next;
+}
+
+export function saveCompletedMap(
+  map: CompletedMap,
+  storage: SafeStorage | null = browserStorage()
+): boolean {
+  const ok = writeJson(storage, COMPLETED_KEY, map);
+  // Same channel as progress: every reader of one also cares about the other.
+  progressListeners.forEach((listener) => listener());
+  return ok;
+}
+
+/** Most recently finished episode across every course. */
+export function mostRecentCompleted(
+  map: CompletedMap
+): { courseId: number; filename: string; at: number } | null {
+  let best: { courseId: number; filename: string; at: number } | null = null;
+  for (const [cid, episodes] of Object.entries(map)) {
+    const courseId = Number(cid);
+    if (!Number.isFinite(courseId)) continue;
+    for (const [filename, at] of Object.entries(episodes)) {
+      if (!best || at > best.at) best = { courseId, filename, at };
+    }
+  }
+  return best;
+}
+
+/**
+ * Whether an episode counts as heard to the end for the list: finished, and
+ * not started again since (a newer resume point wins).
+ */
+export function isEpisodeFinished(
+  completedAt: number | undefined,
+  progress: EpisodeProgress | undefined
+): boolean {
+  if (!completedAt) return false;
+  if (progress && progress.at > completedAt && resumeTimeFor(progress) > 0) return false;
+  return true;
+}
+
+/** Stable per-course snapshot of finished episodes, for useSyncExternalStore. */
+const EMPTY_COURSE_COMPLETED: Readonly<Record<string, number>> = Object.freeze({});
+let completedSnapshotRaw: string | null | undefined;
+let completedSnapshotMap: CompletedMap = {};
+const completedSnapshotCache = new Map<number, Readonly<Record<string, number>>>();
+
+export function getCourseCompletedSnapshot(courseId: number): Readonly<Record<string, number>> {
+  const storage = browserStorage();
+  let raw: string | null = null;
+  try {
+    raw = storage?.getItem(COMPLETED_KEY) ?? null;
+  } catch {
+    raw = null;
+  }
+  if (raw !== completedSnapshotRaw) {
+    completedSnapshotRaw = raw;
+    completedSnapshotMap = readCompletedMap(storage);
+    for (const [id, cached] of completedSnapshotCache) {
+      const fresh = completedSnapshotMap[courseKey(id)];
+      if (!fresh || JSON.stringify(fresh) !== JSON.stringify(cached)) {
+        completedSnapshotCache.delete(id);
+      }
+    }
+  }
+  const cached = completedSnapshotCache.get(courseId);
+  if (cached) return cached;
+  const value = completedSnapshotMap[courseKey(courseId)] ?? EMPTY_COURSE_COMPLETED;
+  completedSnapshotCache.set(courseId, value);
+  return value;
+}
+
+export function getCourseCompletedServerSnapshot(): Readonly<Record<string, number>> {
+  return EMPTY_COURSE_COMPLETED;
 }
 
 /* ------------------------------------------------------------------ *

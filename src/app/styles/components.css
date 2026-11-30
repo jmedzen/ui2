@@ -4491,3 +4491,83 @@ button.recent-study-header {
 .sidebar-wrapper:focus {
   outline: none;
 }
+
+/* Player: the course line opens the course at the playing episode. */
+.course-name-link {
+  display: block;
+  max-width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.course-name-link:hover,
+.course-name-link:focus-visible {
+  color: var(--gold-accent);
+  text-decoration: underline;
+}
+
+/* Player: the episode failed to load. */
+.player-error-chip {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  background: var(--bg-main);
+  font-size: calc(11px * var(--font-scale));
+}
+
+.player-error-chip .resume-restart-btn {
+  border-left-color: var(--danger);
+}
+
+/* Episode list: the now-playing label doubles as pause / resume. */
+button.now-playing-label {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+/* Episode list: heard to the end. */
+.episode-finished {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.episode-item.finished .episode-name {
+  color: var(--text-secondary);
+}
+
+/* Episode list: jump to the playing / last heard episode. */
+.episode-jump-btn {
+  background: var(--bg-hover);
+  border: 1px solid var(--gold-accent);
+  color: var(--text-primary);
+  font-size: calc(12px * var(--font-scale));
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.episode-jump-btn:hover,
+.episode-jump-btn:focus-visible {
+  background: var(--gold-accent);
+  color: var(--on-gold);
+}
+
+.episodes-empty-filter {
+  padding: 16px;
+  color: var(--text-secondary);
+}
