@@ -17,7 +17,9 @@ import { appendAdminAudit } from '@/lib/adminAudit';
 import { adminActor, authorizeAdmin, optionalAdmin } from '@/lib/adminGate';
 import { clientKeyFor } from '@/lib/clientIp';
 import { describeSchedule, readDailyState } from '@/lib/dailyMaintenance';
-import { WORKERS_UNAVAILABLE, isWorkers, workersDb } from '@/lib/platform';
+import { WORKERS_UNAVAILABLE, isWorkers, workersDb, workersEnv } from '@/lib/platform';
+import { readDailyConfig } from '@/lib/dailySchedule';
+import { dailyRunState } from '@/lib/maintenance/daily';
 import { SCAN_TASK as WORKERS_SCAN_TASK, taskStatus } from '@/lib/maintenance/runner';
 import { nudgeWorkersTask, startWorkersTask, workersLogText } from '@/lib/maintenance/workers';
 import { countWorkersCourses, readCatalogGeneratedAt } from '@/lib/workersCatalog';
@@ -50,6 +52,8 @@ async function getWorkersStatus(request: Request): Promise<NextResponse> {
   let recentLogs: string | undefined;
   let isRunning = false;
   let lastRun = null;
+  let dailyMaintenance = null;
+  const dailyConfig = readDailyConfig({ ...workersEnv() } as Record<string, string | undefined>);
   try {
     totalCourses = await countWorkersCourses();
     lastScan = await readCatalogGeneratedAt();
@@ -57,6 +61,7 @@ async function getWorkersStatus(request: Request): Promise<NextResponse> {
       const status = await taskStatus(db);
       isRunning = status.isRunning;
       lastRun = status.lastRun;
+      dailyMaintenance = await dailyRunState(db, { config: dailyConfig });
       if (admin) {
         recentLogs = await workersLogText(db, status);
         nudgeWorkersTask(db, status);
@@ -67,8 +72,8 @@ async function getWorkersStatus(request: Request): Promise<NextResponse> {
   }
   return NextResponse.json({
     status: 'active',
-    schedule: '每日排程將於 Cloudflare 版本的下一階段啟用',
-    dailyMaintenance: null,
+    schedule: describeSchedule(dailyConfig),
+    dailyMaintenance,
     isRunning,
     lastScan,
     totalCourses,

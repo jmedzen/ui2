@@ -62,6 +62,10 @@ export interface WorkersEnv {
   ACCESS_TEAM_DOMAIN?: string;
   /** Audience (AUD) tag of the Access application guarding the admin. */
   ACCESS_AUD?: string;
+  /** Daily scan + repair schedule (stage 5); see dailySchedule.ts. */
+  DAILY_MAINTENANCE?: string;
+  DAILY_MAINTENANCE_TIME?: string;
+  DAILY_MAINTENANCE_TZ?: string;
 }
 
 interface WorkersContext {

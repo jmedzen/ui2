@@ -1,7 +1,8 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "ui2",
-	"main": ".open-next/worker.js",
+	// worker.ts wraps the OpenNext handler and adds the cron trigger (stage 5).
+	"main": "worker.ts",
 	"compatibility_date": "2026-11-01",
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
 	"assets": {
@@ -50,7 +51,17 @@
 		// application's overview. Neither is secret. While either is empty, admin
 		// endpoints answer 503 ADMIN_ACCESS_NOT_CONFIGURED.
 		"ACCESS_TEAM_DOMAIN": "mahabodhi.cloudflareaccess.com",
-		"ACCESS_AUD": "6c55a22dabde164a87f1b32c11da6fade23c1835f17bcd873f4ca16286d0345e"
+		"ACCESS_AUD": "6c55a22dabde164a87f1b32c11da6fade23c1835f17bcd873f4ca16286d0345e",
+		// Daily automatic scan + repair (stage 5), same settings as Docker.
+		// "0" turns the schedule off; the cron still advances manual runs.
+		"DAILY_MAINTENANCE": "1",
+		"DAILY_MAINTENANCE_TIME": "04:00",
+		"DAILY_MAINTENANCE_TZ": "Asia/Taipei"
+	},
+	"triggers": {
+		// Every minute: advance an active scan/repair batch run, and start the
+		// daily scan then repair once DAILY_MAINTENANCE_TIME has passed.
+		"crons": ["* * * * *"]
 	},
 	"observability": {
 		"enabled": true
