@@ -12,7 +12,7 @@ import { POST as postLogout } from '@/app/api/admin/logout/route';
 import { GET as getScan, POST as postScan } from '@/app/api/scan/route';
 import { POST as postHeal } from '@/app/api/health-check/route';
 import { GET as getAccessEntry } from '@/app/admin/access/route';
-import { resetAccessKeyCache, verifyAccessJwt, type AccessConfig } from '@/lib/accessAuth';
+import { accessConfig, resetAccessKeyCache, verifyAccessJwt, type AccessConfig } from '@/lib/accessAuth';
 import { insertAuditRow, readRecentAuditLines } from '@/lib/adminAudit';
 import type { D1Database, D1PreparedStatement } from '@/lib/platform';
 import { buildCatalogSql } from '../scripts/cf-import-catalog.mjs';
@@ -28,7 +28,7 @@ const ROOT = process.cwd();
 const CONTEXT = Symbol.for('__cloudflare-context__');
 const TEAM = 'team.cloudflareaccess.com';
 const AUD = 'aud-tag-123';
-const CONFIG: AccessConfig = { teamDomain: TEAM, audience: AUD };
+const CONFIG: AccessConfig = { teamDomain: TEAM, audiences: [AUD] };
 const ORIGIN = 'https://ui2.example.org';
 
 function fakeD1(db: DatabaseSync): D1Database {
@@ -203,6 +203,21 @@ test('verifyAccessJwt rejects forged, foreign and stale tokens', async () => {
   const [h, , s] = (await mint()).split('.');
   const tampered = `${h}.${b64json({ iss: `https://${TEAM}`, aud: [AUD], email: 'attacker@example.org', exp: now + 3600 })}.${s}`;
   assert.deepStrictEqual(await verifyAccessJwt(tampered, CONFIG, { fetchImpl: certsFetch }), { ok: false, reason: 'signature' });
+});
+
+test('ACCESS_AUD can list the AUD tags of several Access applications', async () => {
+  resetAccessKeyCache();
+  const both: AccessConfig = { teamDomain: TEAM, audiences: ['workers-dev-app', AUD] };
+  assert.ok((await verifyAccessJwt(await mint(), both, { fetchImpl: certsFetch })).ok);
+  assert.ok((await verifyAccessJwt(await mint({ aud: ['workers-dev-app'] }), both, { fetchImpl: certsFetch })).ok);
+  assert.deepStrictEqual(await verifyAccessJwt(await mint({ aud: ['third-app'] }), both, { fetchImpl: certsFetch }), {
+    ok: false,
+    reason: 'audience'
+  });
+
+  const db = migratedDb();
+  const config = await asWorkers(db, async () => accessConfig(), { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: ' workers-dev-app , aud-tag-123 ,' });
+  assert.deepStrictEqual(config, { teamDomain: TEAM, audiences: ['workers-dev-app', AUD] });
 });
 
 test('verifyAccessJwt fails closed when the keys cannot be fetched', async () => {

@@ -34,8 +34,12 @@ const MAX_TOKEN_LENGTH = 16 * 1024;
 export interface AccessConfig {
   /** e.g. "example.cloudflareaccess.com" (no scheme). */
   teamDomain: string;
-  /** Application Audience (AUD) tag. */
-  audience: string;
+  /**
+   * Accepted Audience (AUD) tags. One per Access application in front of the
+   * Worker: the workers.dev one and, after the cutover, the production
+   * domain's. ACCESS_AUD lists them separated by commas.
+   */
+  audiences: string[];
 }
 
 export interface AccessIdentity {
@@ -61,9 +65,12 @@ export function normalizeTeamDomain(raw: string): string {
 export function accessConfig(): AccessConfig | null {
   const env = workersEnv();
   const teamDomain = normalizeTeamDomain(env?.ACCESS_TEAM_DOMAIN ?? process.env.ACCESS_TEAM_DOMAIN ?? '');
-  const audience = (env?.ACCESS_AUD ?? process.env.ACCESS_AUD ?? '').trim();
-  if (!teamDomain || !audience) return null;
-  return { teamDomain, audience };
+  const audiences = (env?.ACCESS_AUD ?? process.env.ACCESS_AUD ?? '')
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+  if (!teamDomain || audiences.length === 0) return null;
+  return { teamDomain, audiences };
 }
 
 function readCookieValue(request: Request, name: string): string {
@@ -206,7 +213,7 @@ export async function verifyAccessJwt(
   if (payload.iss !== `https://${config.teamDomain}`) return { ok: false, reason: 'issuer' };
 
   const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-  if (!audiences.includes(config.audience)) return { ok: false, reason: 'audience' };
+  if (!config.audiences.some((tag) => audiences.includes(tag))) return { ok: false, reason: 'audience' };
 
   const nowS = Math.floor(now / 1000);
   const exp = typeof payload.exp === 'number' ? payload.exp : 0;
