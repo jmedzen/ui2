@@ -1,45 +1,21 @@
-import {
-  readAdminCredential,
-  passwordFingerprint,
-  isAdminTotpEnvConfigured,
-  type AdminCredentialResult
-} from './adminPassword';
-import {
-  getAdminSession,
-  type AdminSessionRecord
-} from './adminSession';
-import {
-  getTaskToken,
-  isTaskTokenExplicit,
-  isValidTaskToken,
-  presentedTaskToken
-} from './serverTasks';
 import { isTrustedProxy } from './clientIp';
-import { resolveSiteUrl } from './site';
 
 /**
- * Authorization for administrative endpoints.
+ * Request checks shared by the administrative endpoints.
  *
- * There is deliberately NO same-origin fallback here. Host, Origin and
- * Sec-Fetch-* are request-supplied values; treating them as a credential let a
- * non-browser client authorize itself. Admin actions require either a valid
- * server-side session or the explicitly configured automation token.
+ * Who the admin is comes from Cloudflare Access (see adminGate.ts and
+ * accessAuth.ts); the password, TOTP and session-cookie login was removed when
+ * the app became Cloudflare-only. What stays here is the request hygiene every
+ * admin write still needs: same-origin/CSRF proof, HTTPS, and a bounded body.
  */
 
 export type AdminAuthFailureCode =
   | 'ADMIN_LOGIN_REQUIRED'
   | 'ADMIN_CSRF_REJECTED'
-  | 'ADMIN_NOT_CONFIGURED'
-  | 'ADMIN_UNAVAILABLE'
   | 'INVALID_AUTOMATION_TOKEN';
 
-export type AdminAuthResult =
-  | { ok: true; via: 'session'; expiresAt: number }
-  | { ok: true; via: 'token' }
-  | { ok: false; status: 401 | 403 | 503; code: AdminAuthFailureCode; message: string };
-
 export type AdminAuthOptions = {
-  /** Automation callers may use TASK_API_TOKEN. Disable for session-only actions. */
+  /** Access service tokens (automation) may call this endpoint. */
   allowToken?: boolean;
   /** State-changing requests must pass the CSRF checks. */
   requireCsrf?: boolean;
@@ -149,197 +125,34 @@ export function checkAdminCsrf(request: Request): boolean {
   return isAdminOriginAllowed(request);
 }
 
-function unavailableResult(credential: AdminCredentialResult): AdminAuthResult {
-  if (credential.ok) {
-    return {
-      ok: false,
-      status: 401,
-      code: 'ADMIN_LOGIN_REQUIRED',
-      message: 'Admin login required'
-    };
+
+/** Whether the request reached the app over HTTPS (proxy header only when trusted). */
+export function isHttpsRequest(request: Request): boolean {
+  if (isTrustedProxy()) {
+    const forwarded = (request.headers.get('x-forwarded-proto') || '').split(',')[0]?.trim().toLowerCase();
+    if (forwarded === 'https') return true;
+    if (forwarded === 'http') return false;
   }
-  if (credential.reason === 'missing') {
-    if (isTaskTokenExplicit()) {
-      return {
-        ok: false,
-        status: 401,
-        code: 'ADMIN_LOGIN_REQUIRED',
-        message: 'Admin login required'
-      };
-    }
-    return {
-      ok: false,
-      status: 503,
-      code: 'ADMIN_NOT_CONFIGURED',
-      message:
-        'No admin password is configured. Run "node scripts/admin-password.mjs" on the server, ' +
-        'or set ADMIN_PASSWORD_HASH, then try again.'
-    };
+  try {
+    return new URL(request.url).protocol === 'https:';
+  } catch {
+    return false;
   }
-  return {
-    ok: false,
-    status: 503,
-    code: 'ADMIN_UNAVAILABLE',
-    message: 'Admin credentials are unavailable or invalid. Check the server log for details.'
-  };
-}
-
-function sessionResult(
-  request: Request,
-  credential: AdminCredentialResult,
-  options: AdminAuthOptions
-): AdminAuthResult | null {
-  if (!credential.ok) return null;
-  const session: AdminSessionRecord | null = getAdminSession(
-    request,
-    passwordFingerprint(credential.hash)
-  );
-  if (!session) return null;
-
-  if (options.requireCsrf !== false && !checkAdminCsrf(request)) {
-    return {
-      ok: false,
-      status: 403,
-      code: 'ADMIN_CSRF_REJECTED',
-      message: 'Request rejected: missing or invalid CSRF/origin headers'
-    };
-  }
-
-  return { ok: true, via: 'session', expiresAt: session.expiresAt };
-}
-
-/** Authorizes a state-changing admin endpoint. */
-export function authorizeAdminRequest(
-  request: Request,
-  options: AdminAuthOptions = {}
-): AdminAuthResult {
-  const allowToken = options.allowToken !== false;
-
-  // A legitimate cross-site admin request does not exist. Reject it before any
-  // credential handling, including token handling.
-  if (isCrossSiteRequest(request)) {
-    return {
-      ok: false,
-      status: 403,
-      code: 'ADMIN_CSRF_REJECTED',
-      message: 'Cross-site admin request rejected'
-    };
-  }
-
-  const credential = readAdminCredential();
-  const fromSession = sessionResult(request, credential, options);
-  if (fromSession) return fromSession;
-
-  if (allowToken) {
-    const provided = presentedTaskToken(request);
-    if (provided) {
-      if (isValidTaskToken(provided)) return { ok: true, via: 'token' };
-      return {
-        ok: false,
-        status: 403,
-        code: 'INVALID_AUTOMATION_TOKEN',
-        message: 'Invalid automation token'
-      };
-    }
-  }
-
-  return unavailableResult(credential);
 }
 
 /**
- * Optional authorization for read-only endpoints (status/logs).
- *
- * Returns null when the request is anonymous; never throws a 401 for a public
- * status page. Cross-site requests get no admin detail even if a cookie happens
- * to be attached.
+ * Transport policy for admin writes: production refuses cleartext HTTP unless
+ * the operator explicitly opts in for a trusted, isolated network.
  */
-export function getOptionalAdminAuth(
-  request: Request,
-  options: AdminAuthOptions = {}
-): Extract<AdminAuthResult, { ok: true }> | null {
-  if (isCrossSiteRequest(request)) return null;
-
-  const credential = readAdminCredential();
-  if (credential.ok) {
-    const session = getAdminSession(request, passwordFingerprint(credential.hash));
-    if (session) return { ok: true, via: 'session', expiresAt: session.expiresAt };
-  }
-
-  if (options.allowToken !== false) {
-    const provided = presentedTaskToken(request);
-    if (provided && isValidTaskToken(provided)) return { ok: true, via: 'token' };
-  }
-
-  return null;
-}
-
-export interface AdminAuthStatus {
-  authenticated: boolean;
-  configured: boolean;
-  expiresAt: number | null;
-  tokenConfigured: boolean;
-  /** Only file-backed credentials can be changed from the UI. */
-  passwordChangeable: boolean;
-  /** Revealed only to an authenticated session. */
-  totpEnabled: boolean;
-  /** False for environment-managed TOTP and read-only password sources. */
-  totpManageable: boolean;
-  /**
-   * Canonical origin behind og:url and <link rel="canonical">, surfaced here so
-   * the settings panel renders from one already-fetched payload instead of
-   * opening its own request/effect.
-   */
-  siteUrl: string;
-  siteUrlSource: 'environment' | 'settings' | 'default';
-  /** True when SITE_URL pins the origin and the panel must be read-only. */
-  siteUrlLocked: boolean;
-  error?: 'invalid' | 'unavailable';
-}
-
-/** Session status for the UI. Never includes a hash, secret, token or file path. */
-export function getAdminAuthStatus(request: Request): AdminAuthStatus {
-  const credential = readAdminCredential();
-  const tokenConfigured = isTaskTokenExplicit();
-  const siteUrlValue = resolveSiteUrl();
-
-  if (!credential.ok) {
-    return {
-      authenticated: false,
-      configured: false,
-      expiresAt: null,
-      tokenConfigured,
-      passwordChangeable: false,
-      totpEnabled: false,
-      totpManageable: false,
-      siteUrl: siteUrlValue.origin,
-      siteUrlSource: siteUrlValue.source,
-      siteUrlLocked: siteUrlValue.source === 'environment',
-      ...(credential.reason === 'missing' ? {} : { error: credential.reason })
-    };
-  }
-
-  const session = getAdminSession(request, passwordFingerprint(credential.hash));
-  const authenticated = Boolean(session);
+export function checkAdminTransport(request: Request): { ok: true } | { ok: false; message: string } {
+  if (isHttpsRequest(request)) return { ok: true };
+  if (process.env.ADMIN_ALLOW_INSECURE_HTTP === '1') return { ok: true };
+  if (process.env.NODE_ENV !== 'production') return { ok: true };
   return {
-    authenticated,
-    configured: true,
-    expiresAt: session?.expiresAt ?? null,
-    tokenConfigured,
-    passwordChangeable: credential.source === 'ADMIN_PASSWORD_FILE',
-    totpEnabled: authenticated && Boolean(credential.totpSecret),
-    totpManageable:
-      authenticated &&
-      credential.source === 'ADMIN_PASSWORD_FILE' &&
-      !isAdminTotpEnvConfigured(),
-    siteUrl: siteUrlValue.origin,
-    siteUrlSource: siteUrlValue.source,
-    siteUrlLocked: siteUrlValue.source === 'environment'
+    ok: false,
+    message:
+      'Admin changes require HTTPS. Set ADMIN_ALLOW_INSECURE_HTTP=1 only for a trusted, isolated network.'
   };
-}
-
-/** Exposed for diagnostics/tests without leaking the token value. */
-export function hasAutomationToken(): boolean {
-  return getTaskToken().length > 0;
 }
 
 /* ------------------------------------------------------------------ *
@@ -353,7 +166,7 @@ export type JsonBodyResult =
 /**
  * Reads a JSON request body with a hard byte cap.
  *
- * `request.json()` materialises the whole body first; a login endpoint should
+ * `request.json()` materialises the whole body first; an admin endpoint should
  * not be a memory primitive. The reader also stops an oversized chunked body
  * that has no Content-Length.
  */

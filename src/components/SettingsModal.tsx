@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import AdminSecurityPanel from './AdminSecurityPanel';
 import {
   THEME_LABELS,
   THEME_PREFERENCES,
@@ -70,24 +69,14 @@ export default function SettingsModal({
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
   const [adminConfigured, setAdminConfigured] = useState<boolean | null>(null);
   const [adminExpiresAt, setAdminExpiresAt] = useState<number | null>(null);
-  const [automationTokenConfigured, setAutomationTokenConfigured] = useState<boolean>(false);
-  const [adminPassword, setAdminPassword] = useState<string>('');
-  const [adminLoginError, setAdminLoginError] = useState<string>('');
-  const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [logsRestricted, setLogsRestricted] = useState<boolean>(true);
-  const [adminPasswordChangeable, setAdminPasswordChangeable] = useState<boolean>(false);
-  const [adminTotpEnabled, setAdminTotpEnabled] = useState<boolean>(false);
-  const [adminTotpManageable, setAdminTotpManageable] = useState<boolean>(false);
   const [siteUrl, setSiteUrl] = useState<string>('');
   const [siteUrlSource, setSiteUrlSource] = useState<'environment' | 'settings' | 'default'>('default');
   const [siteUrlLocked, setSiteUrlLocked] = useState<boolean>(false);
-  const [loginTotpRequired, setLoginTotpRequired] = useState<boolean>(false);
   // Workers build: Cloudflare Access signs the admin in, not a password form.
-  const [adminAuthMode, setAdminAuthMode] = useState<'password' | 'access'>('password');
   const [accessIdentity, setAccessIdentity] = useState<string>('');
   const [accessLoginUrl, setAccessLoginUrl] = useState<string>('');
   const [accessLogoutUrl, setAccessLogoutUrl] = useState<string>('');
-  const [adminTotpCode, setAdminTotpCode] = useState<string>('');
 
   // Resizable Width & Log Scroll References
   const [modalWidth, setModalWidth] = useState<number>(820);
@@ -183,16 +172,11 @@ export default function SettingsModal({
     setIsAdminAuthenticated(Boolean(data.authenticated));
     setAdminConfigured(Boolean(data.configured));
     setAdminExpiresAt(typeof data.expiresAt === 'number' ? data.expiresAt : null);
-    setAutomationTokenConfigured(Boolean(data.tokenConfigured));
-    setAdminPasswordChangeable(Boolean(data.passwordChangeable));
-    setAdminTotpEnabled(Boolean(data.totpEnabled));
-    setAdminTotpManageable(Boolean(data.totpManageable));
     if (typeof data.siteUrl === 'string') setSiteUrl(data.siteUrl);
     if (data.siteUrlSource === 'environment' || data.siteUrlSource === 'settings' || data.siteUrlSource === 'default') {
       setSiteUrlSource(data.siteUrlSource);
     }
     setSiteUrlLocked(Boolean(data.siteUrlLocked));
-    setAdminAuthMode(data.authMode === 'access' ? 'access' : 'password');
     setAccessIdentity(typeof data.identity === 'string' ? data.identity : '');
     setAccessLoginUrl(typeof data.loginUrl === 'string' ? data.loginUrl : '');
     setAccessLogoutUrl(typeof data.logoutUrl === 'string' ? data.logoutUrl : '');
@@ -338,99 +322,6 @@ export default function SettingsModal({
     return () => clearTimeout(timer);
   }, [logs, activeTab, scrollToBottom]);
 
-  const handleAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!adminPassword) {
-      setAdminLoginError('請輸入管理員密碼。');
-      return;
-    }
-    if (loginTotpRequired && !adminTotpCode.trim()) {
-      setAdminLoginError('請輸入驗證器目前的 6 位數驗證碼。');
-      return;
-    }
-
-    setIsLoggingIn(true);
-    setAdminLoginError('');
-    try {
-      const { ok, status, data } = await adminFetchJson('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          password: adminPassword,
-          ...(adminTotpCode.trim() ? { code: adminTotpCode.trim() } : {})
-        })
-      });
-
-      if (ok) {
-        setAdminPassword('');
-        setAdminTotpCode('');
-        setLoginTotpRequired(false);
-        setIsAdminAuthenticated(true);
-        setAdminConfigured(true);
-        setAdminExpiresAt(typeof data.expiresAt === 'number' ? data.expiresAt : null);
-        setLogsRestricted(false);
-        if (data.expiresAt) {
-          setLocalNotice(`✅ 管理員登入成功，工作階段有效至 ${new Date(data.expiresAt).toLocaleString('zh-TW', { hour12: false })}。`);
-        }
-        await fetchAdminSession();
-        await fetchLogs();
-        return;
-      }
-
-      if (status === 503 && data.code === 'ADMIN_NOT_CONFIGURED') {
-        setAdminConfigured(false);
-      }
-
-      if (status === 401 && data.code === 'ADMIN_TOTP_REQUIRED') {
-        // Keep the password in state so the user only has to add the code.
-        setLoginTotpRequired(true);
-        setAdminTotpCode('');
-        setAdminLoginError('此帳號已啟用雙因素驗證，請輸入驗證器目前的 6 位數驗證碼。');
-        return;
-      }
-
-      if (status === 401 && data.code === 'ADMIN_BAD_CREDENTIALS') {
-        // With 2FA on, the server deliberately does not say WHICH factor was
-        // wrong (that distinction was a password oracle), so neither can we.
-        setLoginTotpRequired(true);
-        setAdminPassword('');
-        setAdminTotpCode('');
-        setAdminLoginError('密碼或驗證碼不正確，請重新輸入。若剛使用過同一組驗證碼，請等待下一組。');
-        return;
-      }
-
-      setAdminPassword('');
-      setAdminTotpCode('');
-      setLoginTotpRequired(false);
-      setAdminLoginError(
-        status === 429
-          ? '登入嘗試次數過多，請稍後再試。'
-          : status === 403
-            ? '登入請求遭到拒絕（來源或 CSRF 驗證失敗），請重新整理頁面後再試。'
-            : data.error || `登入失敗（HTTP ${status || '網路錯誤'}）。`
-      );
-    } finally {
-      setIsLoggingIn(false);
-    }
-  };
-
-  const handleAdminLogout = async () => {
-    await adminFetchJson('/api/admin/logout', { method: 'POST' });
-    setIsAdminAuthenticated(false);
-    setAdminExpiresAt(null);
-    setAdminPassword('');
-    setAdminTotpCode('');
-    setLoginTotpRequired(false);
-    setAdminLoginError('');
-    setLogsRestricted(true);
-    // Do not leave a restricted log buffer from the previous session visible
-    // after logout.
-    setLogs('');
-    setLocalNotice('已登出管理員工作階段。');
-    await fetchAdminSession();
-    await fetchLogs();
-  };
-
   const handleTriggerScan = async () => {
     try {
       setIsTriggeringScan(true);
@@ -461,11 +352,10 @@ export default function SettingsModal({
         if (status === 401) {
           setIsAdminAuthenticated(false);
           setLogsRestricted(true);
-          setAdminLoginError('管理員工作階段已過期，請重新登入。');
           setLocalNotice('🔒 需要管理員登入才能執行同步。');
           return;
         }
-        if (data.code === 'ADMIN_NOT_CONFIGURED') {
+        if (data.code === 'ADMIN_ACCESS_NOT_CONFIGURED') {
           setAdminConfigured(false);
         }
         // Surface an actionable cause. The server distinguishes genuine
@@ -516,11 +406,10 @@ export default function SettingsModal({
         if (status === 401) {
           setIsAdminAuthenticated(false);
           setLogsRestricted(true);
-          setAdminLoginError('管理員工作階段已過期，請重新登入。');
           setLocalNotice('🔒 需要管理員登入才能執行巡檢修復。');
           return;
         }
-        if (data.code === 'ADMIN_NOT_CONFIGURED') {
+        if (data.code === 'ADMIN_ACCESS_NOT_CONFIGURED') {
           setAdminConfigured(false);
         }
         const hint =
@@ -882,93 +771,29 @@ export default function SettingsModal({
                 </div>
               )}
 
-              {/* Admin authentication.
-                  Human scan/heal actions require a password-backed session.
-                  TASK_API_TOKEN remains for cron/CI and is never stored here. */}
+              {/* Admin authentication: Cloudflare Access only. Automation
+                  uses an Access service token, never stored here. */}
               <div className="admin-auth-card">
-                {adminAuthMode === 'access' ? (
-                  adminConfigured === false ? (
-                    <div className="admin-auth-message" role="status">
-                      <strong>🔒 尚未設定 Cloudflare Access</strong>
-                      <span>
-                        請在 <code>wrangler.jsonc</code> 設定 <code>ACCESS_TEAM_DOMAIN</code> 與 <code>ACCESS_AUD</code> 後重新部署。
-                      </span>
-                    </div>
-                  ) : isAdminAuthenticated ? (
-                    <>
-                      <div className="admin-session-row">
-                        <span className="admin-session-label">✅ 管理員已登入{accessIdentity ? `（${accessIdentity}）` : ''}</span>
-                        {adminExpiresAt && (
-                          <span className="admin-session-expiry">
-                            有效至 {new Date(adminExpiresAt).toLocaleString('zh-TW', { hour12: false })}
-                          </span>
-                        )}
-                        <a className="admin-logout-btn" href={accessLogoutUrl || '/cdn-cgi/access/logout'}>
-                          登出
-                        </a>
-                      </div>
-                      <SiteUrlPanel
-                        siteUrl={siteUrl}
-                        source={siteUrlSource}
-                        locked={siteUrlLocked}
-                        fetcher={adminFetchJson}
-                        onSaved={(nextUrl, nextSource) => {
-                          setSiteUrl(nextUrl);
-                          setSiteUrlSource(nextSource);
-                          setSiteUrlLocked(nextSource === 'environment');
-                        }}
-                        onNotice={setLocalNotice}
-                      />
-                    </>
-                  ) : (
-                    <div className="admin-login-form">
-                      <span className="admin-login-label">🔑 管理員登入</span>
-                      <a className="admin-login-btn" href={accessLoginUrl || '/admin/access'}>
-                        使用 Cloudflare Access 登入
-                      </a>
-                      <span className="admin-auth-note">
-                        登入由 Cloudflare 處理，完成後會回到這個設定面板。
-                      </span>
-                    </div>
-                  )
-                ) : adminConfigured === false ? (
+                {adminConfigured === false ? (
                   <div className="admin-auth-message" role="status">
-                    <strong>🔒 尚未設定或無法讀取管理員密碼</strong>
+                    <strong>🔒 尚未設定 Cloudflare Access</strong>
                     <span>
-                      請在伺服器執行 <code>node scripts/admin-password.mjs</code> 設定密碼後重新整理；
-                      若已設定，請檢查啟動日誌中的管理員憑證錯誤。
-                      Docker 環境請使用 <code>docker compose exec ui2 node scripts/admin-password.mjs</code>。
+                      請在 <code>wrangler.jsonc</code> 設定 <code>ACCESS_TEAM_DOMAIN</code> 與 <code>ACCESS_AUD</code> 後重新部署。
                     </span>
-                    {automationTokenConfigured && (
-                      <span className="admin-auth-note">
-                        目前已設定 <code>TASK_API_TOKEN</code>，但該權杖僅供排程／腳本使用，不能用於瀏覽器登入。
-                      </span>
-                    )}
                   </div>
                 ) : isAdminAuthenticated ? (
                   <>
                     <div className="admin-session-row">
-                      <span className="admin-session-label">✅ 管理員已登入</span>
+                      <span className="admin-session-label">✅ 管理員已登入{accessIdentity ? `（${accessIdentity}）` : ''}</span>
                       {adminExpiresAt && (
                         <span className="admin-session-expiry">
                           有效至 {new Date(adminExpiresAt).toLocaleString('zh-TW', { hour12: false })}
                         </span>
                       )}
-                      <button type="button" className="admin-logout-btn" onClick={handleAdminLogout}>
+                      <a className="admin-logout-btn" href={accessLogoutUrl || '/cdn-cgi/access/logout'}>
                         登出
-                      </button>
+                      </a>
                     </div>
-                    <AdminSecurityPanel
-                      passwordChangeable={adminPasswordChangeable}
-                      totpEnabled={adminTotpEnabled}
-                      totpManageable={adminTotpManageable}
-                      fetcher={adminFetchJson}
-                      onSessionChanged={async () => {
-                        await fetchAdminSession();
-                        await fetchLogs();
-                      }}
-                      onNotice={setLocalNotice}
-                    />
                     <SiteUrlPanel
                       siteUrl={siteUrl}
                       source={siteUrlSource}
@@ -983,59 +808,15 @@ export default function SettingsModal({
                     />
                   </>
                 ) : (
-                  <form className="admin-login-form" onSubmit={handleAdminLogin}>
-                    <label className="admin-login-label" htmlFor="admin-password-input">
-                      🔑 管理員登入
-                    </label>
-                    <input
-                      id="admin-password-input"
-                      className="admin-login-input"
-                      type="password"
-                      autoComplete="current-password"
-                      maxLength={256}
-                      value={adminPassword}
-                      placeholder={adminConfigured === null ? '檢查登入狀態…' : '輸入管理員密碼'}
-                      onChange={(e) => setAdminPassword(e.target.value)}
-                      disabled={isLoggingIn}
-                    />
-                    {loginTotpRequired && (
-                      <input
-                        id="admin-totp-input"
-                        className="admin-login-input admin-code-input"
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={6}
-                        value={adminTotpCode}
-                        placeholder="6 位數驗證碼"
-                        aria-label="TOTP 驗證碼"
-                        onChange={(e) => setAdminTotpCode(e.target.value.replace(/\D/g, ''))}
-                        disabled={isLoggingIn}
-                        autoFocus
-                      />
-                    )}
-                    <button
-                      type="submit"
-                      className="admin-login-btn"
-                      disabled={
-                        isLoggingIn ||
-                        !adminPassword ||
-                        (loginTotpRequired && adminTotpCode.trim().length !== 6)
-                      }
-                    >
-                      {isLoggingIn ? '登入中…' : '登入'}
-                    </button>
-                    {adminLoginError && (
-                      <div className="admin-login-error" role="alert">
-                        {adminLoginError}
-                      </div>
-                    )}
-                    {automationTokenConfigured && (
-                      <span className="admin-auth-note">
-                        已啟用 <code>TASK_API_TOKEN</code> 供排程使用；瀏覽器操作仍需管理員密碼。
-                      </span>
-                    )}
-                  </form>
+                  <div className="admin-login-form">
+                    <span className="admin-login-label">🔑 管理員登入</span>
+                    <a className="admin-login-btn" href={accessLoginUrl || '/admin/access'}>
+                      使用 Cloudflare Access 登入
+                    </a>
+                    <span className="admin-auth-note">
+                      登入由 Cloudflare 處理，完成後會回到這個設定面板。
+                    </span>
+                  </div>
                 )}
               </div>
 

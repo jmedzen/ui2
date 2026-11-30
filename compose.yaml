@@ -57,13 +57,14 @@ services:
       - PROXY_PRELOAD_MAX_PER_MINUTE=20 # Per-client preload budget
       # Trust X-Forwarded-For / X-Forwarded-Proto. The published port is bound
       # to loopback and every external request goes through Caddy, which
-      # overwrites these headers. Without this, admin login sees the upstream
-      # HTTP hop and (correctly) refuses to accept a password in production.
+      # overwrites these headers. Without this, admin writes see the upstream
+      # HTTP hop and are (correctly) refused in production.
       - TRUST_PROXY=1
-      # Optional automation credential for cron/CI. Human admin actions use the
-      # password file in ./data/admin.json; this token is never entered in the
-      # browser UI.
-      # - TASK_API_TOKEN=change-me
+      # Admin sign-in is Cloudflare Access only (the password/TOTP login was
+      # removed). Without ACCESS_TEAM_DOMAIN and ACCESS_AUD this container
+      # serves the catalog and media, but admin actions answer 503.
+      # - ACCESS_TEAM_DOMAIN=example.cloudflareaccess.com
+      # - ACCESS_AUD=your-access-application-aud
       # Daily automatic scan + repair (same tasks as the admin buttons).
       # Enabled by default at 04:00 Asia/Taipei; results go to
       # ./data/logs/scanner.log and ./data/logs/daily-maintenance.json.
@@ -71,22 +72,8 @@ services:
       # - DAILY_MAINTENANCE_TIME=04:00
       # - DAILY_MAINTENANCE_TZ=Asia/Taipei
       # Optional admin tuning:
-      # - ADMIN_SESSION_TTL_MINUTES=720
       # - ADMIN_ALLOWED_ORIGINS=https://your.domain.example
       # - ADMIN_ALLOW_INSECURE_HTTP=1  # only for a trusted, isolated LAN
-      # Audit rotation (defaults: 1 MB, five numbered backups):
-      # - ADMIN_AUDIT_MAX_BYTES=1048576
-      # - ADMIN_AUDIT_MAX_FILES=5
-      # Optional fixed TOTP secret. When set it overrides ./data/admin.json
-      # and the web UI cannot manage TOTP; prefer the UI or a Docker secret.
-      # - ADMIN_TOTP_SECRET=CHANGE_ME_BASE32
-      # Account the password CLI hands ./data/admin.json to when it runs as
-      # root. There is no `user:` above and the image has no USER node, so
-      # `docker compose exec` gives you a root shell; the CLI then chowns the
-      # 0600 credential to this account so the unprivileged app can read it.
-      # Defaults to the image's "node" user (uid 1000). Override only if your
-      # setup runs the app as a different uid.
-      # - ADMIN_FILE_OWNER=1000:1000
     volumes:
       - ./data:/app/data
     healthcheck:

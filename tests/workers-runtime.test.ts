@@ -6,7 +6,6 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { GET as getCourses } from '@/app/api/courses/route';
 import { GET as getHealth, POST as postHeal } from '@/app/api/health-check/route';
-import { POST as postLogin } from '@/app/api/admin/login/route';
 import { POST as postScan } from '@/app/api/scan/route';
 import { GET as getProxy, POST as postProxy } from '@/app/api/proxy/route';
 import { isWorkers, workersEnv, type D1Database, type D1PreparedStatement } from '@/lib/platform';
@@ -153,13 +152,10 @@ test('Workers health check counts courses in D1 and exposes no logs', async () =
   });
 });
 
-test('Workers build retires password login and gates maintenance on Access', async () => {
+test('Workers build gates maintenance on Access', async () => {
   await asWorkers(importedDb(), async () => {
     const post = (url: string) =>
       new Request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-    const login = await postLogin(post('http://localhost/api/admin/login'));
-    assert.strictEqual(login.status, 410);
-    assert.strictEqual((await login.json()).code, 'ADMIN_MANAGED_BY_ACCESS');
     // No ACCESS_* vars in this environment: admin writes fail closed.
     for (const res of [
       await postScan(post('http://localhost/api/scan')),

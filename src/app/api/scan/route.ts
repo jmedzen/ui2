@@ -12,7 +12,6 @@ import {
   readDbInfo,
   runTaskScript
 } from '@/lib/serverTasks';
-import { getOptionalAdminAuth } from '@/lib/adminAuth';
 import { appendAdminAudit } from '@/lib/adminAudit';
 import { adminActor, authorizeAdmin, optionalAdmin } from '@/lib/adminGate';
 import { clientKeyFor } from '@/lib/clientIp';
@@ -92,7 +91,7 @@ export async function GET(request: Request) {
     // names. Status/counts stay public so the portal and healthcheck work, but
     // the operational detail is only included for an authenticated admin or
     // automation token.
-    const admin = getOptionalAdminAuth(request);
+    const admin = await optionalAdmin(request);
 
     return NextResponse.json({
       status: 'active',
@@ -124,7 +123,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     appendAdminAudit('admin_action', {
       action: 'scan',
       via: auth.via,
-      actor: auth.via === 'access' ? adminActor(auth) : undefined,
+      actor: adminActor(auth),
       ip: clientKeyFor(request),
       result: 'authorized'
     });
@@ -133,7 +132,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (isWorkers()) {
       const db = workersDb();
       if (!db) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503 });
-      return startWorkersTask(db, WORKERS_SCAN_TASK, auth.via === 'access' ? adminActor(auth) : null);
+      return startWorkersTask(db, WORKERS_SCAN_TASK, adminActor(auth));
     }
 
     const lock = acquireScanLock();

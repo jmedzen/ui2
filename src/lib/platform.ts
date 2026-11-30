@@ -114,11 +114,3 @@ export const WORKERS_UNAVAILABLE = {
   code: 'WORKERS_FEATURE_UNAVAILABLE'
 } as const;
 
-/**
- * JSON body for the password, TOTP and session endpoints on Workers, where
- * Cloudflare Access handles sign-in instead (migration stage 3).
- */
-export const ACCESS_MANAGED = {
-  error: '此部署的管理員登入由 Cloudflare Access 處理，不使用密碼或驗證碼。',
-  code: 'ADMIN_MANAGED_BY_ACCESS'
-} as const;

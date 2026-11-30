@@ -246,14 +246,13 @@ if (tabCourseId !== course.id) {
 ### 認證與授權
 
 管理員端點（`/api/scan` 的 POST、`/api/health-check`、`/api/admin/*`）需要
-**有效工作階段**或明確設定的 `TASK_API_TOKEN`。
+通過驗證的 **Cloudflare Access** token（使用者或 Service Token）。
 
 `Origin`／`Host`／`Sec-Fetch-*` 都是請求端可自行填寫的，不能當授權憑證——
 早期曾以同源檢查當作授權，這是已被移除的設計。
 
-其餘防線：scrypt 密碼雜湊、TOTP 雙因素、每來源與全域的登入速率限制、
-CSRF 標頭檢查、稽核紀錄（`data/logs/admin.log`，1 MB 輪替保留 5 份）。
-工作階段存在**單一程序記憶體**中，重啟即全部登出；多副本部署需改用共享儲存。
+其餘防線：Access JWT 簽章／issuer／AUD／到期驗證、CSRF 標頭檢查、
+稽核紀錄（Workers 存 D1 `admin_audit`）。舊的密碼／TOTP 登入已移除。
 
 ---
 

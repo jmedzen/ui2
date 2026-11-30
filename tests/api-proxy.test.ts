@@ -10,28 +10,15 @@ import { GET, POST } from '@/app/api/proxy/route';
 
 /**
  * One case below asserts the *unconfigured* admin state (503
- * ADMIN_NOT_CONFIGURED). It used to inherit whatever the developer's
- * `data/admin.json` contained, so simply initialising a real admin password
- * turned the expected 503 into a 401 and failed this suite for an unrelated
- * reason. The credential sources are now pinned to a path that does not exist.
+ * ADMIN_ACCESS_NOT_CONFIGURED), so the Access settings are cleared for this
+ * file and restored afterwards.
  */
-const CREDENTIAL_ENV = [
-  'ADMIN_PASSWORD_HASH',
-  'ADMIN_PASSWORD_HASH_FILE',
-  'ADMIN_PASSWORD_FILE',
-  'ADMIN_TOTP_SECRET',
-  'TASK_API_TOKEN',
-  'ADMIN_AUDIT_LOG'
-] as const;
+const CREDENTIAL_ENV = ['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'TASK_API_TOKEN', 'ADMIN_AUDIT_LOG'] as const;
 
 const savedEnv = Object.fromEntries(CREDENTIAL_ENV.map((key) => [key, process.env[key]]));
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ui2-proxy-unconfigured-'));
 
-// Point the credential loader at a path that definitely does not exist. This is
-// an explicitly configured source, so the loader fails closed instead of
-// reading the developer's real data/admin.json.
 for (const key of CREDENTIAL_ENV) delete (process.env as Record<string, string | undefined>)[key];
-process.env.ADMIN_PASSWORD_FILE = path.join(sandbox, 'absent-admin.json');
 process.env.ADMIN_AUDIT_LOG = 'off';
 
 test.after(() => {
@@ -147,31 +134,23 @@ test('API Proxy Security & Routing Suite', async (t) => {
     const scanRes = await scanPost(crossSiteReq);
     assert.strictEqual(scanRes.status, 403, 'Cross-site scan trigger must be rejected');
 
-    // A foreign Origin is no longer a trust signal: Origin and Host are both
-    // client-supplied, so they cannot validate each other. The endpoint must
-    // fail closed for an unauthenticated caller.
-    //
-    // The credential source is pinned to an explicitly configured path that
-    // does not exist. That yields a deterministic 503 regardless of whether the
-    // developer has run `scripts/admin-password.mjs` against data/admin.json --
-    // the previous version asserted ADMIN_NOT_CONFIGURED, which silently became
-    // a 401 the moment a real password was deployed. An explicit-but-missing
-    // source must fail closed rather than fall through to some other source.
+    // A foreign Origin is not a trust signal: Origin and Host are both
+    // client-supplied, so they cannot validate each other. Without a verified
+    // Cloudflare Access token the endpoint fails closed.
     const healReq = new Request('http://localhost:8410/api/health-check', {
       method: 'POST',
       headers: { origin: 'https://evil.example.com' }
     });
     const healRes = await healPost(healReq);
     assert.strictEqual(healRes.status, 503, 'An unauthenticated heal trigger must be rejected');
-    assert.strictEqual((await healRes.json()).code, 'ADMIN_UNAVAILABLE');
+    assert.strictEqual((await healRes.json()).code, 'ADMIN_ACCESS_NOT_CONFIGURED');
 
-    // A wrong-but-present credential is distinguished from a missing one, and
-    // this path spawns no subprocess (it is rejected before the task starts).
-    const wrongTokenReq = new Request('http://localhost:8410/api/health-check', {
+    // The retired automation token is not a credential any more either.
+    const tokenReq = new Request('http://localhost:8410/api/health-check', {
       method: 'POST',
       headers: { 'x-task-token': 'definitely-not-the-token' }
     });
-    const wrongTokenRes = await healPost(wrongTokenReq);
-    assert.strictEqual(wrongTokenRes.status, 403, 'An invalid token must be rejected');
+    const tokenRes = await healPost(tokenReq);
+    assert.strictEqual(tokenRes.status, 503, 'A task token must not authorize admin actions');
   });
 });

@@ -11,8 +11,7 @@ import {
   readDbInfo,
   runTaskScript
 } from '@/lib/serverTasks';
-import { getOptionalAdminAuth } from '@/lib/adminAuth';
-import { adminActor, authorizeAdmin } from '@/lib/adminGate';
+import { adminActor, authorizeAdmin, optionalAdmin } from '@/lib/adminGate';
 import { appendAdminAudit } from '@/lib/adminAudit';
 import { clientKeyFor } from '@/lib/clientIp';
 import { WORKERS_UNAVAILABLE, isWorkers, workersDb } from '@/lib/platform';
@@ -64,7 +63,7 @@ export async function GET(request: Request) {
   try {
     const dbInfo = readDbInfo();
     // See /api/scan: public status, admin-only operational detail.
-    const admin = getOptionalAdminAuth(request);
+    const admin = await optionalAdmin(request);
 
     return NextResponse.json({
       status: 'active',
@@ -93,7 +92,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     appendAdminAudit('admin_action', {
       action: 'heal',
       via: auth.via,
-      actor: auth.via === 'access' ? adminActor(auth) : undefined,
+      actor: adminActor(auth),
       ip: clientKeyFor(request),
       result: 'authorized'
     });
@@ -102,7 +101,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (isWorkers()) {
       const db = workersDb();
       if (!db) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503, headers: NO_STORE });
-      return startWorkersTask(db, WORKERS_HEAL_TASK, auth.via === 'access' ? adminActor(auth) : null);
+      return startWorkersTask(db, WORKERS_HEAL_TASK, adminActor(auth));
     }
 
     const lock = acquireScanLock();
