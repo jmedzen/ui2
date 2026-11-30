@@ -68,12 +68,11 @@ ui2/
 ├── public/                       # 靜態資源（圖示、manifest）
 ├── scripts/
 │   ├── build_unified_db.py      # 課程資料庫建置腳本
-│   ├── scan_fayun.py            # fayun.org 媒體庫掃描腳本
-│   └── admin-password.mjs       # 管理員密碼／TOTP CLI
+│   └── scan_fayun.py            # fayun.org 媒體庫掃描腳本
 ├── src/
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── admin/          # 登入、登出、密碼、TOTP、工作階段、網站網址
+│   │   │   ├── admin/          # 登入狀態（Cloudflare Access）、網站網址
 │   │   │   ├── courses/        # 全站課程索引 API
 │   │   │   ├── list-files/     # 遠端目錄查詢 API（附 Server LRU Cache）
 │   │   │   ├── proxy/          # 音訊／影片／PDF 串流代理（支援 Range）
@@ -89,7 +88,6 @@ ui2/
 │   │   ├── manifest.ts         # PWA manifest
 │   │   └── page.tsx            # 主頁面、樹狀導覽、全站狀態
 │   ├── components/
-│   │   ├── AdminSecurityPanel.tsx  # 管理員登入／密碼／TOTP 面板
 │   │   ├── AudioTab.tsx            # 音訊分頁（搜尋、卷次、分批清單）
 │   │   ├── CourseDetail.tsx        # 課程詳細頁與五個分頁
 │   │   ├── GlobalAudioPlayer.tsx   # 全站懸浮播放器
@@ -162,12 +160,10 @@ npx tsc --noEmit
 匯出與 960px 斷點，最後實際執行一次 `npm run build`。任何一項失敗都會以非 0
 結束碼收尾，可直接放進 CI。
 
-管理員相關測試（`tests/admin-*.test.ts`）涵蓋憑證來源優先序與 fail-closed 行為、
-CSRF 與來源檢查、工作階段生命週期、速率限制、TOTP、稽核輪替、密碼變更，以及
-Phase 2 的 UI 契約（不再保存 `localStorage` 權杖、紀錄檔分級、preload 改 POST）。
-它們全部使用 `os.tmpdir()` 下的暫存憑證檔與獨立的 `TASK_LOG_DIR`，不會寫入專案的
-`data/`、也不會啟動 `scan_fayun.py`；需要「已被授權」的案例會先植入一個由測試
-行程持有的 `scan.lock`，讓請求停在 409 而不是真的觸發掃描。
+管理員相關測試（`tests/admin-*.test.ts`、`tests/workers-access.test.ts`）涵蓋
+Cloudflare Access JWT 驗證、CSRF 與來源檢查、Service Token 權限、稽核紀錄，以及
+UI 契約（不保存 `localStorage` 權杖、紀錄檔分級、preload 改 POST）。授權案例以測試
+產生的 RSA 金鑰簽出 Access token，不連外，也不會寫入專案的 `data/`。
 
 > 注意：凡是會讀寫媒體快取或任務鎖的測試檔，第一行都必須先匯入
 > `./helpers/isolated-media-cache`，讓 `MEDIA_CACHE_DIR` 與 `TASK_LOG_DIR` 指向
@@ -239,8 +235,8 @@ docker run -d -p 8410:8410 -v $(pwd)/data:/app/data --name ui2 ui2:latest
 | 首頁 | 建置時預先產生（`SITE_URL` 固定），直接由靜態資源回應 |
 | 課程目錄 `/api/courses` | 讀 D1（`migrations/`、`scripts/cf-import-catalog.mjs`） |
 | 媒體代理 `/api/proxy` | R2 快取（`src/lib/workersMediaCache.ts`）：命中時由 R2 依 Range 回應；未命中時邊轉發邊在背景把整個檔案存入 R2。索引與 LRU 在 D1，總量上限 2 GiB、單檔上限 200 MiB，`MEDIA_CACHE=off` 可關閉 |
-| 管理員登入 | Cloudflare Access（`src/lib/accessAuth.ts`）：Worker 以 WebCrypto 驗證 `Cf-Access-Jwt-Assertion` 標頭或 `CF_Authorization` cookie 的 JWT（RS256 簽章、issuer、AUD、到期）。密碼、TOTP、登出端點回應 410 `ADMIN_MANAGED_BY_ACCESS` |
-| 管理寫入 | 與 Docker 版相同的 CSRF 與來源檢查；Access Service Token 相當於 `TASK_API_TOKEN`，可觸發維護但不能改網站網址 |
+| 管理員登入 | Cloudflare Access（`src/lib/accessAuth.ts`）：Worker 以 WebCrypto 驗證 `Cf-Access-Jwt-Assertion` 標頭或 `CF_Authorization` cookie 的 JWT（RS256 簽章、issuer、AUD、到期）。舊的密碼／TOTP 登入已移除 |
+| 管理寫入 | CSRF 與來源檢查；Access Service Token 供自動化使用，可觸發維護但不能改網站網址 |
 | 網站網址 | 由 `wrangler.jsonc` 的 `SITE_URL` 固定，設定面板唯讀 |
 | 稽核紀錄 | 存 D1 `admin_audit`（`migrations/0003_admin_audit.sql`），保留 180 天；登入的管理員在紀錄視窗看得到 |
 | 掃描、修復 | `src/lib/maintenance/`：`scan_fayun.py`、`auto_heal_catalog.py` 的 TypeScript 版。每批最多 35 個對 fayun.org 的請求，進度、鎖、暫存與紀錄存 D1（`migrations/0004_maintenance.sql`）。修復時一門課跨批次也能接續（已取得的回應會快取重播）；整輪完成才一次寫入目錄，並保留前一版快照可回復。`tests/maintenance-parity.test.ts` 以同一份目錄與模擬回應比對 Python 與 TypeScript 的輸出 |
@@ -293,26 +289,19 @@ GitHub Actions 的「Deploy Workers preview」流程（手動觸發）會建置�
 
 | 變數 | 預設值 | 說明 |
 | --- | --- | --- |
-| `TASK_API_TOKEN` | （未設定） | **僅供排程／CI／腳本**使用的自動化權杖。設定後，`/api/scan` 與 `/api/health-check` 的 POST 可帶 `x-task-token` 或 `Authorization: Bearer`，也可用於讀取受保護的日誌／鎖定資訊。人工操作請使用管理員密碼登入；瀏覽器不再需要、也不會保存此權杖。 |
+| `TASK_API_TOKEN` | （未設定） | 僅供非瀏覽器呼叫 `action=preload`（快取預熱）使用。管理員操作一律經 Cloudflare Access（見下方）。 |
+| `ACCESS_TEAM_DOMAIN` | （未設定） | Cloudflare Access 團隊網域，例如 `example.cloudflareaccess.com`。Workers 版寫在 `wrangler.jsonc`；本機開發可放在環境變數。未設定時所有管理操作回 `503 ADMIN_ACCESS_NOT_CONFIGURED`。 |
+| `ACCESS_AUD` | （未設定） | Access 應用程式的 AUD 標籤，可用逗號列出多個。 |
 | `DAILY_MAINTENANCE` | 啟用 | 設為 `0`／`false`／`off` 可停用每日自動掃描與修復（手動按鈕不受影響）。 |
 | `DAILY_MAINTENANCE_TIME` | `04:00` | 每日自動維護的時間（`HH:MM`，24 小時制）。 |
 | `DAILY_MAINTENANCE_TZ` | `Asia/Taipei` | 上述時間採用的時區（IANA 名稱）。 |
 | `SITE_URL` | （未設定） | 選填，用來**鎖定**對外正式網址。未設定時，網址由網頁「⚙️ 設定 → 🌐 網站網址」管理，儲存於 `data/site.json`；兩者皆無時使用內建預設 `https://ui2.mahabodhi.co`。**一旦設定此變數即優先於網頁設定**，且網頁欄位會變為唯讀——適合 CI 或唯讀檔案系統的部署。 |
 | `SITE_SETTINGS_FILE` | `<cwd>/data/site.json` | 網頁設定（canonical 網址）的儲存位置。容器內為 `./data` 綁定掛載，重啟後仍保留。 |
-| `ADMIN_PASSWORD_FILE` | `<cwd>/data/admin.json` | 管理員密碼雜湊檔（JSON，權限 `0600`）。由 `npm run admin:password` 或容器內 CLI 建立；檔案內容永遠不含明文密碼。這是唯一可由網頁「變更密碼」寫入的來源。 |
-| `ADMIN_PASSWORD_HASH` | （未設定） | 直接提供 scrypt 雜湊（格式 `scrypt:N:r:p:keylen:salt:hash`）。優先於所有檔案來源，適合唯讀／CI 部署。 |
-| `ADMIN_PASSWORD_HASH_FILE` | （未設定） | 僅含 scrypt 雜湊的檔案路徑；優先於 `ADMIN_PASSWORD_FILE`，適合 Docker secret。 |
-| `ADMIN_SESSION_TTL_MINUTES` | `720`（12 小時） | 管理員工作階段有效期（5–10080 分鐘）。工作階段存於記憶體，程序重啟即失效。 |
 | `ADMIN_ALLOWED_ORIGINS` | （未設定） | 選填的逗號分隔精確來源清單（例如 `https://example.com`）。設定後，管理員 POST 的 `Origin` 必須完全符合；未設定時比對請求主機。 |
-| `ADMIN_ALLOW_INSECURE_HTTP` | （未設定） | 生產環境預設拒絕以明文 HTTP 提交管理員密碼。僅在完全隔離的可信網路中才設為 `1`；此模式也會停用頁面 CSP 的 `upgrade-insecure-requests`，避免純 HTTP 部署的資產被升級到不存在的 TLS 連接埠。 |
-| `ADMIN_COOKIE_SECURE` | `auto` | `auto` 依 HTTPS 自動加上 `Secure`；也可明確設為 `true`／`false`。 |
-| `ADMIN_LOGIN_MAX_ATTEMPTS` | `10` | 每個來源每 15 分鐘的登入嘗試上限；超過回 `429`。 |
-| `ADMIN_LOGIN_GLOBAL_FAILURES` | `500` | 15 分鐘內全域失敗上限，避免輪換來源 IP 造成無限制的 scrypt 計算。曾成功登入的瀏覽器持有「受信任裝置」cookie（`fayun_admin_device`，HMAC 簽章、90 天、僅 `/api/admin`），改以每裝置計算額度且**不受全域上限影響**，因此大量失敗嘗試無法把管理員鎖在門外；變更密碼會使所有裝置 cookie 失效。已登入的工作階段變更密碼／TOTP 時同樣不受全域上限影響。 |
-| `ADMIN_AUDIT_LOG` | `<cwd>/data/logs/admin.log` | 管理員登入與操作稽核檔（`0600`）。預設超過 1 MB 輪替並保留 5 份編號備份（`.1`–`.5`）。設為 `off` 可停用。 |
+| `ADMIN_ALLOW_INSECURE_HTTP` | （未設定） | 生產環境預設拒絕以明文 HTTP 送出管理員變更。僅在完全隔離的可信網路中才設為 `1`；此模式也會停用頁面 CSP 的 `upgrade-insecure-requests`，避免純 HTTP 部署的資產被升級到不存在的 TLS 連接埠。 |
+| `ADMIN_AUDIT_LOG` | `<cwd>/data/logs/admin.log` | 非 Workers 環境的管理員操作稽核檔（`0600`）。預設超過 1 MB 輪替並保留 5 份編號備份（`.1`–`.5`）。設為 `off` 可停用。 |
 | `ADMIN_AUDIT_MAX_BYTES` | `1048576`（1 MB） | 稽核檔輪替大小門檻（1–67108864 bytes）。 |
 | `ADMIN_AUDIT_MAX_FILES` | `5` | 保留的編號備份數量（1–20）。輪替時最舊的備份會被刪除。 |
-| `ADMIN_TOTP_SECRET` | （未設定） | 選填的 base32 TOTP 密鑰。設定後會覆寫 `admin.json` 內的 TOTP，適合唯讀／CI 部署；此時網頁不可管理 TOTP。未設定時由網頁啟用或 CLI 管理。 |
-| `ADMIN_TOTP_WINDOW` | `1` | 允許的 TOTP 時間步偏移（0–2）。預設容忍前後各一個 30 秒時間步的時鐘誤差；調大只會放寬驗證窗口。 |
 | `MEDIA_CACHE_MAX_BYTES` | `21474836480`（20 GB） | 媒體快取目錄的磁碟上限，超過即依 LRU 淘汰。 |
 | `MEDIA_CACHE_MAX_FILE_BYTES` | `4294967296`（4 GB） | 單一媒體檔案的快取上限，超過則不快取。 |
 | `MEDIA_CACHE_MAX_CONCURRENCY` | `3` | 同時進行的背景下載數量上限，避免被抓取大量檔案耗盡頻寬與 I/O。 |
@@ -326,70 +315,25 @@ GitHub Actions 的「Deploy Workers preview」流程（手動觸發）會建置�
 
 ### 管理員登入與維護操作
 
-「同步新媒體」與「自我巡檢修復」會改寫資料庫，因此需要管理員授權。**觀看課程與播放不受影響**；`action=preload` 也仍由一般播放自動觸發，不需要登入，但現在必須使用 **POST**（一般媒體播放仍是 GET）。
+「同步新媒體」與「自我巡檢修復」會改寫資料庫，因此需要管理員授權。**觀看課程與播放不受影響**；`action=preload` 也仍由一般播放自動觸發，不需要登入，但必須使用 **POST**（一般媒體播放仍是 GET）。
 
-1. 設定管理員密碼（至少 8 個字元）：
+管理員一律透過 **Cloudflare Access** 登入（設定方式見上方「Cloudflare Workers」一節）：
 
-```bash
-# 原始碼環境
-npm run admin:password
-
-# Docker：直接執行即可
-docker compose exec ui2 node scripts/admin-password.mjs
-```
-
-> **容器內不需要 `-u node`。** 映像檔刻意不設 `USER node`：entrypoint 需要 root 來校正 bind mount 的 `./data` 擁有者，之後才用 su-exec 降權執行應用程式。因此 `docker compose exec` 進去的 shell 本來就是 root。
->
-> 以 root 執行時，腳本寫完 `0600` 檔案後會自動 `chown` 給應用程式實際使用的使用者（預設 `node`，uid 1000），所以檔案一定讀得到。若容器內沒有 `node` 帳號，可用 `ADMIN_FILE_OWNER=uid:gid` 指定，或先 `chown` 後再登入。
->
-> 舊版腳本會直接以「Refusing to write as root」中止，並叫你回主機改用 `-u node` 重跑 —— 但人在容器內時這條指令無效，等於無法初始化密碼。現已修正。
->
-> 若你已經用舊版寫出 root 擁有的 `data/admin.json`，`docker compose restart ui2` 就會由 entrypoint 自動修正擁有者。
-
-腳本會隱藏輸入並要求確認，只把 scrypt 雜湊寫入 `data/admin.json`（權限 `0600`）。變更密碼後，既有工作階段會因雜湊指紋不符而立即失效。若要以唯讀環境變數部署，可用 `npm run admin:password -- --hash` 產生 `ADMIN_PASSWORD_HASH` 的值。
-
-登入後可在同一張管理員卡片直接「變更密碼」與管理 TOTP；網頁變更只會寫入 `ADMIN_PASSWORD_FILE`，若使用 `ADMIN_PASSWORD_HASH`／`ADMIN_PASSWORD_HASH_FILE` 會回 `ADMIN_PASSWORD_MANAGED_EXTERNALLY`，請改由部署設定更新。
-
-2. 開啟「📜 媒體同步與掃描紀錄」頁籤，在「🔑 管理員登入」輸入密碼。若已啟用 TOTP，第二步會要求輸入驗證器目前的 6 位數驗證碼。登入成功後會取得 `HttpOnly; SameSite=Strict` 的 12 小時工作階段 cookie（HTTPS 時另加 `Secure`）；可按「登出」立即撤銷。
-
-3. 啟用雙因素驗證（建議）：登入後在「🔐 帳號安全」按「啟用 TOTP」，在驗證器 App 手動輸入顯示的密鑰（或貼上支援的 `otpauth://` URI），再輸入目前的 6 位數驗證碼與管理員密碼確認。啟用後每次登入都需驗證碼；同一個驗證碼不可重複使用。
-
-4. 若驗證器遺失，可在伺服器以 CLI 復原（需要檔案系統權限）：
-
-```bash
-# Docker：先停用 TOTP，再重新登入網頁
-# （若設定了 ADMIN_TOTP_SECRET，請先從部署環境移除，否則環境值仍會覆寫檔案）
-docker compose exec ui2 node scripts/admin-password.mjs --disable-totp
-
-# 也可重新產生一組密鑰
-docker compose exec ui2 node scripts/admin-password.mjs --enable-totp
-```
-
-5. 自動化排程仍可使用 `TASK_API_TOKEN`：
-
-```bash
-curl -X POST https://your.host/api/scan \
-  -H "X-Task-Token: $TASK_API_TOKEN"
-```
+1. 開啟「⚙️ 設定 → 📜 媒體同步與掃描紀錄」，按「使用 Cloudflare Access 登入」。登入由 Cloudflare 處理，完成後回到設定面板。
+2. 自動化（排程、腳本）使用 Access **Service Token**，以 `CF-Access-Client-Id`／`CF-Access-Client-Secret` 標頭呼叫；Service Token 可觸發掃描與修復，但不能變更網站網址。
+3. 登出請按面板上的「登出」（`/cdn-cgi/access/logout`）。
 
 注意事項：
 
-- 生產環境的登入預設只接受 HTTPS。若在前面使用 Caddy，compose 已設定 `TRUST_PROXY=1`，讓應用程式從 `X-Forwarded-Proto` 正確判斷 HTTPS；請勿將 8410 連接埠直接暴露到公網。
-- 管理員工作階段儲存在單一 Node 程序記憶體中。重啟容器即登出所有管理員；若未來改為多副本部署，需改用共享工作階段儲存。
-- 憑證來源優先序為 `ADMIN_PASSWORD_HASH` → `ADMIN_PASSWORD_HASH_FILE` → `ADMIN_PASSWORD_FILE`。明確設定的來源若損壞或不存在會 **fail closed**，不會悄悄退回其他來源。TOTP 則以 `ADMIN_TOTP_SECRET` 為優先，未設定時讀取檔案中的 `totpSecret`。
-- 網頁密碼變更需要目前密碼；若已啟用 TOTP，還需要目前的驗證碼。成功後會撤銷所有管理工作階段並發出新的 cookie。
-- 啟用 TOTP 時，除了完成啟用的這個工作階段外，其他（僅以密碼建立的）工作階段一律撤銷。
-- 啟用 TOTP 後，登入失敗一律回 `ADMIN_BAD_CREDENTIALS`，不區分密碼錯誤、驗證碼錯誤或重複使用，避免成為密碼猜測的判斷依據；未附驗證碼時在檢查密碼**之前**就回 `ADMIN_TOTP_REQUIRED`。
+- 舊版的密碼／TOTP 登入、`scripts/admin-password.mjs` 與 `data/admin.json` 已移除；`TASK_API_TOKEN` 不再能觸發管理操作。
 - 對 fayun.org 的所有伺服器端請求（代理、背景快取、目錄清單）都不自動跟隨重新導向：每一跳都重新檢查 HTTPS、主機白名單與 443 埠，任何指向白名單外的導向回 `502`。
-- `admin.json` 同時包含 scrypt 雜湊與（啟用時）TOTP 密鑰，請備份並維持 `0600`；兩者都足以影響管理員存取。
-- 掃描狀態 API 的公開部分（課程數、最近同步時間、快取統計）仍可匿名讀取；`recentLogs` 與 `lockHolder` 僅在管理員工作階段或自動化權杖下回傳。
+- 掃描狀態 API 的公開部分（課程數、最近同步時間、快取統計）仍可匿名讀取；`recentLogs` 與 `lockHolder` 僅對已登入的管理員回傳。
 
 ### 安全機制
 
-- **管理員端點不再信任同源請求**：`/api/scan`、`/api/health-check` 的 POST 需要有效的管理員工作階段，或明確設定的 `TASK_API_TOKEN`。`Origin`／`Host`／`Sec-Fetch-*` 都是請求端可自行填寫的值，不能當作授權憑證。
-- **管理員 CSRF 防護**：登入、登出與維護 POST 需通過 `Origin`（或 `Referer`）主機比對、`X-Admin-Request: 1` 自訂標頭，登入另需 `Content-Type: application/json`；跨站請求直接拒絕。
-- **登入暴力破解防護**：每個來源 15 分鐘內最多 10 次嘗試，另有全域失敗上限；超過回 `429` 並附 `Retry-After`。密碼驗證使用 scrypt，失敗回應有固定延遲。
-- **管理員稽核紀錄**：登入成功／失敗、登出、密碼變更、TOTP 操作與維護操作寫入 `data/logs/admin.log`；不記錄密碼、雜湊、cookie 或權杖。預設每 1 MB 輪替，保留 5 份編號備份（可用 `ADMIN_AUDIT_MAX_BYTES`／`ADMIN_AUDIT_MAX_FILES` 調整）。
+- **管理員端點不信任同源請求**：`/api/scan`、`/api/health-check` 的 POST 需要通過驗證的 Cloudflare Access token（使用者或 Service Token）。`Origin`／`Host`／`Sec-Fetch-*` 都是請求端可自行填寫的值，不能當作授權憑證。
+- **管理員 CSRF 防護**：瀏覽器發出的維護 POST 需通過 `Origin`（或 `Referer`）主機比對與 `X-Admin-Request: 1` 自訂標頭；跨站請求直接拒絕。
+- **管理員稽核紀錄**：維護操作與網站網址變更寫入 D1 `admin_audit`（保留 180 天）；非 Workers 環境寫入 `data/logs/admin.log`。不記錄 cookie 或權杖。
 - **`action=preload` 與管理員登入脫鉤，且改為 POST**：一般播放可觸發快取預熱，採同源請求或 `TASK_API_TOKEN` 授權，並受速率限制（超過回 `429`）。GET `action=preload` 會回 `405`／`Allow: POST`，避免連結預取或圖片標籤造成磁碟寫入；一般媒體 GET 播放不受影響。它不會授予掃描／修復權限。
 - **速率限制不可用 `X-Forwarded-For` 偽造繞過**：來源鍵預設不信任該標頭（見 `TRUST_PROXY`），且 bucket 數量有上限，避免以輪換來源 IP 撐爆記憶體。
 - **上游白名單同時鎖定協定與埠號**：僅允許 `https://www.fayun.org` 與 `https://fayun.org` 的 **443** 埠，避免代理被用來探測其他服務。

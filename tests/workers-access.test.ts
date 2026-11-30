@@ -6,9 +6,6 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { GET as getSession } from '@/app/api/admin/session/route';
 import { GET as getSiteUrl, POST as postSiteUrl } from '@/app/api/admin/site-url/route';
-import { POST as postPassword } from '@/app/api/admin/password/route';
-import { POST as postTotp } from '@/app/api/admin/totp/route';
-import { POST as postLogout } from '@/app/api/admin/logout/route';
 import { GET as getScan, POST as postScan } from '@/app/api/scan/route';
 import { POST as postHeal } from '@/app/api/health-check/route';
 import { GET as getAccessEntry } from '@/app/admin/access/route';
@@ -246,7 +243,7 @@ test('session reports Access sign-in state', async () => {
     const signedIn = await (await getSession(adminRequest('/api/admin/session', { token }))).json();
     assert.strictEqual(signedIn.authenticated, true);
     assert.strictEqual(signedIn.identity, 'admin@example.org');
-    assert.strictEqual(signedIn.passwordChangeable, false);
+    assert.ok(!('passwordChangeable' in signedIn), 'the password login fields are gone');
     assert.ok(signedIn.expiresAt > Date.now());
 
     const forged = await mint({}, { key: otherPair.privateKey });
@@ -301,16 +298,6 @@ test('service tokens may run maintenance but not change the site identity', asyn
     const scan = await postScan(adminRequest('/api/scan', { method: 'POST', token: service, via: 'header', csrf: false }));
     assert.strictEqual(scan.status, 200);
     assert.strictEqual((await scan.json()).status, 'started');
-  });
-});
-
-test('password, TOTP and logout endpoints are retired on Workers', async () => {
-  await asWorkers(migratedDb(), async () => {
-    for (const handler of [postPassword, postTotp, postLogout]) {
-      const res = await handler(adminRequest('/api/admin/x', { method: 'POST', body: {} }));
-      assert.strictEqual(res.status, 410);
-      assert.strictEqual((await res.json()).code, 'ADMIN_MANAGED_BY_ACCESS');
-    }
   });
 });
 

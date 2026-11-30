@@ -25,35 +25,13 @@ export async function register(): Promise<void> {
   // in D1 and its maintenance moves to Cron Triggers (migration stages 4-5).
   if (isWorkers()) return;
 
-  const { reclaimOrphanedLock, checkLogDirWritable, isTaskTokenExplicit } = await import('@/lib/serverTasks');
-  const { readAdminCredential } = await import('@/lib/adminPassword');
+  const { reclaimOrphanedLock, checkLogDirWritable } = await import('@/lib/serverTasks');
 
-  // Report the admin authentication state without printing any secret. Human
-  // admin actions (scan/repair) use a password-backed session; TASK_API_TOKEN is
-  // only an optional credential for cron/CI/scripts.
-  const credential = readAdminCredential();
-  if (credential.ok) {
-    console.log(`[Boot] Admin password authentication is enabled (source: ${credential.source}).`);
-    if (credential.updatedAt) {
-      console.log(`[Boot] Admin credential updated at ${credential.updatedAt}.`);
-    }
-    if (credential.warning) {
-      console.warn(`[Boot] ${credential.warning}`);
-    }
-  } else if (credential.reason === 'missing') {
-    console.warn(
-      '[Boot] No admin password is configured. Scan/repair actions are disabled until you run ' +
-        '"node scripts/admin-password.mjs" (inside Docker: docker compose exec -it -u node ui2 node scripts/admin-password.mjs) ' +
-        'or set ADMIN_PASSWORD_HASH. Viewing the catalog is unaffected.'
-    );
-  } else {
-    console.error(`[Boot] Admin credentials are unavailable or invalid (${credential.reason}): ${credential.message}`);
-  }
-
-  if (isTaskTokenExplicit()) {
-    console.log('[Boot] Automation token is enabled for scripted scan/repair calls (TASK_API_TOKEN).');
-  } else {
-    console.log('[Boot] No automation token configured (TASK_API_TOKEN unset). The admin UI uses password login.');
+  // Admin sign-in is Cloudflare Access only; outside Workers it needs
+  // ACCESS_TEAM_DOMAIN and ACCESS_AUD in the environment.
+  const { accessConfig } = await import('@/lib/accessAuth');
+  if (!accessConfig()) {
+    console.log('[Boot] Cloudflare Access is not configured (ACCESS_TEAM_DOMAIN, ACCESS_AUD); admin actions are disabled.');
   }
 
   const { isTrustedProxy } = await import('@/lib/clientIp');

@@ -1,38 +1,37 @@
 import {
-  authorizeAdminRequest,
   checkAdminCsrf,
-  getAdminAuthStatus,
-  getOptionalAdminAuth,
   isCrossSiteRequest,
-  type AdminAuthOptions,
-  type AdminAuthResult,
-  type AdminAuthStatus
+  type AdminAuthFailureCode,
+  type AdminAuthOptions
 } from './adminAuth';
 import { ACCESS_LOGIN_PATH, ACCESS_LOGOUT_PATH, accessIdentityFor } from './accessAuth';
-import { isWorkers } from './platform';
 import { resolveSiteUrl } from './site';
 
 /**
- * One entry point for admin authorization on both deployments.
+ * Admin authorization: Cloudflare Access only.
  *
- * Docker keeps the password session and TASK_API_TOKEN (adminAuth.ts) until
- * the migration's last stage; the Workers build authorizes with Cloudflare
- * Access instead. Routes call these async helpers and stay unaware of which
- * one applies.
+ * The password/TOTP session login and TASK_API_TOKEN were removed when the app
+ * became Cloudflare-only. A person signs in through Access; automation uses an
+ * Access service token. Outside Workers (local `next dev`, tests) the same
+ * check runs against ACCESS_TEAM_DOMAIN / ACCESS_AUD from process.env, and
+ * without them every admin action answers 503 ADMIN_ACCESS_NOT_CONFIGURED.
  */
 
-export type AdminGateSuccess =
-  | Extract<AdminAuthResult, { ok: true }>
-  | { ok: true; via: 'access'; identity: string; service: boolean; expiresAt: number };
+export type AdminGateSuccess = {
+  ok: true;
+  via: 'access';
+  identity: string;
+  service: boolean;
+  expiresAt: number;
+};
 
 export type AdminGateResult =
   | AdminGateSuccess
-  | Extract<AdminAuthResult, { ok: false }>
-  | { ok: false; status: 401 | 403 | 503; code: 'ADMIN_ACCESS_NOT_CONFIGURED' | 'ADMIN_ACCESS_INVALID'; message: string };
+  | { ok: false; status: 401 | 403 | 503; code: AdminAuthFailureCode | 'ADMIN_ACCESS_NOT_CONFIGURED' | 'ADMIN_ACCESS_INVALID'; message: string };
 
 /** Who performed an admin action, for the audit trail. */
 export function adminActor(auth: AdminGateSuccess): string {
-  return auth.via === 'access' ? auth.identity : auth.via;
+  return auth.identity;
 }
 
 async function authorizeWithAccess(request: Request, options: AdminAuthOptions): Promise<AdminGateResult> {
@@ -79,28 +78,39 @@ async function authorizeWithAccess(request: Request, options: AdminAuthOptions):
 
 /** Authorizes a state-changing admin endpoint. */
 export async function authorizeAdmin(request: Request, options: AdminAuthOptions = {}): Promise<AdminGateResult> {
-  if (isWorkers()) return authorizeWithAccess(request, options);
-  return authorizeAdminRequest(request, options);
+  return authorizeWithAccess(request, options);
 }
 
-/** Admin identity for read-only endpoints, or null for an anonymous caller. */
+/**
+ * The admin behind a read request, or null.
+ *
+ * Read endpoints stay public and only add operational detail (logs, lock
+ * holder) for a signed-in admin, so no CSRF proof is required here.
+ */
 export async function optionalAdmin(request: Request, options: AdminAuthOptions = {}): Promise<AdminGateSuccess | null> {
-  if (!isWorkers()) return getOptionalAdminAuth(request, options);
   const result = await authorizeWithAccess(request, { ...options, requireCsrf: false });
   return result.ok ? result : null;
 }
 
-export interface WorkersAdminStatus extends AdminAuthStatus {
+/** What the settings panel shows about the admin sign-in. */
+export interface AdminStatus {
   authMode: 'access';
+  authenticated: boolean;
+  /** False when ACCESS_TEAM_DOMAIN / ACCESS_AUD are missing. */
+  configured: boolean;
+  expiresAt: number | null;
   identity: string | null;
   loginUrl: string;
   logoutUrl: string;
+  /** Canonical origin behind og:url and <link rel="canonical">. */
+  siteUrl: string;
+  siteUrlSource: 'environment' | 'settings' | 'default';
+  /** True when SITE_URL pins the origin and the panel must be read-only. */
+  siteUrlLocked: boolean;
 }
 
 /** Session status for the settings panel. */
-export async function adminStatus(request: Request): Promise<(AdminAuthStatus & { authMode: 'password' }) | WorkersAdminStatus> {
-  if (!isWorkers()) return { ...getAdminAuthStatus(request), authMode: 'password' };
-
+export async function adminStatus(request: Request): Promise<AdminStatus> {
   const site = resolveSiteUrl();
   const access = await accessIdentityFor(request);
   const authenticated = access.status === 'ok' && !access.service;
@@ -112,10 +122,6 @@ export async function adminStatus(request: Request): Promise<(AdminAuthStatus & 
     identity: authenticated ? access.identity : null,
     loginUrl: ACCESS_LOGIN_PATH,
     logoutUrl: ACCESS_LOGOUT_PATH,
-    tokenConfigured: false,
-    passwordChangeable: false,
-    totpEnabled: false,
-    totpManageable: false,
     siteUrl: site.origin,
     siteUrlSource: site.source,
     siteUrlLocked: site.source === 'environment'
