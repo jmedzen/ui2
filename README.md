@@ -229,18 +229,29 @@ docker run -d -p 8410:8410 -v $(pwd)/data:/app/data --name ui2 ui2:latest
 
 ## ☁️ Cloudflare Workers（遷移中）
 
-專案正逐步遷移到 Cloudflare Workers（OpenNext 轉接），正式網站在切換前仍由 Docker 服務。
-目前是階段 0：可以建置並部署到 `*.workers.dev` 測試網址，但目錄、管理後台、掃描與媒體快取
-仍依賴本機檔案系統，在 Workers 上尚未可用。
+專案正逐步遷移到 Cloudflare Workers（OpenNext 轉接，Workers Free 方案）。正式網站在切換前仍由 Docker 服務。
+同一份程式碼會依執行環境分流（`src/lib/platform.ts` 的 `isWorkers()`），所以 Docker 版的行為不變。
+
+目前進度（階段 1）：Workers 版可以瀏覽、播放、看講義。
+
+| 功能 | Workers 版 |
+| --- | --- |
+| 首頁 | 建置時預先產生（`SITE_URL` 固定），直接由靜態資源回應 |
+| 課程目錄 `/api/courses` | 讀 D1（`migrations/`、`scripts/cf-import-catalog.mjs`） |
+| 媒體代理 `/api/proxy` | 純轉發，支援 Range，尚無快取（階段 2 改用 R2） |
+| 管理後台、掃描、修復 | 回應 503「尚未啟用」（階段 3 起改用 Cloudflare Access） |
 
 ```bash
-npm run cf:build     # 以 OpenNext 建置 Workers 版本（輸出到 .open-next/）
+npm run cf:build     # 以 OpenNext 建置（SITE_URL 預設 https://ui2.mahabodhi.co）
+npm run cf:catalog   # 由 src/data/courses_db.json 產生 .wrangler/catalog.sql
+npx wrangler d1 migrations apply ui2 --local
+npx wrangler d1 execute ui2 --local --file .wrangler/catalog.sql
 npm run cf:preview   # 建置後在本機 workerd 執行（http://localhost:8787）
-npm run cf:deploy    # 建置並部署（需要 CLOUDFLARE_API_TOKEN、CLOUDFLARE_ACCOUNT_ID）
 ```
 
-GitHub Actions 的「Deploy Workers preview」流程（手動觸發）會做同樣的事，需要在儲存庫
-Secrets 設定 `CLOUDFLARE_API_TOKEN` 與 `CLOUDFLARE_ACCOUNT_ID`。
+GitHub Actions 的「Deploy Workers preview」流程（手動觸發）會建置、部署、套用 D1 遷移，並在 D1 是空的時候匯入目錄
+（勾選 `import_catalog` 可強制重新匯入）。需要在儲存庫 Secrets 設定 `CLOUDFLARE_API_TOKEN`（需含 Workers 與 D1 編輯權限）
+與 `CLOUDFLARE_ACCOUNT_ID`。
 
 ## 🔐 環境變數與安全設定 (Environment Variables)
 

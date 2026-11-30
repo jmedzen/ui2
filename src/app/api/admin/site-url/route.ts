@@ -11,6 +11,7 @@ import {
   resolveSiteUrl,
   writeStoredSiteUrl
 } from '@/lib/site';
+import { WORKERS_UNAVAILABLE, isWorkers } from '@/lib/platform';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -60,6 +61,8 @@ export async function GET(request: Request): Promise<NextResponse> {
  * enough to repoint the site's identity at another domain.
  */
 export async function POST(request: Request): Promise<NextResponse> {
+  // Workers build: admin writes wait for Cloudflare Access (migration stage 3).
+  if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503 });
   const ip = clientKeyFor(request);
   const userAgent = request.headers.get('user-agent') || '';
 

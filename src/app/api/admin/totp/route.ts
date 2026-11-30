@@ -24,6 +24,7 @@ import {
 } from '@/lib/totp';
 import { appendAdminAudit } from '@/lib/adminAudit';
 import { clientKeyFor } from '@/lib/clientIp';
+import { WORKERS_UNAVAILABLE, isWorkers } from '@/lib/platform';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -84,6 +85,8 @@ export async function GET(request: Request): Promise<NextResponse> {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  // Workers build: admin writes wait for Cloudflare Access (migration stage 3).
+  if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503 });
   const ip = clientKeyFor(request);
   const userAgent = request.headers.get('user-agent') || '';
 

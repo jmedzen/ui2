@@ -14,6 +14,8 @@ import {
 import { authorizeAdminRequest, getOptionalAdminAuth } from '@/lib/adminAuth';
 import { appendAdminAudit } from '@/lib/adminAudit';
 import { clientKeyFor } from '@/lib/clientIp';
+import { WORKERS_UNAVAILABLE, isWorkers } from '@/lib/platform';
+import { countWorkersCourses } from '@/lib/workersCatalog';
 
 /**
  * These endpoints report live process state (a lock file, a log tail, a run
@@ -30,7 +32,30 @@ function newRunId(): string {
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Workers build: no scanner, lock file or run log exists yet (stage 4 brings
+ * them back on D1), so the public status reports the catalog size only.
+ */
+async function getWorkersStatus(): Promise<NextResponse> {
+  let totalCourses = 0;
+  try {
+    totalCourses = await countWorkersCourses();
+  } catch (error: unknown) {
+    console.error('[API/Health-Check] D1 error:', error);
+  }
+  return NextResponse.json({
+    status: 'active',
+    isRunning: false,
+    lastAutoHeal: 'Never',
+    totalCourses,
+    totalRepaired: 0,
+    lastRun: null,
+    logsRestricted: true
+  }, { headers: NO_STORE });
+}
+
 export async function GET(request: Request) {
+  if (isWorkers()) return getWorkersStatus();
   try {
     const dbInfo = readDbInfo();
     // See /api/scan: public status, admin-only operational detail.
@@ -54,6 +79,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503, headers: NO_STORE });
   try {
     const auth = authorizeAdminRequest(request);
     if (!auth.ok) {
