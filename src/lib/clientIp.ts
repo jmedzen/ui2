@@ -1,3 +1,5 @@
+import { isWorkers } from './platform';
+
 /**
  * Best-effort client identifier used for rate-limit buckets and audit records.
  *
@@ -25,6 +27,12 @@ function firstForwardedValue(request: Request, name: string): string {
  * This is a rate-limit/audit key, never an authorization decision.
  */
 export function clientKeyFor(request: Request): string {
+  // On Workers the request always arrives through Cloudflare's edge, which
+  // sets CF-Connecting-IP itself and overwrites any value a client sends.
+  if (isWorkers()) {
+    const edge = (request.headers.get('cf-connecting-ip') || '').trim();
+    if (edge) return edge;
+  }
   if (isTrustedProxy()) {
     const forwarded = firstForwardedValue(request, 'x-forwarded-for');
     if (forwarded) return forwarded;

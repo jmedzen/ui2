@@ -302,7 +302,9 @@ test('admin actions are audited in D1 and shown only to a signed-in admin', asyn
   const token = await mint();
   const db = migratedDb();
   await asWorkers(db, async () => {
-    await postScan(adminRequest('/api/scan', { method: 'POST', token }));
+    const scan = adminRequest('/api/scan', { method: 'POST', token });
+    scan.headers.set('cf-connecting-ip', '203.0.113.7');
+    await postScan(scan);
     await postHeal(adminRequest('/api/health-check', { method: 'POST', token }));
   });
 
@@ -313,6 +315,7 @@ test('admin actions are audited in D1 and shown only to a signed-in admin', asyn
     ['scan', 'heal']
   );
   assert.strictEqual(JSON.parse(rows[0].fields).actor, 'admin@example.org');
+  assert.strictEqual(JSON.parse(rows[0].fields).ip, '203.0.113.7', 'Workers audits the edge-supplied client IP');
 
   await asWorkers(db, async () => {
     const anon = await (await getScan(adminRequest('/api/scan'))).json();
