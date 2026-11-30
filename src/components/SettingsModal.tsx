@@ -82,6 +82,11 @@ export default function SettingsModal({
   const [siteUrlSource, setSiteUrlSource] = useState<'environment' | 'settings' | 'default'>('default');
   const [siteUrlLocked, setSiteUrlLocked] = useState<boolean>(false);
   const [loginTotpRequired, setLoginTotpRequired] = useState<boolean>(false);
+  // Workers build: Cloudflare Access signs the admin in, not a password form.
+  const [adminAuthMode, setAdminAuthMode] = useState<'password' | 'access'>('password');
+  const [accessIdentity, setAccessIdentity] = useState<string>('');
+  const [accessLoginUrl, setAccessLoginUrl] = useState<string>('');
+  const [accessLogoutUrl, setAccessLogoutUrl] = useState<string>('');
   const [adminTotpCode, setAdminTotpCode] = useState<string>('');
 
   // Resizable Width & Log Scroll References
@@ -187,6 +192,10 @@ export default function SettingsModal({
       setSiteUrlSource(data.siteUrlSource);
     }
     setSiteUrlLocked(Boolean(data.siteUrlLocked));
+    setAdminAuthMode(data.authMode === 'access' ? 'access' : 'password');
+    setAccessIdentity(typeof data.identity === 'string' ? data.identity : '');
+    setAccessLoginUrl(typeof data.loginUrl === 'string' ? data.loginUrl : '');
+    setAccessLogoutUrl(typeof data.logoutUrl === 'string' ? data.logoutUrl : '');
   }, [safeFetchJson]);
 
   const fetchLogs = useCallback(async (): Promise<string | null> => {
@@ -877,7 +886,52 @@ export default function SettingsModal({
                   Human scan/heal actions require a password-backed session.
                   TASK_API_TOKEN remains for cron/CI and is never stored here. */}
               <div className="admin-auth-card">
-                {adminConfigured === false ? (
+                {adminAuthMode === 'access' ? (
+                  adminConfigured === false ? (
+                    <div className="admin-auth-message" role="status">
+                      <strong>🔒 尚未設定 Cloudflare Access</strong>
+                      <span>
+                        請在 <code>wrangler.jsonc</code> 設定 <code>ACCESS_TEAM_DOMAIN</code> 與 <code>ACCESS_AUD</code> 後重新部署。
+                      </span>
+                    </div>
+                  ) : isAdminAuthenticated ? (
+                    <>
+                      <div className="admin-session-row">
+                        <span className="admin-session-label">✅ 管理員已登入{accessIdentity ? `（${accessIdentity}）` : ''}</span>
+                        {adminExpiresAt && (
+                          <span className="admin-session-expiry">
+                            有效至 {new Date(adminExpiresAt).toLocaleString('zh-TW', { hour12: false })}
+                          </span>
+                        )}
+                        <a className="admin-logout-btn" href={accessLogoutUrl || '/cdn-cgi/access/logout'}>
+                          登出
+                        </a>
+                      </div>
+                      <SiteUrlPanel
+                        siteUrl={siteUrl}
+                        source={siteUrlSource}
+                        locked={siteUrlLocked}
+                        fetcher={adminFetchJson}
+                        onSaved={(nextUrl, nextSource) => {
+                          setSiteUrl(nextUrl);
+                          setSiteUrlSource(nextSource);
+                          setSiteUrlLocked(nextSource === 'environment');
+                        }}
+                        onNotice={setLocalNotice}
+                      />
+                    </>
+                  ) : (
+                    <div className="admin-login-form">
+                      <span className="admin-login-label">🔑 管理員登入</span>
+                      <a className="admin-login-btn" href={accessLoginUrl || '/admin/access'}>
+                        使用 Cloudflare Access 登入
+                      </a>
+                      <span className="admin-auth-note">
+                        登入由 Cloudflare 處理，完成後會回到這個設定面板。
+                      </span>
+                    </div>
+                  )
+                ) : adminConfigured === false ? (
                   <div className="admin-auth-message" role="status">
                     <strong>🔒 尚未設定或無法讀取管理員密碼</strong>
                     <span>

@@ -26,7 +26,7 @@ import {
 import { verifyAndConsumeTotpCode } from '@/lib/totp';
 import { appendAdminAudit } from '@/lib/adminAudit';
 import { clientKeyFor } from '@/lib/clientIp';
-import { WORKERS_UNAVAILABLE, isWorkers } from '@/lib/platform';
+import { ACCESS_MANAGED, isWorkers } from '@/lib/platform';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,8 +56,8 @@ function field(value: unknown): string {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  // Workers build: admin writes wait for Cloudflare Access (migration stage 3).
-  if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503 });
+  // Workers build: Cloudflare Access handles sign-in, so this endpoint is retired there.
+  if (isWorkers()) return NextResponse.json(ACCESS_MANAGED, { status: 410 });
   const ip = clientKeyFor(request);
   const userAgent = request.headers.get('user-agent') || '';
 

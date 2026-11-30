@@ -15,6 +15,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { workersEnv } from './platform';
+
 /** Production origin, used when neither the env var nor the file says anything. */
 export const DEFAULT_SITE_URL = 'https://ui2.mahabodhi.co';
 
@@ -128,7 +130,7 @@ export interface ResolvedSiteUrl {
  * overrides the form needs to see why their saved value has no effect.
  */
 export function resolveSiteUrl(): ResolvedSiteUrl {
-  const fromEnv = (process.env.SITE_URL || '').trim();
+  const fromEnv = (process.env.SITE_URL || workersEnv()?.SITE_URL || '').trim();
   if (fromEnv) {
     const normalized = normalizeSiteUrl(fromEnv);
     // An explicitly configured but broken SITE_URL still pins the origin; the

@@ -44,7 +44,13 @@
 		// Set MEDIA_CACHE to "off" for pure pass-through.
 		"MEDIA_CACHE": "on",
 		"MEDIA_CACHE_MAX_BYTES": "2147483648",
-		"MEDIA_CACHE_MAX_FILE_BYTES": "209715200"
+		"MEDIA_CACHE_MAX_FILE_BYTES": "209715200",
+		// Cloudflare Access for the admin (stage 3). The team domain looks like
+		// "<team>.cloudflareaccess.com"; the AUD tag is shown on the Access
+		// application's overview. Neither is secret. While either is empty, admin
+		// endpoints answer 503 ADMIN_ACCESS_NOT_CONFIGURED.
+		"ACCESS_TEAM_DOMAIN": "mahabodhi.cloudflareaccess.com",
+		"ACCESS_AUD": "6c55a22dabde164a87f1b32c11da6fade23c1835f17bcd873f4ca16286d0345e"
 	},
 	"observability": {
 		"enabled": true

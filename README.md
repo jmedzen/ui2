@@ -232,14 +232,22 @@ docker run -d -p 8410:8410 -v $(pwd)/data:/app/data --name ui2 ui2:latest
 專案正逐步遷移到 Cloudflare Workers（OpenNext 轉接，Workers Free 方案）。正式網站在切換前仍由 Docker 服務。
 同一份程式碼會依執行環境分流（`src/lib/platform.ts` 的 `isWorkers()`），所以 Docker 版的行為不變。
 
-目前進度（階段 2）：Workers 版可以瀏覽、播放、看講義，媒體以 R2 快取。
+目前進度（階段 3）：Workers 版可以瀏覽、播放、看講義，媒體以 R2 快取，管理員以 Cloudflare Access 登入。
 
 | 功能 | Workers 版 |
 | --- | --- |
 | 首頁 | 建置時預先產生（`SITE_URL` 固定），直接由靜態資源回應 |
 | 課程目錄 `/api/courses` | 讀 D1（`migrations/`、`scripts/cf-import-catalog.mjs`） |
 | 媒體代理 `/api/proxy` | R2 快取（`src/lib/workersMediaCache.ts`）：命中時由 R2 依 Range 回應；未命中時邊轉發邊在背景把整個檔案存入 R2。索引與 LRU 在 D1，總量上限 2 GiB、單檔上限 200 MiB，`MEDIA_CACHE=off` 可關閉 |
-| 管理後台、掃描、修復 | 回應 503「尚未啟用」（階段 3 起改用 Cloudflare Access） |
+| 管理員登入 | Cloudflare Access（`src/lib/accessAuth.ts`）：Worker 以 WebCrypto 驗證 `Cf-Access-Jwt-Assertion` 標頭或 `CF_Authorization` cookie 的 JWT（RS256 簽章、issuer、AUD、到期）。密碼、TOTP、登出端點回應 410 `ADMIN_MANAGED_BY_ACCESS` |
+| 管理寫入 | 與 Docker 版相同的 CSRF 與來源檢查；Access Service Token 相當於 `TASK_API_TOKEN`，可觸發維護但不能改網站網址 |
+| 網站網址 | 由 `wrangler.jsonc` 的 `SITE_URL` 固定，設定面板唯讀 |
+| 稽核紀錄 | 存 D1 `admin_audit`（`migrations/0003_admin_audit.sql`），保留 180 天；登入的管理員在紀錄視窗看得到 |
+| 掃描、修復 | 驗證通過後仍回應 503「尚未啟用」（階段 4 改寫成分批工作） |
+
+**設定 Access**：在 Zero Trust 建立 Self-hosted 應用程式，只保護 `/admin/` 路徑（`/admin/access` 是登入入口，登入後導回首頁並打開設定面板），
+允許名單放管理員 Email。其他 API 不要放進 Access 應用程式，否則匿名訪客會被導向登入頁；它們由 Worker 自行驗證 cookie。
+接著把團隊網域與應用程式的 AUD 標籤填入 `wrangler.jsonc` 的 `ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` 後重新部署，兩者都不是機密。
 
 ```bash
 npm run cf:build     # 以 OpenNext 建置（SITE_URL 預設 https://ui2.mahabodhi.co）

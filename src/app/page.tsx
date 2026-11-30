@@ -252,6 +252,17 @@ export default function Home() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [isZenMode, setIsZenMode] = useState<boolean>(false);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(false);
+  // Returning from Cloudflare Access sign-in (/admin/access redirects to
+  // /#admin): reopen the settings panel where the sign-in started, then drop
+  // the hash so a reload or a shared link does not reopen it.
+  useEffect(() => {
+    if (window.location.hash !== '#admin') return;
+    const timer = setTimeout(() => {
+      setIsSettingsOpen(true);
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   const favorites = useSyncExternalStore(
     subscribeFavorites,
     getFavoritesSnapshot,

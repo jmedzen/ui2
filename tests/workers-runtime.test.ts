@@ -153,17 +153,20 @@ test('Workers health check counts courses in D1 and exposes no logs', async () =
   });
 });
 
-test('Workers build refuses admin and maintenance writes before Access is in place', async () => {
+test('Workers build retires password login and gates maintenance on Access', async () => {
   await asWorkers(importedDb(), async () => {
     const post = (url: string) =>
       new Request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    const login = await postLogin(post('http://localhost/api/admin/login'));
+    assert.strictEqual(login.status, 410);
+    assert.strictEqual((await login.json()).code, 'ADMIN_MANAGED_BY_ACCESS');
+    // No ACCESS_* vars in this environment: admin writes fail closed.
     for (const res of [
-      await postLogin(post('http://localhost/api/admin/login')),
       await postScan(post('http://localhost/api/scan')),
       await postHeal(post('http://localhost/api/health-check'))
     ]) {
       assert.strictEqual(res.status, 503);
-      assert.strictEqual((await res.json()).code, 'WORKERS_FEATURE_UNAVAILABLE');
+      assert.strictEqual((await res.json()).code, 'ADMIN_ACCESS_NOT_CONFIGURED');
     }
   });
 });
