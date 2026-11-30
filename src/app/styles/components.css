@@ -2118,6 +2118,47 @@
 
   .course-title {
     font-size: calc(20px * var(--font-scale));
+    margin-bottom: 10px;
+  }
+
+  /* Compact course header: short breadcrumb, one scrollable row of tags. */
+  .breadcrumb {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .breadcrumb .bc-main,
+  .breadcrumb .bc-current {
+    display: none;
+  }
+
+  .course-header-top-row {
+    margin-bottom: 4px;
+    gap: 8px;
+  }
+
+  .course-meta-tags {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .course-meta-tags::-webkit-scrollbar {
+    display: none;
+  }
+
+  .course-meta-tags .meta-tag {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 3px 10px;
+    font-size: calc(12px * var(--font-scale));
+  }
+
+  .course-meta-tags .meta-tag.teacher {
+    display: none;
   }
 
   .tab-navigation {
@@ -4024,4 +4065,142 @@ button.recent-study-header {
 /* Contrast: the purple 影音講記檔 chip was below WCAG AA on the dark themes. */
 .meta-tag.video-badge-tag {
   color: var(--text-primary);
+}
+
+/* Episode list: where the reader stopped in a partly heard episode. */
+.episode-heard {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(12px * var(--font-scale));
+  color: var(--jade-accent);
+  white-space: nowrap;
+}
+
+.episode-heard-bar {
+  display: inline-block;
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-color);
+  overflow: hidden;
+}
+
+.episode-heard-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--jade-accent);
+}
+
+/* Home page search */
+.home-search {
+  margin: 18px 0 6px;
+  max-width: 640px;
+}
+
+.home-search-input {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-primary);
+  font-size: calc(15px * var(--font-scale));
+}
+
+.home-search-input:focus-visible {
+  border-color: var(--gold-accent);
+}
+
+.home-search-results {
+  margin-top: 8px;
+}
+
+.home-search-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.home-search-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.home-search-item:hover {
+  border-color: var(--gold-accent);
+}
+
+.home-search-name {
+  font-size: calc(15px * var(--font-scale));
+  font-weight: 600;
+}
+
+.home-search-meta {
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+}
+
+.home-search-empty,
+.home-search-more {
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-muted);
+  margin: 6px 2px 0;
+}
+
+/* 典藏資訊: upstream paths folded away */
+.info-tech-details {
+  margin-top: 14px;
+}
+
+.info-tech-details > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: calc(13px * var(--font-scale));
+  padding: 6px 0;
+}
+
+.info-tech-details[open] > summary {
+  margin-bottom: 8px;
+}
+
+/* Quiet entry to the admin tab for readers (the tab itself is admin-only). */
+.admin-entry-line {
+  margin: 0.5rem 0 0;
+  text-align: right;
+}
+
+.admin-entry-link {
+  background: none;
+  border: none;
+  padding: 0.25rem 0.5rem;
+  min-height: 32px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.admin-entry-link:hover,
+.admin-entry-link:focus-visible {
+  color: var(--gold-accent);
+}
+
+.sidebar-wrapper:focus {
+  outline: none;
 }

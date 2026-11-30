@@ -3,6 +3,7 @@
 import React from 'react';
 
 import type { AudioTrackInfo } from '@/lib/courseMedia';
+import type { EpisodeProgress } from '@/lib/playbackStore';
 import ListErrorState from './ListErrorState';
 
 interface AudioTabProps {
@@ -22,10 +23,21 @@ interface AudioTabProps {
   /** Filename of the episode currently loaded in the player, if any. */
   currentFilename: string | null;
   isPlaying: boolean;
+  /** Partly heard episodes, keyed by the filename the player stores. */
+  progress?: Readonly<Record<string, EpisodeProgress>>;
   onPlay: (track: AudioTrackInfo) => void;
   hasMore: boolean;
   onLoadMore: () => void;
   loadMoreRef: React.RefObject<HTMLLIElement | null>;
+}
+
+function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
 /**
@@ -48,6 +60,7 @@ export default function AudioTab({
   onRetry,
   currentFilename,
   isPlaying,
+  progress,
   onPlay,
   hasMore,
   onLoadMore,
@@ -119,6 +132,11 @@ export default function AudioTab({
         <ul className="episodes-list">
           {visibleTracks.map((track) => {
             const isCurrentlyPlayingTrack = currentFilename === (track.displayName || track.filename);
+            // Where the reader stopped in this episode, so the next one to
+            // listen to can be found in a 969-episode list.
+            const heard = progress?.[track.displayName || track.filename];
+            const heardPercent =
+              heard && heard.d > 0 ? Math.min(100, Math.max(0, (heard.t / heard.d) * 100)) : null;
 
             return (
               <li
@@ -132,6 +150,17 @@ export default function AudioTab({
                     <span className="track-volume-pill">{track.volume}</span>
                   )}
                   <span className="episode-name">{track.filename}</span>
+                  {heard && !isCurrentlyPlayingTrack && (
+                    <span className="episode-heard" title="上次聽到的位置，點擊播放會從這裡接續">
+                      聽到 {formatClock(heard.t)}
+                      {heard.d > 0 && ` / ${formatClock(heard.d)}`}
+                      {heardPercent !== null && (
+                        <span className="episode-heard-bar" aria-hidden="true">
+                          <span style={{ width: `${heardPercent}%` }} />
+                        </span>
+                      )}
+                    </span>
+                  )}
                 </div>
                 <div className="episode-actions">
                   {isCurrentlyPlayingTrack ? (

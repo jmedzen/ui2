@@ -148,7 +148,15 @@ function MainLayout({
   return (
     <div className={`layout-wrapper ${hasExpandedPlayer ? 'player-expanded' : 'player-collapsed'} ${isZenMode ? 'zen-focus-mode' : ''} ${isMobileViewport ? 'is-mobile-screen' : ''}`}>
       {/* Left Sidebar Tree Navigation */}
-      <div className={`sidebar-wrapper ${isMobileSidebarOpen ? 'mobile-open' : ''}`}>
+      {/* On phones the closed drawer sits off screen: `inert` keeps Tab and
+          screen readers out of it. When it opens, focus moves into it. */}
+      <div
+        className={`sidebar-wrapper ${isMobileSidebarOpen ? 'mobile-open' : ''}`}
+        id="course-drawer"
+        tabIndex={-1}
+        aria-label="課程目錄"
+        inert={isMobileViewport && !isMobileSidebarOpen}
+      >
         <TreeNav
           courses={courses}
           selectedCourse={selectedCourse}
@@ -254,7 +262,14 @@ export default function Home() {
     fontSizeStore.getSnapshot,
     fontSizeStore.getServerSnapshot
   );
-  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [isSettingsOpen, setIsSettingsOpenState] = useState<boolean>(false);
+  // The admin tab is hidden from readers; it opens directly only on the way
+  // back from the Access sign-in.
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'preferences' | 'logs'>('preferences');
+  const setIsSettingsOpen = useCallback((open: boolean) => {
+    if (open) setSettingsInitialTab('preferences');
+    setIsSettingsOpenState(open);
+  }, []);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [isZenMode, setIsZenMode] = useState<boolean>(false);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(false);
@@ -264,7 +279,8 @@ export default function Home() {
   useEffect(() => {
     if (window.location.hash !== '#admin') return;
     const timer = setTimeout(() => {
-      setIsSettingsOpen(true);
+      setSettingsInitialTab('logs');
+      setIsSettingsOpenState(true);
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }, 0);
     return () => clearTimeout(timer);
@@ -660,14 +676,26 @@ export default function Home() {
     meta.content = color;
   }, [theme]);
 
-  // The drawer closes on Escape, like the settings dialog.
+  // The drawer closes on Escape, like the settings dialog. Opening it moves
+  // focus inside (keyboard and screen-reader users otherwise stay on the menu
+  // button behind the backdrop); closing it returns focus to the menu button
+  // if focus was still in the drawer.
   useEffect(() => {
     if (!isMobileSidebarOpen) return;
+    const drawer = document.getElementById('course-drawer');
+    const focusTimer = setTimeout(() => drawer?.focus({ preventScroll: true }), 0);
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsMobileSidebarOpen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      clearTimeout(focusTimer);
+      window.removeEventListener('keydown', handleKeyDown);
+      const active = document.activeElement;
+      if (!active || active === document.body || drawer?.contains(active)) {
+        document.querySelector<HTMLElement>('.mobile-menu-btn')?.focus({ preventScroll: true });
+      }
+    };
   }, [isMobileSidebarOpen]);
 
   const handleGoHome = useCallback(() => {
@@ -714,6 +742,7 @@ export default function Home() {
             className="mobile-menu-btn"
             onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
             aria-expanded={isMobileSidebarOpen}
+            aria-controls="course-drawer"
           >
             ☰ 目錄選單
           </button>
@@ -777,6 +806,7 @@ export default function Home() {
           fontSizePx={fontSizePx}
           onSelectFontSize={handleSelectFontSizePx}
           onRefreshCourses={fetchCourses}
+          initialTab={settingsInitialTab}
         />
 
         {/* Global Floating Audio Player */}

@@ -4,6 +4,7 @@ import React, { useEffect, useState, useMemo, useDeferredValue, useSyncExternalS
 import { CourseItem, TreeNode, ThemeType } from '@/types/course';
 import { useAudio } from '@/context/AudioContext';
 import { isFavorite, type FavoriteRecord } from '@/lib/playbackStore';
+import { courseMatchesQuery } from '@/lib/courseSearch';
 import {
   getRecentCoursesSnapshot,
   getRecentCoursesServerSnapshot,
@@ -150,26 +151,8 @@ export default function TreeNav({
       // every 金剛 course plus every 1998 course, which is rarely what a reader
       // narrowing a catalogue wants. PDF filenames are included because the
       // lecture-note titles are often the only place a topic is named in full.
-      if (q) {
-        const terms = q.split(/\s+/).filter(Boolean);
-        const haystack = [
-          course.name,
-          course.main_menu_title,
-          course.sub_menu_title,
-          course.location,
-          course.time,
-          course.topic_title,
-          course.comment || '',
-          ...(course.pdfs || []).map((p) => p.filename)
-        ]
-          .map((value) => (value || '').toLowerCase())
-          .join('\u0000');
-        if (!terms.every((term) => haystack.includes(term))) {
-          return;
-        }
-      }
+      if (q && !courseMatchesQuery(course, q)) return;
 
-      // 1. Main Menu
       let mainNode = mainMap.get(course.main_menu);
       if (!mainNode) {
         mainNode = {

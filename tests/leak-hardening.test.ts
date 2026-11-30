@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
+import { courseMatchesQuery } from '@/lib/courseSearch';
+import type { CourseItem } from '@/types/course';
 
 /**
  * Regression tests for the whole-site bug / memory-leak audit.
@@ -186,18 +188,25 @@ test('Whole-site leak hardening', async (t) => {
 
     // Visible branch labels must be searchable (they are rendered on screen),
     // and a multi-term query must narrow the result set rather than widen it.
-    assert.match(src, /course\.main_menu_title,/, 'main menu label must be in the haystack');
-    assert.match(src, /course\.sub_menu_title,/, 'sub menu label must be in the haystack');
-    assert.match(src, /course\.topic_title,/, 'topic label must be in the haystack');
-    assert.match(
-      src,
-      /if \(!terms\.every\(\(term\) => haystack\.includes\(term\)\)\) \{/,
+    // The matching lives in courseSearch.ts, shared with the home page search.
+    assert.match(src, /courseMatchesQuery\(course, q\)/, 'the tree uses the shared matcher');
+    const course = {
+      name: '大乘起信論',
+      main_menu_title: '經論講記',
+      sub_menu_title: '論典',
+      topic_title: '起信專題',
+      location: '法雲寺',
+      time: '1990',
+      pdfs: [{ filename: '講義-第一冊.pdf' }]
+    } as unknown as CourseItem;
+    assert.ok(courseMatchesQuery(course, '經論講記'), 'main menu label must be searchable');
+    assert.ok(courseMatchesQuery(course, '論典'), 'sub menu label must be searchable');
+    assert.ok(courseMatchesQuery(course, '起信專題'), 'topic label must be searchable');
+    assert.ok(courseMatchesQuery(course, '第一冊'), 'lecture-note filenames must be searchable');
+    assert.ok(courseMatchesQuery(course, '起信 1990'), 'terms in different fields match together');
+    assert.ok(
+      !courseMatchesQuery(course, '起信 金剛經'),
       'every search term must match (AND), not any one of them (OR)'
-    );
-    assert.match(
-      src,
-      /\.\.\.\(course\.pdfs \|\| \[\]\)\.map\(\(p\) => p\.filename\)/,
-      'lecture-note filenames must be searchable'
     );
   });
 

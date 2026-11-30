@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useCallback, useSyncExternalStore } from 'react';
+import React, { useMemo, useCallback, useDeferredValue, useState, useSyncExternalStore } from 'react';
 import { CourseItem } from '@/types/course';
 import {
   subscribeProgress,
@@ -15,6 +15,10 @@ import {
   DAILY_PICK_COUNT
 } from '@/lib/dailyPicks';
 import { useIsHydrated, useDayIndex } from '@/lib/useDailyPicks';
+import { courseMatchesQuery } from '@/lib/courseSearch';
+
+/** How many matches the home page search lists before pointing to the tree. */
+const HOME_SEARCH_LIMIT = 8;
 
 interface HomePortalProps {
   courses: CourseItem[];
@@ -176,6 +180,20 @@ export default function HomePortal({
     return courses.find((c) => c.id === recentProgress.courseId) ?? null;
   }, [recentProgress, courses]);
 
+  /**
+   * Home page search.
+   *
+   * The only search used to be in the sidebar, which on a phone sits behind
+   * the 目錄選單 drawer. Same matching as the tree (`courseMatchesQuery`).
+   */
+  const [homeQuery, setHomeQuery] = useState<string>('');
+  const deferredHomeQuery = useDeferredValue(homeQuery);
+  const homeMatches = useMemo(() => {
+    const q = deferredHomeQuery.trim();
+    if (!q) return null;
+    return courses.filter((c) => courseMatchesQuery(c, q));
+  }, [courses, deferredHomeQuery]);
+
   const totalCourses = courses.length;
   const totalVideoCourses = useMemo(() => courses.filter((c) => Boolean(c.video_path)).length, [courses]);
   const totalPdfCourses = useMemo(() => courses.filter((c) => c.pdfs && c.pdfs.length > 0).length, [courses]);
@@ -238,6 +256,50 @@ export default function HomePortal({
         <p className="home-hero-intro">
           本站彙整法雲資訊網（<a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer" className="copyright-link">fayun.org</a>）珍藏之玅境長老歷年講經開示，收錄完整原始音訊、影音講記與高清講義手稿筆記，提供十方僧俗大眾沉浸修習、止觀雙運。
         </p>
+
+        <div className="home-search" role="search">
+          <input
+            type="search"
+            className="home-search-input"
+            placeholder={`🔍 搜尋 ${totalCourses} 門課程：經論名稱、地點、年份…`}
+            aria-label="搜尋課程"
+            value={homeQuery}
+            onChange={(e) => setHomeQuery(e.target.value)}
+          />
+          {homeMatches && (
+            <div className="home-search-results" aria-live="polite">
+              {homeMatches.length === 0 ? (
+                <p className="home-search-empty">找不到符合「{deferredHomeQuery.trim()}」的課程</p>
+              ) : (
+                <>
+                  <ul className="home-search-list">
+                    {homeMatches.slice(0, HOME_SEARCH_LIMIT).map((c) => (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          className="home-search-item"
+                          onClick={() => onSelectCourse(c)}
+                        >
+                          <span className="home-search-name">{c.name}</span>
+                          <span className="home-search-meta">
+                            {[c.sub_menu_title, c.time, c.total_episodes ? `${c.total_episodes} 講` : '']
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {homeMatches.length > HOME_SEARCH_LIMIT && (
+                    <p className="home-search-more">
+                      共 {homeMatches.length} 筆，以上為前 {HOME_SEARCH_LIMIT} 筆；請輸入更多關鍵字縮小範圍
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
 
         <div className="home-hero-actions">
           {yogaCourse && (
