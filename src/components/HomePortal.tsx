@@ -102,15 +102,8 @@ export default function HomePortal({
   const featuredCourses = useMemo(() => {
     const list: { course: CourseItem; tag: string; desc: string; icon: string }[] = [];
 
-    if (yogaCourse) {
-      list.push({
-        course: yogaCourse,
-        tag: '核心論藏 · 鎮院大論',
-        desc: '玅境長老一生學修弘化最核心巨著，深究百卷大論與真實義品之甚深境界。',
-        icon: '🌟'
-      });
-    }
-
+    // 《瑜伽師地論》 is not repeated here: the hero button and the 論藏 card
+    // already lead to it, and a third card for it pushed the others down.
     if (diamondCourse) {
       list.push({
         course: diamondCourse,
@@ -157,7 +150,7 @@ export default function HomePortal({
     }
 
     return list;
-  }, [yogaCourse, diamondCourse, prajnaCourse, ahanCourse, sastraCourse, samathaCourse]);
+  }, [diamondCourse, prajnaCourse, ahanCourse, sastraCourse, samathaCourse]);
 
   // Total statistics. The bundled catalog is always present at first paint, so
   // these are real counts; the previous hardcoded fallbacks (684/478/413) would
@@ -195,6 +188,7 @@ export default function HomePortal({
   }, [courses, deferredHomeQuery]);
 
   const totalCourses = courses.length;
+  const totalAudioCourses = useMemo(() => courses.filter((c) => Boolean(c.audio_path)).length, [courses]);
   const totalVideoCourses = useMemo(() => courses.filter((c) => Boolean(c.video_path)).length, [courses]);
   const totalPdfCourses = useMemo(() => courses.filter((c) => c.pdfs && c.pdfs.length > 0).length, [courses]);
   const hasCatalog = totalCourses > 0;
@@ -211,11 +205,12 @@ export default function HomePortal({
   const dayIndex = useDayIndex();
   const dailyPicks = useMemo(() => {
     if (!isHydrated || !hasCatalog) return [];
-    // Exclude the six flagship courses so the rotating trio never repeats a card
-    // that is already fixed on the same page.
+    // Exclude the flagship courses (the featured cards and the hero's
+    // 《瑜伽師地論》) so the rotating trio never repeats one already on the page.
     const flagshipIds = featuredCourses.map((entry) => entry.course.id);
+    if (yogaCourse) flagshipIds.push(yogaCourse.id);
     return pickDailyPicks(courses, dayIndex, DAILY_PICK_COUNT, { excludeIds: flagshipIds });
-  }, [isHydrated, courses, dayIndex, hasCatalog, featuredCourses]);
+  }, [isHydrated, courses, dayIndex, hasCatalog, featuredCourses, yogaCourse]);
 
   // Pure function of the day index, so the label rolls over at midnight with
   // the picks and never reads the clock during render.
@@ -389,8 +384,9 @@ export default function HomePortal({
         <div className="home-stat-card">
           <span className="stat-icon">🎙️</span>
           <div className="stat-data">
-            <span className="stat-number">100%</span>
-            <span className="stat-label">長老原音音訊全典藏</span>
+            {/* A real count: "100%" was a slogan, and 161 courses have no audio. */}
+            <span className="stat-number">{totalAudioCourses}</span>
+            <span className="stat-label">門長老原音錄音</span>
           </div>
         </div>
 

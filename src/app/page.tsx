@@ -216,6 +216,10 @@ function MainLayout({
   );
 }
 
+/** Left-edge band (px) where a rightward swipe opens the mobile drawer. */
+const EDGE_SWIPE_MIN_X = 20;
+const EDGE_SWIPE_MAX_X = 60;
+
 export default function Home() {
   // Registers the offline worker once the page has loaded (no-op in dev).
   const { isOfflineReady } = useServiceWorker();
@@ -323,8 +327,10 @@ export default function Home() {
       if (e.touches.length !== 1) return;
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
-      // Start within 45px of screen left edge
-      isEdgeSwipe = startX <= 45;
+      // Start near the left edge, but not on it: the outermost ~20px belong
+      // to iOS Safari's back gesture, and claiming them opened the drawer
+      // while the browser was also navigating back.
+      isEdgeSwipe = startX >= EDGE_SWIPE_MIN_X && startX <= EDGE_SWIPE_MAX_X;
     };
 
     const handleTouchEnd = (e: TouchEvent) => {

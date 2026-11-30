@@ -609,9 +609,13 @@ export default function SettingsModal({
           </div>
 
           <div className="modal-header-actions">
-            <span className="window-width-badge" title="目前彈窗寬度 (可按住右邊緣拖曳)">
-              {Math.round(modalWidth)}px ↔️
-            </span>
+            {/* The pixel width means nothing to readers; admins resizing the
+                log window still see it. */}
+            {isAdminAuthenticated && (
+              <span className="window-width-badge" title="目前彈窗寬度 (可按住右邊緣拖曳)">
+                {Math.round(modalWidth)}px ↔️
+              </span>
+            )}
             <button className="settings-modal-close" onClick={onClose} title="關閉">
               ✕
             </button>
