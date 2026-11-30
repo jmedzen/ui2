@@ -156,28 +156,30 @@ export async function insertAuditRow(
   ]);
 }
 
-/**
- * The newest audit rows as log lines, oldest first, in the same format as the
- * file log. Shown to a signed-in admin in place of the scanner log.
- */
-export async function readRecentAuditLines(db: D1Database, limit = 100): Promise<string> {
+/** The newest audit rows as timestamped log lines, oldest first. */
+export async function readRecentAuditEntries(db: D1Database, limit = 100): Promise<Array<{ at: number; line: string }>> {
   const { results } = await db
     .prepare('SELECT at, event, fields FROM admin_audit ORDER BY id DESC LIMIT ?1')
     .bind(limit)
     .all<{ at: number; event: string; fields: string }>();
-  return results
-    .reverse()
-    .map((row) => {
-      let pairs = '';
-      try {
-        const parsed = JSON.parse(row.fields) as Record<string, string>;
-        pairs = Object.entries(parsed)
-          .map(([key, value]) => ` ${key}=${value}`)
-          .join('');
-      } catch {
-        /* A malformed row still shows its event. */
-      }
-      return `[${new Date(row.at * 1000).toISOString()}] event=${row.event}${pairs}`;
-    })
-    .join('\n');
+  return results.reverse().map((row) => {
+    let pairs = '';
+    try {
+      const parsed = JSON.parse(row.fields) as Record<string, string>;
+      pairs = Object.entries(parsed)
+        .map(([key, value]) => ` ${key}=${value}`)
+        .join('');
+    } catch {
+      /* A malformed row still shows its event. */
+    }
+    return { at: row.at, line: `[${new Date(row.at * 1000).toISOString()}] event=${row.event}${pairs}` };
+  });
+}
+
+/**
+ * The newest audit rows as log lines, oldest first, in the same format as the
+ * file log.
+ */
+export async function readRecentAuditLines(db: D1Database, limit = 100): Promise<string> {
+  return (await readRecentAuditEntries(db, limit)).map((e) => e.line).join('\n');
 }
