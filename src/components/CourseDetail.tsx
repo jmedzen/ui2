@@ -478,7 +478,12 @@ export default function CourseDetail({
           <span className="meta-tag teacher">主講：玅境長老</span>
           <span className="meta-tag venue">地點：{course.location || '法雲寺'}</span>
           <span className="meta-tag time">日期：{course.time || '典藏'}</span>
-          <span className="meta-tag episodes">音訊集數：{course.total_episodes || audioTracks.length} 集</span>
+          {/* Once discovery finishes, the discovered count is the truth: the
+              catalog's total_episodes can be stale (478 vs 969 for 本地分),
+              and the audio tab already shows the discovered number. */}
+          <span className="meta-tag episodes">
+            音訊集數：{audioTracks.length || course.total_episodes || 0} 集
+          </span>
           {hasVideo && (
             <span className="meta-tag video-badge-tag">🎥 影音講記檔</span>
           )}
@@ -490,9 +495,11 @@ export default function CourseDetail({
 
       {/* Primary Content Area: Tabs + Display Panes */}
       <div className="shadow-card content-card">
-        <div className="tab-navigation">
+        <div className="tab-navigation" role="tablist" aria-label="課程內容">
           <button
             className={`tab-btn ${activeTab === 'audio' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'audio'}
             onClick={() => handleTabClick('audio')}
           >
             🎵 音訊錄音 ({audioTracks.length || course.total_episodes || 0})
@@ -500,6 +507,8 @@ export default function CourseDetail({
           {hasVideo && (
             <button
               className={`tab-btn ${activeTab === 'video' ? 'active' : ''}`}
+              role="tab"
+              aria-selected={activeTab === 'video'}
               onClick={() => handleTabClick('video')}
             >
               {/* Distinguish "still loading" from "loaded with 0 results": the
@@ -510,6 +519,8 @@ export default function CourseDetail({
           )}
           <button
             className={`tab-btn ${activeTab === 'pdf' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'pdf'}
             onClick={() => handleTabClick('pdf')}
           >
             📄 筆記講義 ({pdfTracks.length})
@@ -517,6 +528,8 @@ export default function CourseDetail({
           {hasVideo && pdfTracks.length > 0 && (
             <button
               className={`tab-btn split-btn ${activeTab === 'split' ? 'active' : ''}`}
+              role="tab"
+              aria-selected={activeTab === 'split'}
               onClick={() => handleTabClick('split')}
             >
               📺 影音+講義雙欄對照
@@ -524,13 +537,15 @@ export default function CourseDetail({
           )}
           <button
             className={`tab-btn ${activeTab === 'info' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'info'}
             onClick={() => handleTabClick('info')}
           >
             ℹ️ 典藏資訊
           </button>
         </div>
 
-        <div className="tab-content-pane">
+        <div className="tab-content-pane" role="tabpanel">
           {/* 1. Audio Track List Tab */}
           {activeTab === 'audio' && (
             <AudioTab

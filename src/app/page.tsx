@@ -27,6 +27,7 @@ import {
 } from '@/lib/playbackStore';
 import { buildCoursePath, currentCatalogLocation } from '@/lib/catalogUrl';
 import { createStringStore } from '@/lib/stringStore';
+import { pushRecentCourse } from '@/lib/recentCourses';
 import { useServiceWorker } from '@/lib/useServiceWorker';
 
 const THEME_STORAGE_KEY = 'fayun_theme';
@@ -107,6 +108,7 @@ interface MainLayoutProps {
   setIsSettingsOpen: (open: boolean) => void;
   isLoading: boolean;
   error: string | null;
+  onRetryLoad: () => void;
   isZenMode: boolean;
   setIsZenMode: React.Dispatch<React.SetStateAction<boolean>>;
   isMobileViewport: boolean;
@@ -129,6 +131,7 @@ function MainLayout({
   setIsSettingsOpen,
   isLoading,
   error,
+  onRetryLoad,
   isZenMode,
   setIsZenMode,
   isMobileViewport,
@@ -174,9 +177,12 @@ function MainLayout({
             <p>正在載入妙境法軒典藏數據庫...</p>
           </div>
         ) : error ? (
-          <div className="global-error">
+          <div className="global-error" role="alert">
             <h3>載入錯誤</h3>
             <p>{error}</p>
+            <button type="button" className="list-error-retry" onClick={onRetryLoad}>
+              重新載入
+            </button>
           </div>
         ) : selectedCourse ? (
           <CourseDetail
@@ -555,15 +561,28 @@ export default function Home() {
     void fetchCourses();
   }, [fetchCourses]);
 
-  const handleSelectCourse = (course: CourseItem) => {
+  /**
+   * The single way a course gets opened, from the tree, the home page cards or
+   * 繼續研讀: records the visit, remembers the course, and pushes its URL.
+   *
+   * The entry points used to do this separately, so 接續播放 on the home page
+   * left the address bar at `/` (Back then skipped the course) and courses
+   * opened from the home page never reached 最近研讀.
+   */
+  const openCourse = (course: CourseItem) => {
     setSelectedCourse(course);
     setIsMobileSidebarOpen(false);
+    pushRecentCourse(course.id);
     try {
       localStorage.setItem(LAST_COURSE_STORAGE_KEY, String(course.id));
     } catch (e) {
       console.warn('Failed to save last course ID to localStorage:', e);
     }
     pushCatalogUrl(course.id);
+  };
+
+  const handleSelectCourse = (course: CourseItem) => {
+    openCourse(course);
   };
 
   /**
@@ -586,17 +605,70 @@ export default function Home() {
    * Selecting the course and queueing the episode are separate steps because
    * the episode list does not exist until `CourseDetail` has discovered it.
    */
-  const handleResumeFromHome = useCallback(
-    (course: CourseItem, filename: string, position: number) => {
-      setSelectedCourse(course);
-      setIsMobileSidebarOpen(false);
-      setAutoPlayRequest({ filename, position });
-      try {
-        localStorage.setItem(LAST_COURSE_STORAGE_KEY, String(course.id));
-      } catch {}
-    },
-    []
-  );
+  const handleResumeFromHome = (course: CourseItem, filename: string, position: number) => {
+    setAutoPlayRequest({ filename, position });
+    openCourse(course);
+  };
+
+  /**
+   * Names the open course in the browser tab, history and bookmarks.
+   *
+   * The page is one client-side app (and `/` is prerendered on Workers), so the
+   * server-rendered title stayed 「妙境法軒 - …」 on every course. The original
+   * title is kept and restored on the home page.
+   *
+   * Next re-renders its metadata <title> after hydration (seen on a deep link
+   * to /course/<id>), which overwrote a title set once from an effect, so the
+   * desired title is re-applied whenever the head's <title> changes.
+   */
+  const baseTitleRef = useRef<string | null>(null);
+  const desiredTitleRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (baseTitleRef.current === null) baseTitleRef.current = document.title;
+    const desired = selectedCourse
+      ? `${selectedCourse.name} | 妙境法軒`
+      : baseTitleRef.current;
+    desiredTitleRef.current = desired;
+    if (document.title !== desired) document.title = desired;
+  }, [selectedCourse]);
+
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      const desired = desiredTitleRef.current;
+      if (desired && document.title !== desired) document.title = desired;
+    });
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, []);
+
+  /**
+   * Matches the browser chrome (the phone's address bar) to the active theme.
+   *
+   * The viewport's static theme-color is the light cream, but the default theme
+   * is dark, so phones showed a cream bar above a dark page.
+   */
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>('.app-root');
+    const color = root ? getComputedStyle(root).getPropertyValue('--bg-main').trim() : '';
+    if (!color) return;
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    meta.content = color;
+  }, [theme]);
+
+  // The drawer closes on Escape, like the settings dialog.
+  useEffect(() => {
+    if (!isMobileSidebarOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMobileSidebarOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileSidebarOpen]);
 
   const handleGoHome = useCallback(() => {
     setSelectedCourse(null);
@@ -641,6 +713,7 @@ export default function Home() {
           <button
             className="mobile-menu-btn"
             onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+            aria-expanded={isMobileSidebarOpen}
           >
             ☰ 目錄選單
           </button>
@@ -683,6 +756,7 @@ export default function Home() {
           setIsSettingsOpen={setIsSettingsOpen}
           isLoading={isLoading}
           error={error}
+          onRetryLoad={() => void fetchCourses()}
           isZenMode={isZenMode}
           setIsZenMode={setIsZenMode}
           isMobileViewport={isMobileViewport}
@@ -698,7 +772,7 @@ export default function Home() {
         <SettingsModal
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}
-          theme={theme}
+          theme={themePreference}
           onSelectTheme={handleSelectTheme}
           fontSizePx={fontSizePx}
           onSelectFontSize={handleSelectFontSizePx}
