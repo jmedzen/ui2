@@ -8,7 +8,15 @@ import {
   sleepStopClock
 } from '@/lib/playbackStore';
 
-export default function GlobalAudioPlayer() {
+interface GlobalAudioPlayerProps {
+  /**
+   * Opens the course that owns the loaded episode and scrolls its list to it.
+   * The course name in the bar becomes a link when this is given.
+   */
+  onOpenPlayingCourse?: (courseId: number) => void;
+}
+
+export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPlayerProps = {}) {
   const {
     currentTrack,
     playlist,
@@ -19,6 +27,9 @@ export default function GlobalAudioPlayer() {
     volume,
     isMuted,
     isExpanded,
+    isBuffering,
+    playbackError,
+    retryPlayback,
     resumeAt,
     clearResume,
     repeatMode,
@@ -196,16 +207,35 @@ export default function GlobalAudioPlayer() {
               {/* Announced to screen readers when playback state changes; the
                   visual status text alone is invisible to them. */}
               <span className="status-text" role="status" aria-live="polite">
-                {isPlaying ? '播放中' : '已暫停'}
+                {playbackError ? '無法播放' : isBuffering && isPlaying ? '緩衝中…' : isPlaying ? '播放中' : '已暫停'}
               </span>
             </div>
             <div className="title-block">
               <h4 className="track-name-text" title={currentTrack.filename}>
                 {currentTrack.filename}
               </h4>
-              <span className="course-name-text">
-                {currentTrack.courseTitle} • 第 {currentTrack.index + 1} / {playlist.length} 集
-              </span>
+              {onOpenPlayingCourse ? (
+                <button
+                  type="button"
+                  className="course-name-text course-name-link"
+                  onClick={() => onOpenPlayingCourse(currentTrack.courseId)}
+                  title="前往這門課程，並捲到正在播放的這一集"
+                >
+                  {currentTrack.courseTitle} • 第 {currentTrack.index + 1} / {playlist.length} 集
+                </button>
+              ) : (
+                <span className="course-name-text">
+                  {currentTrack.courseTitle} • 第 {currentTrack.index + 1} / {playlist.length} 集
+                </span>
+              )}
+              {playbackError && (
+                <span className="player-error-chip" role="alert">
+                  ⚠️ {playbackError}
+                  <button type="button" className="resume-restart-btn" onClick={retryPlayback}>
+                    重試
+                  </button>
+                </span>
+              )}
               {resumeAt > 0 && currentTime < resumeAt - 2 && (
                 <span className="resume-hint-chip" title="已從上次聽到的位置接續播放">
                   ⏱️ 從 {formatTime(resumeAt)} 續聽

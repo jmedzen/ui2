@@ -11,7 +11,10 @@ import { EPISODE_BATCH_SIZE } from '@/lib/courseMedia';
 import {
   subscribeProgress,
   getCourseProgressSnapshot,
-  getCourseProgressServerSnapshot
+  getCourseProgressServerSnapshot,
+  getCourseCompletedSnapshot,
+  getCourseCompletedServerSnapshot,
+  resumeTimeFor
 } from '@/lib/playbackStore';
 import VideoPlayer from './VideoPlayer';
 import PdfViewer from './PdfViewer';
@@ -33,9 +36,24 @@ interface CourseDetailProps {
    * names an episode: the track list is discovered asynchronously, so the
    * request has to survive until the list exists.
    */
-  autoPlayRequest?: { filename: string; position: number } | null;
+  autoPlayRequest?: AutoPlayRequest | null;
   /** Called once the request has been honoured, so it is not replayed. */
   onAutoPlayConsumed?: () => void;
+  /**
+   * Bumped by the player's course link: scroll the list to the playing
+   * episode, even when this course is already open.
+   */
+  focusPlayingToken?: number;
+}
+
+/**
+ * Starts an episode once the list exists. With `next`, the episode AFTER the
+ * named one starts from the top (the home card after a finished episode).
+ */
+export interface AutoPlayRequest {
+  filename: string;
+  position: number;
+  next?: boolean;
 }
 
 const MIN_SPLIT_RATIO = 25;
@@ -106,10 +124,14 @@ export default function CourseDetail({
   isFavorite,
   onToggleFavorite,
   autoPlayRequest,
-  onAutoPlayConsumed
+  onAutoPlayConsumed,
+  focusPlayingToken
 }: CourseDetailProps) {
   const { currentTrack, isPlaying, playTrack, togglePlay } = useAudio();
 
+
+  /** Episode index to scroll into view once it is rendered. */
+  const [pendingScrollIndex, setPendingScrollIndex] = useState<number | null>(null);
 
   const [selectedVolume, setSelectedVolume] = useState<string>('all');
   const [episodeSearch, setEpisodeSearch] = useState<string>('');
@@ -347,11 +369,19 @@ export default function CourseDetail({
   useEffect(() => {
     if (!autoPlayRequest || audioTracks.length === 0) return;
 
-    const target =
+    const named =
       audioTracks.find((t) => (t.displayName || t.filename) === autoPlayRequest.filename) ||
       audioTracks.find((t) => t.filename === autoPlayRequest.filename) ||
       audioTracks.find((t) => t.filename.includes(autoPlayRequest.filename));
-    if (!target) return;
+    if (!named) return;
+    const target = autoPlayRequest.next
+      ? audioTracks.find((t) => t.index === named.index + 1)
+      : named;
+    if (!target) {
+      // The finished episode was the last one: nothing to start.
+      onAutoPlayConsumed?.();
+      return;
+    }
 
     playTrack(
       course.name,
@@ -363,8 +393,12 @@ export default function CourseDetail({
         index: t.index
       })),
       target.index,
-      autoPlayRequest.position
+      autoPlayRequest.next ? undefined : autoPlayRequest.position
     );
+    // Show the started episode too (it may be past the first batch): a
+    // one-shot response to the consumed request, not a render cascade.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPendingScrollIndex(target.index);
     onAutoPlayConsumed?.();
   }, [autoPlayRequest, audioTracks, course.name, course.id, playTrack, onAutoPlayConsumed]);
 
@@ -373,6 +407,13 @@ export default function CourseDetail({
     subscribeProgress,
     () => getCourseProgressSnapshot(course.id),
     getCourseProgressServerSnapshot
+  );
+
+  // Episodes heard to the end, for the 「✓ 已聽完」 marks.
+  const episodeCompleted = useSyncExternalStore(
+    subscribeProgress,
+    () => getCourseCompletedSnapshot(course.id),
+    getCourseCompletedServerSnapshot
   );
 
   const filteredAudioTracks = useMemo(() => audioTracks.filter((t) => {
@@ -407,6 +448,78 @@ export default function CourseDetail({
     ? filteredAudioTracks
     : filteredAudioTracks.slice(0, visibleCount);
   const hasMoreEpisodes = visibleCount < filteredAudioTracks.length;
+
+  /**
+   * Where 「跳到」 goes: the episode in the player when it belongs to this
+   * course, otherwise the most recently saved partly heard one.
+   */
+  const jumpTarget = useMemo(() => {
+    if (audioTracks.length === 0) return null;
+    const nameOf = (t: (typeof audioTracks)[number]) => t.displayName || t.filename;
+    if (currentTrack && currentTrack.courseId === course.id) {
+      const playing = audioTracks.find((t) => nameOf(t) === currentTrack.filename);
+      if (playing) return { index: playing.index, label: '跳到正在播放' };
+    }
+    let best: { name: string; at: number } | null = null;
+    for (const [name, p] of Object.entries(episodeProgress)) {
+      if (resumeTimeFor(p) <= 0) continue;
+      if (!best || p.at > best.at) best = { name, at: p.at };
+    }
+    if (!best) return null;
+    const heard = audioTracks.find((t) => nameOf(t) === best!.name);
+    return heard ? { index: heard.index, label: '跳到上次聽到' } : null;
+  }, [audioTracks, currentTrack, course.id, episodeProgress]);
+
+  /**
+   * Shows an episode in the list: drops filters that hide it, grows the
+   * batch far enough to render it, and scrolls to it after the commit.
+   */
+  const revealEpisode = useCallback((index: number) => {
+    const position = audioTracks.findIndex((t) => t.index === index);
+    if (position < 0) return;
+    setSelectedVolume('all');
+    setEpisodeSearch('');
+    // Record the unfiltered key too, so the render-phase batch reset below
+    // does not shrink the list straight back to the first 100.
+    setBatchedFor(`${course.id}::all::`);
+    setVisibleCount((n) => Math.max(n, Math.ceil((position + 1) / EPISODE_BATCH_SIZE) * EPISODE_BATCH_SIZE));
+    setActiveTab('audio');
+    setPendingScrollIndex(index);
+    // setActiveTab writes a store; it is stable for this course.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audioTracks, course.id]);
+
+  useEffect(() => {
+    if (pendingScrollIndex === null) return;
+    const row = document.getElementById(`episode-${pendingScrollIndex}`);
+    if (!row) {
+      // Not rendered yet: grow the batch until it is (the request may have
+      // come from the home card for an episode past the first 100).
+      const position = filteredAudioTracks.findIndex((t) => t.index === pendingScrollIndex);
+      if (position >= visibleCount) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setVisibleCount(Math.ceil((position + 1) / EPISODE_BATCH_SIZE) * EPISODE_BATCH_SIZE);
+      }
+      return;
+    }
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    row.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    // Clears the one-shot request after the DOM work it asked for.
+    setPendingScrollIndex(null);
+  }, [pendingScrollIndex, visibleCount, activeTab, filteredAudioTracks]);
+
+  // The player's course link: reveal the playing episode once the list exists
+  // (the course may have just been opened, so the list can still be loading).
+  const handledFocusTokenRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (focusPlayingToken === undefined || focusPlayingToken === handledFocusTokenRef.current) return;
+    if (!jumpTarget) return;
+    handledFocusTokenRef.current = focusPlayingToken;
+    // A one-shot response to an outside request (the token), like the
+    // autoplay request above; the ref keeps it from repeating.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    revealEpisode(jumpTarget.index);
+  }, [focusPlayingToken, jumpTarget, revealEpisode]);
 
   const loadMoreRef = useRef<HTMLLIElement | null>(null);
   const loadMore = useCallback(() => {
@@ -579,7 +692,23 @@ export default function CourseDetail({
               }
               isPlaying={isPlaying}
               progress={episodeProgress}
-              onPlay={(track) =>
+              completed={episodeCompleted}
+              jumpTarget={jumpTarget}
+              onJump={() => jumpTarget && revealEpisode(jumpTarget.index)}
+              onClearFilters={() => {
+                setSelectedVolume('all');
+                setEpisodeSearch('');
+              }}
+              onPlay={(track) => {
+                // The episode already in the player pauses or resumes; it used
+                // to reload from the last save, up to 5 seconds back.
+                if (
+                  currentTrack?.courseId === course.id &&
+                  currentTrack.filename === (track.displayName || track.filename)
+                ) {
+                  togglePlay();
+                  return;
+                }
                 playTrack(
                   course.name,
                   course.id,
@@ -590,8 +719,8 @@ export default function CourseDetail({
                     index: t.index
                   })),
                   track.index
-                )
-              }
+                );
+              }}
               hasMore={hasMoreEpisodes}
               onLoadMore={loadMore}
               loadMoreRef={loadMoreRef}

@@ -25,7 +25,7 @@ interface HomePortalProps {
   onSelectCourse: (course: CourseItem) => void;
   onOpenMobileMenu?: () => void;
   /** Resume the most recently played episode at its stored position. */
-  onResume?: (course: CourseItem, filename: string, position: number) => void;
+  onResume?: (course: CourseItem, filename: string, position: number, next?: boolean) => void;
 }
 
 function formatResumeClock(seconds: number): string {
@@ -330,8 +330,12 @@ export default function HomePortal({
             <p className="resume-card-episode">
               {recentProgress.filename.replace(/\.[^.]+$/, '')}
               <span className="resume-card-time">
-                {' '}· 已聽到 {formatResumeClock(recentProgress.position)}
-                {recentProgress.duration > 0 && ` / ${formatResumeClock(recentProgress.duration)}`}
+                {recentProgress.finished
+                  ? ' · ✓ 已聽完，接著聽下一集'
+                  : ` · 已聽到 ${formatResumeClock(recentProgress.position)}`}
+                {!recentProgress.finished &&
+                  recentProgress.duration > 0 &&
+                  ` / ${formatResumeClock(recentProgress.duration)}`}
               </span>
             </p>
             {recentProgress.duration > 0 && (
@@ -350,19 +354,24 @@ export default function HomePortal({
               className="home-action-btn primary"
               onClick={() => {
                 if (onResume) {
-                  onResume(resumeCourse, recentProgress.filename, recentProgress.position);
+                  onResume(
+                    resumeCourse,
+                    recentProgress.filename,
+                    recentProgress.position,
+                    recentProgress.finished
+                  );
                 } else {
                   onSelectCourse(resumeCourse);
                 }
               }}
-              title="從上次聽到的位置接續播放"
+              title={recentProgress.finished ? '播放這門課的下一集' : '從上次聽到的位置接續播放'}
             >
-              ▶ 接續播放
+              {recentProgress.finished ? '▶ 播放下一集' : '▶ 接續播放'}
             </button>
             <button
               className="home-action-btn secondary"
               onClick={() => onSelectCourse(resumeCourse)}
-              title="前往本課程，從頭開始"
+              title="打開這門課程的集數清單"
             >
               查看課程
             </button>
