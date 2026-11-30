@@ -227,6 +227,21 @@ docker run -d -p 8410:8410 -v $(pwd)/data:/app/data --name ui2 ui2:latest
 
 ---
 
+## ☁️ Cloudflare Workers（遷移中）
+
+專案正逐步遷移到 Cloudflare Workers（OpenNext 轉接），正式網站在切換前仍由 Docker 服務。
+目前是階段 0：可以建置並部署到 `*.workers.dev` 測試網址，但目錄、管理後台、掃描與媒體快取
+仍依賴本機檔案系統，在 Workers 上尚未可用。
+
+```bash
+npm run cf:build     # 以 OpenNext 建置 Workers 版本（輸出到 .open-next/）
+npm run cf:preview   # 建置後在本機 workerd 執行（http://localhost:8787）
+npm run cf:deploy    # 建置並部署（需要 CLOUDFLARE_API_TOKEN、CLOUDFLARE_ACCOUNT_ID）
+```
+
+GitHub Actions 的「Deploy Workers preview」流程（手動觸發）會做同樣的事，需要在儲存庫
+Secrets 設定 `CLOUDFLARE_API_TOKEN` 與 `CLOUDFLARE_ACCOUNT_ID`。
+
 ## 🔐 環境變數與安全設定 (Environment Variables)
 
 | 變數 | 預設值 | 說明 |

@@ -1,6 +1,6 @@
 {
   "name": "ui2",
-  "version": "2.10.1",
+  "version": "2.11.0",
   "private": true,
   "engines": {
     "node": ">=24 <25",
@@ -16,21 +16,31 @@
     "pretest": "node -e \"const fs=require('fs');fs.mkdirSync('data',{recursive:true});if(!fs.existsSync('data/courses_db.json')&&fs.existsSync('src/data/courses_db.json'))fs.copyFileSync('src/data/courses_db.json','data/courses_db.json')\"",
     "test": "tsx --test tests/*.test.ts",
     "verify": "tsx tests/full-site-verification.ts",
-    "admin:password": "node scripts/admin-password.mjs"
+    "admin:password": "node scripts/admin-password.mjs",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
-    "next": "^16.3.8",
+    "next": "^16.4.6",
     "pdfjs-dist": "^5.7.284",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.20.19",
     "@types/node": "^24.19.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9",
-    "eslint-config-next": "^16.3.8",
+    "eslint-config-next": "^16.4.6",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.169.1"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "workerd": true,
+    "unrs-resolver": true
   }
 }

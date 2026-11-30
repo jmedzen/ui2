@@ -19,3 +19,8 @@ README.md
 # src/data copy, which is the only one that should ship).
 data
 data/**
+
+# Cloudflare Workers build output
+.open-next
+.wrangler
+.dev.vars*
