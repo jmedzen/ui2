@@ -533,14 +533,61 @@ export function getFavoritesServerSnapshot(): FavoriteRecord[] {
  * ------------------------------------------------------------------ */
 
 const REPEAT_MODES: RepeatMode[] = ['off', 'one', 'all'];
-const ALLOWED_RATES = [0.75, 1, 1.25, 1.5, 2];
+/**
+ * Playback speed.
+ *
+ * The preset buttons cover the speeds most listeners use for dharma talks
+ * (slightly slower to slightly faster). The stepper next to the number moves
+ * the speed in RATE_STEP increments between RATE_MIN and RATE_MAX, so any value
+ * on that grid is a valid choice, not only a preset.
+ *
+ * Older builds offered 0.75 / 1 / 1.25 / 1.5 / 2. All of those sit on the 0.05
+ * grid inside the range, so a speed saved by an older build is restored as is.
+ */
+export const RATE_PRESETS: readonly number[] = [0.8, 0.9, 1, 1.1, 1.25];
+export const RATE_MIN = 0.5;
+export const RATE_MAX = 2;
+export const RATE_STEP = 0.05;
+
+/**
+ * Snaps a speed to the RATE_STEP grid and clamps it to the supported range.
+ * Returns null for anything that is not a finite number. Rounding through
+ * hundredths keeps float noise (1.1 + 0.05 = 1.1500000000000001) out of the
+ * stored value and the label.
+ */
+export function normalizeRate(value: unknown): number | null {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  const n = typeof value === 'number' ? value : Number(value.trim() === '' ? NaN : value);
+  if (!Number.isFinite(n)) return null;
+  const snapped = Math.round(n / RATE_STEP) * RATE_STEP;
+  const clamped = Math.max(RATE_MIN, Math.min(RATE_MAX, snapped));
+  return Math.round(clamped * 100) / 100;
+}
+
+/** The speed one stepper click away (direction +1 faster, -1 slower). */
+export function stepRate(current: number, direction: 1 | -1): number {
+  const base = normalizeRate(current) ?? DEFAULT_PLAYER_PREFS.rate;
+  return normalizeRate(base + direction * RATE_STEP) ?? base;
+}
+
+/** Label for a speed: 1 -> "1.0", 1.25 -> "1.25", 0.8 -> "0.8". */
+export function formatRate(rate: number): string {
+  const r = normalizeRate(rate) ?? DEFAULT_PLAYER_PREFS.rate;
+  return Number.isInteger(r) ? r.toFixed(1) : String(r);
+}
 
 export function readPlayerPrefs(storage: SafeStorage | null = browserStorage()): PlayerPrefs {
   const raw = readJson(storage, PLAYER_PREFS_KEY);
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_PLAYER_PREFS };
   const rec = raw as Record<string, unknown>;
 
-  const rate = ALLOWED_RATES.includes(Number(rec.rate)) ? Number(rec.rate) : DEFAULT_PLAYER_PREFS.rate;
+  // A stored speed outside the supported range is treated as corrupt and
+  // reset, rather than clamped to an extreme the listener never picked.
+  const rateRaw = typeof rec.rate === 'number' || typeof rec.rate === 'string' ? Number(rec.rate) : NaN;
+  const rate =
+    rateRaw >= RATE_MIN && rateRaw <= RATE_MAX
+      ? (normalizeRate(rateRaw) ?? DEFAULT_PLAYER_PREFS.rate)
+      : DEFAULT_PLAYER_PREFS.rate;
   const volumeRaw = Number(rec.volume);
   const volume = Number.isFinite(volumeRaw)
     ? Math.max(0, Math.min(1, volumeRaw))

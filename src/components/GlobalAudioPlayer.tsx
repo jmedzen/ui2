@@ -4,8 +4,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useAudio } from '@/context/AudioContext';
 import {
   REPEAT_LABELS,
+  RATE_PRESETS,
+  RATE_MIN,
+  RATE_MAX,
+  RATE_STEP,
+  formatRate,
   formatSleepRemaining,
-  sleepStopClock
+  normalizeRate,
+  sleepStopClock,
+  stepRate
 } from '@/lib/playbackStore';
 
 export default function GlobalAudioPlayer() {
@@ -135,6 +142,21 @@ export default function GlobalAudioPlayer() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [togglePlay, seekRelative, toggleMute]);
+
+  /** Keyboard for the speed spinbutton (WAI-ARIA spinbutton pattern). */
+  const handleRateKeyDown = (e: React.KeyboardEvent<HTMLSpanElement>) => {
+    let next: number | null = null;
+    if (e.key === 'ArrowUp') next = stepRate(playbackRate, 1);
+    else if (e.key === 'ArrowDown') next = stepRate(playbackRate, -1);
+    else if (e.key === 'PageUp') next = normalizeRate(playbackRate + 0.25);
+    else if (e.key === 'PageDown') next = normalizeRate(playbackRate - 0.25);
+    else if (e.key === 'Home') next = RATE_MIN;
+    else if (e.key === 'End') next = RATE_MAX;
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setRate(next);
+  };
 
   if (!currentTrack) return null;
 
@@ -342,18 +364,64 @@ export default function GlobalAudioPlayer() {
 
           {/* Right Tools (Speed, Volume, Download, Toggle) */}
           <div className="global-player-tools" id="global-player-tools">
-            <div className="speed-buttons-sm">
-              {[0.75, 1.0, 1.25, 1.5, 2.0].map((rate) => (
-                <button
-                  key={rate}
-                  onClick={() => setRate(rate)}
-                  className={`speed-btn-sm ${playbackRate === rate ? 'active' : ''}`}
-                  aria-pressed={playbackRate === rate}
-                  aria-label={`播放速度 ${rate} 倍`}
+            <div className="speed-control">
+              <div className="speed-buttons-sm" role="group" aria-label="常用播放速度">
+                {RATE_PRESETS.map((rate) => (
+                  <button
+                    key={rate}
+                    onClick={() => setRate(rate)}
+                    className={`speed-btn-sm ${playbackRate === rate ? 'active' : ''}`}
+                    aria-pressed={playbackRate === rate}
+                    aria-label={`播放速度 ${formatRate(rate)} 倍`}
+                  >
+                    {formatRate(rate)}
+                  </button>
+                ))}
+              </div>
+
+              {/* Current speed with an up/down stepper (0.05 per step). The
+                  number is a spinbutton, so keyboard users can focus it and use
+                  ↑/↓ (Page Up/Down for 0.25, Home/End for the range ends). */}
+              <div className="speed-stepper">
+                <span
+                  className="speed-value"
+                  role="spinbutton"
+                  tabIndex={0}
+                  aria-label="播放速度"
+                  aria-valuemin={RATE_MIN}
+                  aria-valuemax={RATE_MAX}
+                  aria-valuenow={playbackRate}
+                  aria-valuetext={`${formatRate(playbackRate)} 倍`}
+                  title="播放速度（↑↓ 微調 0.05）"
+                  onKeyDown={handleRateKeyDown}
                 >
-                  {rate}x
-                </button>
-              ))}
+                  {formatRate(playbackRate)}x
+                </span>
+                <div className="speed-stepper-arrows">
+                  <button
+                    type="button"
+                    className="speed-step-btn"
+                    onClick={() => setRate(stepRate(playbackRate, 1))}
+                    disabled={playbackRate >= RATE_MAX}
+                    tabIndex={-1}
+                    aria-label={`加快 ${RATE_STEP}`}
+                    title={`加快 ${RATE_STEP}`}
+                  >
+                    ▲
+                  </button>
+                  <button
+                    type="button"
+                    className="speed-step-btn"
+                    onClick={() => setRate(stepRate(playbackRate, -1))}
+                    disabled={playbackRate <= RATE_MIN}
+                    tabIndex={-1}
+                    aria-label={`減慢 ${RATE_STEP}`}
+                    title={`減慢 ${RATE_STEP}`}
+                  >
+                    ▼
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div className="player-extra-controls">
