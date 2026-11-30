@@ -17,6 +17,8 @@ import {
   resumeTimeFor,
   readPlayerPrefs,
   savePlayerPrefs,
+  normalizeRate,
+  DEFAULT_PLAYER_PREFS,
   readCompletedMap,
   saveCompletedMap,
   markEpisodeCompleted,
@@ -915,7 +917,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [duration, playbackRate, isPlaying, currentTrack?.filename]);
 
-  const setRate = useCallback((rate: number) => {
+  const setRate = useCallback((requested: number) => {
+    // Presets and the stepper both land here; snapping keeps the value on the
+    // 0.05 grid and inside the supported range whatever the caller passed.
+    const rate = normalizeRate(requested) ?? DEFAULT_PLAYER_PREFS.rate;
     setPlaybackRate(rate);
     // Both attributes, so a later load() (a track change, auto-advance, or a
     // browser-initiated reload) keeps the chosen speed instead of dropping
