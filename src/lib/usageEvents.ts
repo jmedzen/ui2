@@ -12,7 +12,7 @@ export const USAGE_EVENTS = {
   episode_complete: '聽完一集',
   course_complete: '聽完整門課程',
   series_next: '接著聽下一卷',
-  pdf_follow: '講義跟著音檔切換',
+  pdf_follow: '打開音訊+講義對照',
   note_add: '新增書籤筆記',
   backup_export: '下載學習紀錄備份',
   backup_import: '從備份還原',

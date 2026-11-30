@@ -21,6 +21,8 @@ interface MyLearningProps {
   excludeCourseId?: number | null;
   onSelectCourse: (course: CourseItem) => void;
   onResume?: (course: CourseItem, filename: string, position: number, next?: boolean) => void;
+  nextCourseFor?: (courseId: number) => CourseItem | null;
+  onStartCourse?: (course: CourseItem) => void;
   /** Extra blocks rendered inside the section (rhythm, paths). */
   children?: React.ReactNode;
 }
@@ -43,6 +45,8 @@ export default function MyLearning({
   excludeCourseId,
   onSelectCourse,
   onResume,
+  nextCourseFor,
+  onStartCourse,
   children
 }: MyLearningProps) {
   const activities = useSyncExternalStore(
@@ -116,6 +120,16 @@ export default function MyLearning({
                   >
                     <span style={{ width: `${percent}%` }} />
                   </span>
+                )}
+                {done && onStartCourse && nextCourseFor?.(course.id) && (
+                  <button
+                    type="button"
+                    className="home-action-btn secondary my-learning-resume"
+                    onClick={() => onStartCourse(nextCourseFor(course.id) as CourseItem)}
+                    title={nextCourseFor(course.id)?.name}
+                  >
+                    ▶ 下一部
+                  </button>
                 )}
                 {!done && onResume && (
                   <button

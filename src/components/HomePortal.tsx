@@ -30,6 +30,10 @@ interface HomePortalProps {
   onResume?: (course: CourseItem, filename: string, position: number, next?: boolean) => void;
   /** The reader's favourites, listed under 我的學習. */
   favorites?: FavoriteRecord[];
+  /** The next part of a course's series, if any. */
+  nextCourseFor?: (courseId: number) => CourseItem | null;
+  /** Opens a course and starts its first episode. */
+  onStartCourse?: (course: CourseItem) => void;
 }
 
 function formatResumeClock(seconds: number): string {
@@ -46,7 +50,9 @@ export default function HomePortal({
   onSelectCourse,
   onOpenMobileMenu,
   onResume,
-  favorites = []
+  favorites = [],
+  nextCourseFor,
+  onStartCourse
 }: HomePortalProps) {
   // Find flagship courses.
   //
@@ -327,6 +333,8 @@ export default function HomePortal({
           excludeCourseId={resumeCourse?.id ?? null}
           onSelectCourse={onSelectCourse}
           onResume={onResume}
+          nextCourseFor={nextCourseFor}
+          onStartCourse={onStartCourse}
         />
       )}
 

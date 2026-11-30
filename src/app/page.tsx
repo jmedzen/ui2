@@ -4,7 +4,8 @@ import React, { useState, useEffect, useCallback, useRef, useMemo, useSyncExtern
 import { CourseItem, ThemeType } from '@/types/course';
 import { AudioProvider, useAudio } from '@/context/AudioContext';
 import TreeNav from '@/components/TreeNav';
-import CourseDetail, { type AutoPlayRequest } from '@/components/CourseDetail';
+import CourseDetail, { type AutoPlayRequest, type SeriesPlacement } from '@/components/CourseDetail';
+import { buildSeriesIndex, nextInSeries, type SeriesIndex } from '@/lib/courseSeries';
 import HomePortal from '@/components/HomePortal';
 import GlobalAudioPlayer from '@/components/GlobalAudioPlayer';
 import SettingsModal from '@/components/SettingsModal';
@@ -123,6 +124,25 @@ interface MainLayoutProps {
   focusPlayingToken: number;
   focusEpisode: number | null;
   onFocusEpisodeConsumed: () => void;
+  seriesIndex: SeriesIndex;
+  /** Opens a course and starts its first episode. */
+  onStartCourse: (course: CourseItem) => void;
+  /** The last episode of a course ended with nothing left in its list. */
+  onCourseEnded: (courseId: number) => void;
+}
+
+/** Placement of a course in its series, for the course header. */
+function seriesPlacementFor(index: SeriesIndex, courseId: number): SeriesPlacement | null {
+  const entry = index.byCourse.get(courseId);
+  if (!entry) return null;
+  const list = entry.series.courses;
+  return {
+    title: entry.series.title,
+    position: entry.position,
+    total: list.length,
+    prev: list[entry.position - 1] ?? null,
+    next: list[entry.position + 1] ?? null
+  };
 }
 
 function MainLayout({
@@ -147,9 +167,16 @@ function MainLayout({
   onAutoPlayConsumed,
   focusPlayingToken,
   focusEpisode,
-  onFocusEpisodeConsumed
+  onFocusEpisodeConsumed,
+  seriesIndex,
+  onStartCourse,
+  onCourseEnded
 }: MainLayoutProps) {
-  const { currentTrack, isExpanded } = useAudio();
+  const { currentTrack, isExpanded, setOnCourseEnded } = useAudio();
+  useEffect(() => {
+    setOnCourseEnded(onCourseEnded);
+    return () => setOnCourseEnded(null);
+  }, [setOnCourseEnded, onCourseEnded]);
   const hasExpandedPlayer = Boolean(currentTrack && isExpanded);
 
   return (
@@ -212,6 +239,9 @@ function MainLayout({
             focusPlayingToken={focusPlayingToken}
             focusEpisode={focusEpisode}
             onFocusEpisodeConsumed={onFocusEpisodeConsumed}
+            series={seriesPlacementFor(seriesIndex, selectedCourse.id)}
+            onOpenCourse={handleSelectCourse}
+            onStartCourse={onStartCourse}
           />
         ) : (
           <HomePortal
@@ -220,6 +250,8 @@ function MainLayout({
             onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
             onResume={onResume}
             favorites={favorites}
+            nextCourseFor={(id) => nextInSeries(seriesIndex, id)}
+            onStartCourse={onStartCourse}
           />
         )}
       </div>
@@ -663,6 +695,41 @@ export default function Home() {
     openCourse(course);
   };
 
+  /** Every series in the catalog (本地分 卷01…卷50, the 摩訶般若 chapters, …). */
+  const seriesIndex = useMemo(() => buildSeriesIndex(courses), [courses]);
+
+  /** Opens a course and starts its first episode once the list is known. */
+  const handleStartCourse = (course: CourseItem) => {
+    setAutoPlayRequest({ filename: '', position: 0, first: true });
+    openCourse(course);
+  };
+
+  /**
+   * A course's last episode ended. When it is one part of a series and the
+   * reader is on that course (or the home page), the next part starts, the way
+   * an audiobook moves on to its next chapter. Elsewhere nothing happens: the
+   * reader is busy with another course, and its page offers 「下一部」 later.
+   */
+  const selectedCourseIdRef = useRef<number | null>(null);
+  useEffect(() => {
+    selectedCourseIdRef.current = selectedCourse?.id ?? null;
+  }, [selectedCourse]);
+  const startCourseRef = useRef(handleStartCourse);
+  useEffect(() => {
+    startCourseRef.current = handleStartCourse;
+  });
+  const handleCourseEnded = useCallback(
+    (courseId: number) => {
+      const next = nextInSeries(seriesIndex, courseId);
+      if (!next) return;
+      const viewing = selectedCourseIdRef.current;
+      if (viewing !== null && viewing !== courseId) return;
+      trackEvent('series_next');
+      startCourseRef.current(next);
+    },
+    [seriesIndex]
+  );
+
   /** The player's course link: open that course and show the playing episode. */
   const handleOpenPlayingCourse = (courseId: number) => {
     const course = courses.find((c) => c.id === courseId);
@@ -843,6 +910,9 @@ export default function Home() {
           focusPlayingToken={focusPlayingToken}
           focusEpisode={focusEpisode}
           onFocusEpisodeConsumed={() => setFocusEpisode(null)}
+          seriesIndex={seriesIndex}
+          onStartCourse={handleStartCourse}
+          onCourseEnded={handleCourseEnded}
         />
 
         {/* Settings Modal Panel */}

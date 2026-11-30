@@ -81,6 +81,11 @@ interface AudioContextType {
   setVol: (vol: number) => void;
   toggleMute: () => void;
   toggleExpanded: () => void;
+  /**
+   * Called when the last episode of a course ends with nothing left to play
+   * (no repeat). The page uses it to move on to the next part of a series.
+   */
+  setOnCourseEnded: (handler: ((courseId: number) => void) | null) => void;
 }
 
 const AudioContext = createContext<AudioContextType | undefined>(undefined);
@@ -180,6 +185,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const progressMapRef = useRef<ProgressMap>({});
   /** Finished episodes, read on mount and written when an episode ends. */
   const completedMapRef = useRef<CompletedMap>({});
+  const courseEndedHandlerRef = useRef<((courseId: number) => void) | null>(null);
+  const setOnCourseEnded = useCallback((handler: ((courseId: number) => void) | null) => {
+    courseEndedHandlerRef.current = handler;
+  }, []);
 
   // A restore or a sync merge rewrote storage: re-read it, or the next 5-second
   // save would write this provider's older copy back over the merged one.
@@ -582,6 +591,11 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
             ? list.find((t) => t.index === 0) ?? list[0]
             : null;
         const target = nextTrack ?? wrapped;
+        if (!target) {
+          // The course is over: let the page offer (or start) the next part.
+          courseEndedHandlerRef.current?.(curr.courseId);
+          return;
+        }
         if (target) {
           const reqId = ++playRequestIdRef.current;
           triggerBackgroundServerCache(target.proxyUrl);
@@ -1070,7 +1084,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         setRate,
         setVol,
         toggleMute,
-        toggleExpanded
+        toggleExpanded,
+        setOnCourseEnded
       }}
     >
       {children}

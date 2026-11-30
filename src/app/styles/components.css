@@ -4860,3 +4860,55 @@ button.download-btn-sm {
   text-align: left;
   font-weight: 500;
 }
+
+/* Series navigation in the course header */
+
+.course-series-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+}
+
+.course-series-label {
+  font-weight: 600;
+}
+
+.course-series-link {
+  background: none;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font: inherit;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.course-series-link:hover,
+.course-series-link:focus-visible {
+  border-color: var(--gold-accent);
+  color: var(--gold-accent);
+}
+
+.pdf-follow-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pdf-follow-toggle input {
+  accent-color: var(--gold-accent);
+}
+
+.study-view .episodes-list {
+  max-height: 70vh;
+  overflow-y: auto;
+}
