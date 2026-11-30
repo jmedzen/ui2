@@ -16,6 +16,7 @@ import { authorizeAdminRequest, getOptionalAdminAuth } from '@/lib/adminAuth';
 import { appendAdminAudit } from '@/lib/adminAudit';
 import { clientKeyFor } from '@/lib/clientIp';
 import { describeSchedule, readDailyState } from '@/lib/dailyMaintenance';
+import { WORKERS_UNAVAILABLE, isWorkers } from '@/lib/platform';
 
 /**
  * These endpoints report live process state (a lock file, a log tail, a run
@@ -63,6 +64,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  // Workers build: admin writes wait for Cloudflare Access (migration stage 3).
+  if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503 });
   try {
     const auth = authorizeAdminRequest(request);
     if (!auth.ok) {

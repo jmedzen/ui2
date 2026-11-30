@@ -1,6 +1,6 @@
 {
   "name": "ui2",
-  "version": "2.11.0",
+  "version": "2.12.0",
   "private": true,
   "engines": {
     "node": ">=24 <25",
@@ -17,9 +17,10 @@
     "test": "tsx --test tests/*.test.ts",
     "verify": "tsx tests/full-site-verification.ts",
     "admin:password": "node scripts/admin-password.mjs",
-    "cf:build": "opennextjs-cloudflare build",
-    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+    "cf:build": "SITE_URL=${SITE_URL:-https://ui2.mahabodhi.co} opennextjs-cloudflare build",
+    "cf:preview": "SITE_URL=${SITE_URL:-https://ui2.mahabodhi.co} opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "cf:deploy": "SITE_URL=${SITE_URL:-https://ui2.mahabodhi.co} opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf:catalog": "node -e \"require('fs').mkdirSync('.wrangler',{recursive:true})\" && node scripts/cf-import-catalog.mjs > .wrangler/catalog.sql"
   },
   "dependencies": {
     "next": "^16.4.6",

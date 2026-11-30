@@ -16,6 +16,22 @@
 			"service": "ui2"
 		}
 	],
+	"d1_databases": [
+		{
+			// Course catalog (stage 1) and, in later stages, settings and task
+			// state. No database_id: `wrangler deploy` provisions the database on
+			// first deploy. Schema lives in migrations/; load the catalog with
+			// scripts/cf-import-catalog.mjs.
+			"binding": "DB",
+			"database_name": "ui2",
+			"migrations_dir": "migrations"
+		}
+	],
+	"vars": {
+		// Canonical origin for og:url and canonical links. Fixed here, so the
+		// admin panel shows it read-only and the home page can be prerendered.
+		"SITE_URL": "https://ui2.mahabodhi.co"
+	},
 	"observability": {
 		"enabled": true
 	}

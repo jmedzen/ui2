@@ -1,3 +1,5 @@
+import { isWorkers } from '@/lib/platform';
+
 /**
  * Server-startup maintenance.
  *
@@ -18,6 +20,10 @@
 export async function register(): Promise<void> {
   // Only meaningful on the Node.js server; the Edge runtime has no filesystem.
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  // The Workers build also reports the nodejs runtime, but has no writable data
+  // directory, no Python and no long-lived process for timers. Its catalog is
+  // in D1 and its maintenance moves to Cron Triggers (migration stages 4-5).
+  if (isWorkers()) return;
 
   const { reclaimOrphanedLock, checkLogDirWritable, isTaskTokenExplicit } = await import('@/lib/serverTasks');
   const { readAdminCredential } = await import('@/lib/adminPassword');

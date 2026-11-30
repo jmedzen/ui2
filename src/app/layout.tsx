@@ -24,7 +24,13 @@ export async function generateMetadata(): Promise<Metadata> {
   // Opt this segment out of prerendering. The canonical origin is editable from
   // the admin panel and stored in data/site.json, so baking it into HTML at
   // build time would make the setting appear to work while changing nothing.
-  await connection();
+  //
+  // Exception: when SITE_URL is set at build time the origin is pinned (the
+  // admin panel shows it read-only), so nothing can change after the build and
+  // `/` is prerendered. The Cloudflare Workers build relies on this: a static
+  // page costs no CPU, while rendering per request would strain the 10 ms
+  // budget of the Workers Free plan.
+  if (!process.env.SITE_URL?.trim()) await connection();
   const origin = siteUrl();
   const title = `${SITE_NAME} - ${SITE_SUBTITLE}`;
 

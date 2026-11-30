@@ -10,6 +10,7 @@ import {
   UpstreamPolicyError,
   UpstreamTimeoutError
 } from '@/lib/upstream';
+import { isWorkers } from '@/lib/platform';
 
 /* ------------------------------------------------------------------ *
  * S1: rate limiting for the expensive `preload` action
@@ -414,6 +415,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const { targetUrl, cacheFilePath } = resolved;
     cacheFilePathForLog = cacheFilePath;
 
+    // Workers build: no disk cache to warm until R2 caching lands (stage 2).
+    // Accept and ignore, so the client's fire-and-forget call stays quiet.
+    if (isWorkers()) {
+      return NextResponse.json(
+        { status: 'disabled' },
+        { status: 202, headers: { 'Cache-Control': 'no-store, max-age=0', 'X-Robots-Tag': 'noindex' } }
+      );
+    }
+
     const auth = authorizePreloadRequest(request);
     if (!auth.ok) {
       return NextResponse.json(
@@ -487,7 +497,8 @@ export async function GET(request: NextRequest) {
 
     // Action: Status check endpoint
     if (action === 'status') {
-      let cached = isCached(cacheFilePath);
+      // Workers build: nothing is ever cached (pure pass-through until stage 2).
+      let cached = !isWorkers() && isCached(cacheFilePath);
       // A poisoned entry (an HTML error page stored under a media name) reports
       // as *not* cached so the client stops preferring the broken local copy.
       if (cached && (await fileLooksLikeHtml(cacheFilePath))) {
@@ -532,7 +543,11 @@ export async function GET(request: NextRequest) {
     // -------------------------------------------------------------
     // CASE 1: CACHE HIT - Serve directly from Server Disk
     // -------------------------------------------------------------
-    if (isCached(cacheFilePath)) {
+    // The Workers build has no persistent disk: skip both the cache-hit path
+    // and the background download, and stream straight from upstream.
+    const diskCache = !isWorkers();
+
+    if (diskCache && isCached(cacheFilePath)) {
       updateAccessTime(cacheFilePath);
 
       const stat = fs.statSync(cacheFilePath);
@@ -619,7 +634,7 @@ export async function GET(request: NextRequest) {
     // this request actually STARTS a new download. Repeats, scrubs and already
     // cached files consume nothing, so legitimate viewing is unaffected while
     // mass distinct-file abuse is bounded.
-    const startingNewDownload = !isCached(cacheFilePath) && !isDownloadInFlight(cacheFilePath);
+    const startingNewDownload = diskCache && !isCached(cacheFilePath) && !isDownloadInFlight(cacheFilePath);
     if (startingNewDownload) {
       if (!checkCacheMissDownloadLimit(request)) {
         // Playback still proceeds; only the background caching is skipped.
