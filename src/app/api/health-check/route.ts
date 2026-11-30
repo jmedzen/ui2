@@ -95,20 +95,15 @@ export async function POST(request: Request): Promise<NextResponse> {
       via: auth.via,
       actor: auth.via === 'access' ? adminActor(auth) : undefined,
       ip: clientKeyFor(request),
-      result: isWorkers() ? 'unavailable' : 'authorized'
+      result: 'authorized'
     });
 
-<<<<<<< HEAD
     // Workers build: the healer runs as a D1-backed batch job.
     if (isWorkers()) {
       const db = workersDb();
       if (!db) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503, headers: NO_STORE });
       return startWorkersTask(db, WORKERS_HEAL_TASK, auth.via === 'access' ? adminActor(auth) : null);
     }
-=======
-    // Workers build: the TypeScript repair job arrives in migration stage 4.
-    if (isWorkers()) return NextResponse.json(WORKERS_UNAVAILABLE, { status: 503, headers: NO_STORE });
->>>>>>> 53c5c339fe87f9103e552963a9fa87f1dbfe1781
 
     const lock = acquireScanLock();
     if (!lock.ok) {
