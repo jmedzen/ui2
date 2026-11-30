@@ -18,6 +18,10 @@ interface VideoPlayerProps {
   currentTrackIndex: number;
   onTrackChange: (index: number) => void;
   courseTitle: string;
+  /** Called when a video plays to its end (counts as heard for the course). */
+  onTrackEnded?: (track: VideoTrackInfo) => void;
+  /** Keys (display name or filename) of videos already watched to the end. */
+  finishedKeys?: ReadonlySet<string>;
 }
 
 const PAGE_SIZE = 20;
@@ -75,6 +79,8 @@ export default function VideoPlayer({
   currentTrackIndex,
   onTrackChange,
   courseTitle,
+  onTrackEnded,
+  finishedKeys,
 }: VideoPlayerProps) {
   const { isPlaying: isAudioPlaying, togglePlay: toggleAudioPlay } = useAudio();
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -341,6 +347,7 @@ export default function VideoPlayer({
           }}
           onEnded={() => {
             if (currentTrack?.proxyUrl) saveVideoPosition(currentTrack.proxyUrl, 0);
+            if (currentTrack) onTrackEnded?.(currentTrack);
             if (autoPlayNext && hasNext) {
               handleSelectTrack(currentTrackIndex + 1);
             }
@@ -426,15 +433,16 @@ export default function VideoPlayer({
               {currentRangeTracks.map((t) => {
                 const idx = t.index;
                 const isActive = idx === currentTrackIndex;
+                const watched = Boolean(finishedKeys?.has(t.displayName || t.filename));
 
                 return (
                   <button
                     key={idx}
                     onClick={() => handleSelectTrack(idx)}
-                    className={`video-grid-btn ${isActive ? 'active' : ''}`}
-                    title={t.displayName || t.filename}
+                    className={`video-grid-btn ${isActive ? 'active' : ''} ${watched ? 'watched' : ''}`}
+                    title={`${t.displayName || t.filename}${watched ? '（已看完）' : ''}`}
                   >
-                    <span className="grid-ep-num">第 {idx + 1} 集</span>
+                    <span className="grid-ep-num">{watched ? '✓ ' : ''}第 {idx + 1} 集</span>
                     {t.volume && <span className="video-grid-vol-tag">{t.volume}</span>}
                   </button>
                 );

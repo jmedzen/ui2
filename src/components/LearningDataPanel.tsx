@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   backupFileName,
   buildBackup,
@@ -13,6 +13,7 @@ import {
 import { trackEvent } from '@/lib/usageStats';
 import { getNotesSnapshot, notesToMarkdown } from '@/lib/studyNotes';
 import { downloadText } from './NotesTab';
+import { getRhythmHiddenSnapshot, setRhythmHidden, subscribeListening } from '@/lib/listeningStats';
 
 /**
  * 「學習紀錄」 in the settings dialog: download a backup file, restore one,
@@ -23,6 +24,7 @@ export default function LearningDataPanel({ children }: { children?: React.React
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [standalone, setStandalone] = useState<boolean>(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const rhythmHidden = useSyncExternalStore(subscribeListening, getRhythmHiddenSnapshot, () => false);
 
   useEffect(() => {
     let cancelled = false;
@@ -131,6 +133,15 @@ export default function LearningDataPanel({ children }: { children?: React.React
             ? '✓ 瀏覽器已同意保留本站紀錄。'
             : '💡 在 iPhone / iPad 的 Safari 按「分享 → 加入主畫面」，從主畫面開啟本站，紀錄就不會因 7 天未造訪而被清除。'}
       </p>
+
+      <label className="learning-data-toggle">
+        <input
+          type="checkbox"
+          checked={!rhythmHidden}
+          onChange={(e) => setRhythmHidden(!e.target.checked)}
+        />
+        <span>在首頁「我的學習」顯示每週聽法節奏</span>
+      </label>
 
       {notice && (
         <p className="learning-data-notice" role="status">

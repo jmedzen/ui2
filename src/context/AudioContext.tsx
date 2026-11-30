@@ -31,6 +31,7 @@ import {
 } from '@/lib/playbackStore';
 import { requestPersistentStorage, subscribeLearningDataReplaced } from '@/lib/learningBackup';
 import { trackEvent } from '@/lib/usageStats';
+import { addListenSeconds, incrementPlayCount } from '@/lib/listeningStats';
 
 export interface PlayingTrack {
   courseId: number;
@@ -86,6 +87,8 @@ interface AudioContextType {
    * (no repeat). The page uses it to move on to the next part of a series.
    */
   setOnCourseEnded: (handler: ((courseId: number) => void) | null) => void;
+  /** Marks an episode heard to the end from outside the audio player (a video that ended). */
+  recordCompleted: (courseId: number, filename: string) => void;
 }
 
 const AudioContext = createContext<AudioContextType | undefined>(undefined);
@@ -134,9 +137,12 @@ function seekWhenReady(audio: HTMLAudioElement, time: number, onSeek?: (t: numbe
  */
 function recordCompletedIn(ref: { current: CompletedMap }, courseId: number, filename: string) {
   const prev = ref.current;
-  const already = Boolean(prev[String(Math.trunc(courseId))]?.[filename]);
+  const previousAt = prev[String(Math.trunc(courseId))]?.[filename] || 0;
+  const already = Boolean(previousAt);
   const next = markEpisodeCompleted(prev, courseId, filename);
   if (next === prev) return;
+  // The end guard and the `ended` event can both report one listen.
+  if (Date.now() - previousAt > 60_000) incrementPlayCount(courseId, filename);
   ref.current = next;
   saveCompletedMap(next);
   if (!already) trackEvent('episode_complete');
@@ -363,6 +369,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     if (!track) return;
     let lastSaved = 0;
     let markedDone = false;
+    /** Playhead at the last save, to add the stretch heard since to today's minutes. */
+    let lastPosition: number | null = null;
+    let unsavedListen = 0;
 
     const persist = (force = false) => {
       const audio = audioRef.current;
@@ -374,6 +383,17 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       const now = Date.now();
       if (!force && now - lastSaved < 5000) return;
       lastSaved = now;
+
+      // Forward stretches up to 30 s count as heard; a seek or a jump back does not.
+      if (lastPosition !== null) {
+        const heard = position - lastPosition;
+        if (heard > 0 && heard <= 30) unsavedListen += heard;
+      }
+      lastPosition = position;
+      if (unsavedListen >= 60 || (force && unsavedListen > 0)) {
+        addListenSeconds(unsavedListen);
+        unsavedListen = 0;
+      }
 
       const prev = progressMapRef.current;
       const next = recordEpisodeProgress(
@@ -1085,7 +1105,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         setVol,
         toggleMute,
         toggleExpanded,
-        setOnCourseEnded
+        setOnCourseEnded,
+        recordCompleted
       }}
     >
       {children}

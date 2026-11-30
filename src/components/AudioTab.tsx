@@ -27,6 +27,8 @@ interface AudioTabProps {
   progress?: Readonly<Record<string, EpisodeProgress>>;
   /** Episodes heard to the end (filename -> when), keyed like `progress`. */
   completed?: Readonly<Record<string, number>>;
+  /** Times each episode was heard to the end, keyed like `completed`. */
+  playCounts?: Readonly<Record<string, number>>;
   onPlay: (track: AudioTrackInfo) => void;
   /**
    * The episode the 「跳到」 button scrolls to: the one in the player when it
@@ -72,6 +74,7 @@ export default function AudioTab({
   isPlaying,
   progress,
   completed,
+  playCounts,
   onPlay,
   jumpTarget,
   onJump,
@@ -187,7 +190,12 @@ export default function AudioTab({
                   <span className="episode-name">{track.filename}</span>
                   {finished && !isCurrentlyPlayingTrack && (
                     <span className="episode-finished" title="這一集已聽完">
-                      ✓ 已聽完
+                      {(playCounts?.[key] ?? 0) >= 2 ? `✓ 已聽 ${playCounts?.[key]} 遍` : '✓ 已聽完'}
+                    </span>
+                  )}
+                  {!finished && !isCurrentlyPlayingTrack && (playCounts?.[key] ?? 0) > 0 && (
+                    <span className="episode-finished" title="重聽中，之前已聽完">
+                      ✓ 已聽 {playCounts?.[key]} 遍
                     </span>
                   )}
                   {heard && !isCurrentlyPlayingTrack && (

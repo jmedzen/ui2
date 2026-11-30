@@ -20,6 +20,7 @@ import { summarizeCourse, recordCourseEpisodeCount, formatClock } from '@/lib/co
 import { trackEvent } from '@/lib/usageStats';
 import { pdfIndexForEpisode } from '@/lib/pdfEpisodeMatch';
 import { courseGuide } from '@/lib/courseGuide';
+import { getPlayCountsServerSnapshot, getPlayCountsSnapshot, subscribeListening } from '@/lib/listeningStats';
 import VideoPlayer from './VideoPlayer';
 import PdfViewer from './PdfViewer';
 import ListErrorState from './ListErrorState';
@@ -159,7 +160,7 @@ export default function CourseDetail({
   onOpenCourse,
   onStartCourse
 }: CourseDetailProps) {
-  const { currentTrack, isPlaying, playTrack, togglePlay, seekTo } = useAudio();
+  const { currentTrack, isPlaying, playTrack, togglePlay, seekTo, recordCompleted } = useAudio();
 
 
   /** Episode index to scroll into view once it is rendered. */
@@ -502,6 +503,13 @@ export default function CourseDetail({
 
   const allNotes = useSyncExternalStore(subscribeNotes, getNotesSnapshot, getNotesServerSnapshot);
   const guide = useMemo(() => courseGuide(course), [course]);
+  const allPlayCounts = useSyncExternalStore(subscribeListening, getPlayCountsSnapshot, getPlayCountsServerSnapshot);
+  const playCounts = useMemo(() => {
+    const prefix = `${course.id}/`;
+    const out: Record<string, number> = {};
+    for (const [k, n] of Object.entries(allPlayCounts)) if (k.startsWith(prefix)) out[k.slice(prefix.length)] = n;
+    return out;
+  }, [allPlayCounts, course.id]);
   const noteCount = useMemo(() => allNotes.filter((n) => n.courseId === course.id).length, [allNotes, course.id]);
 
   /** Course-level progress: 「已聽完 12 / 40 集」 and the one-tap next step. */
@@ -542,6 +550,26 @@ export default function CourseDetail({
     if (isLoadingAudio || audioError || audioTracks.length === 0) return;
     recordCourseEpisodeCount(course.id, audioTracks.length);
   }, [course.id, audioTracks.length, isLoadingAudio, audioError]);
+
+  /**
+   * Video-only courses: a video watched to the end counts like an episode
+   * heard, so the course shows up in 「我的學習」 with 「n / N」. Courses with
+   * audio keep counting the audio list (their videos are the same lectures).
+   */
+  const videoOnly = !course.audio_path && videoTracks.length > 0;
+  useEffect(() => {
+    if (videoOnly) recordCourseEpisodeCount(course.id, videoTracks.length);
+  }, [videoOnly, course.id, videoTracks.length]);
+  const watchedVideos = useMemo(
+    () => (videoOnly ? new Set(Object.keys(episodeCompleted)) : undefined),
+    [videoOnly, episodeCompleted]
+  );
+  const handleVideoEnded = useCallback(
+    (track: { filename: string; displayName?: string }) => {
+      if (videoOnly) recordCompleted(course.id, track.displayName || track.filename);
+    },
+    [videoOnly, recordCompleted, course.id]
+  );
 
   // Counted once when the last unheard episode of a course is finished while
   // the course is open (not when an already finished course is opened).
@@ -730,6 +758,7 @@ export default function CourseDetail({
   /** The episode list, shown alone or beside the handout. */
   const audioTabElement = (
     <AudioTab
+      playCounts={playCounts}
       tracks={audioTracks}
       filteredTracks={filteredAudioTracks}
       visibleTracks={visibleAudioTracks}
@@ -1085,6 +1114,8 @@ export default function CourseDetail({
                   currentTrackIndex={safeVideoIndex}
                   onTrackChange={handleVideoSelect}
                   courseTitle={course.name}
+                  onTrackEnded={handleVideoEnded}
+                  finishedKeys={watchedVideos}
                 />
               )}
             </div>
@@ -1154,6 +1185,8 @@ export default function CourseDetail({
                   currentTrackIndex={safeVideoIndex}
                   onTrackChange={handleVideoSelect}
                   courseTitle={course.name}
+                  onTrackEnded={handleVideoEnded}
+                  finishedKeys={watchedVideos}
                 />
               </div>
               <div

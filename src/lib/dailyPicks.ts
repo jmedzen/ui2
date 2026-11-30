@@ -207,3 +207,22 @@ const CARD_ICONS = ['📖', '🪷', '🧘', '💎', '🏛️', '📜', '🌸', '
 export function iconForCourse(course: CourseItem): string {
   return CARD_ICONS[Math.abs(course.id) % CARD_ICONS.length];
 }
+
+/**
+ * 今日法語: one short teaching from 法語珠璣 a day, the same for everyone on
+ * that day. Spread with a prime step so neighbouring days are not neighbouring
+ * titles in the catalog.
+ */
+export function pickDailySaying(courses: CourseItem[], dayIndex: number): CourseItem | null {
+  const sayings = courses
+    .filter((c) => c.sub_menu_title === '法語珠璣' && Boolean(c.audio_path || c.video_path))
+    .sort((a, b) => a.id - b.id);
+  if (sayings.length === 0) return null;
+  const i = (((dayIndex * 7919) % sayings.length) + sayings.length) % sayings.length;
+  return sayings[i];
+}
+
+/** A saying's title without the catalog's 「（音頻）」 marker. */
+export function sayingText(name: string): string {
+  return name.replace(/[（(](音頻|音訊|影音|視頻)[）)]\s*$/, '').trim();
+}

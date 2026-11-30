@@ -5295,3 +5295,92 @@ button.download-btn-sm {
 .course-guide-text {
   flex-basis: 100%;
 }
+
+.video-grid-btn.watched:not(.active) {
+  color: var(--text-muted);
+}
+
+/* 聽法節奏 (我的學習) */
+.listening-rhythm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.listening-rhythm-text {
+  margin: 0;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+}
+
+.listening-rhythm-hide {
+  margin-left: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: calc(12px * var(--font-scale));
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.listening-rhythm-days {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.listening-rhythm-day {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--bg-hover);
+}
+
+.listening-rhythm-day.some {
+  background: var(--jade-accent);
+  opacity: 0.5;
+}
+
+.listening-rhythm-day.full {
+  background: var(--jade-accent);
+}
+
+.learning-data-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+/* 今日法語 */
+.daily-saying-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--gold-accent);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.daily-saying-label {
+  font-size: calc(13px * var(--font-scale));
+  color: var(--gold-accent);
+  font-weight: 600;
+}
+
+.daily-saying-text {
+  flex: 1;
+  min-width: 12em;
+  margin: 0;
+  font-size: calc(17px * var(--font-scale));
+  color: var(--text-primary);
+  line-height: 1.6;
+}

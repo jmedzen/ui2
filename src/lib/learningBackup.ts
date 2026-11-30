@@ -33,6 +33,7 @@ import {
 import { RECENT_COURSES_STORAGE_KEY, notifyRecentCourses, parseRecentCourseIds } from './recentCourses';
 import { notifyNotes } from './studyNotes';
 import { LEARNING_PATH_KEY, notifyChosenPath, parseChosenPath } from './learningPaths';
+import { notifyListening } from './listeningStats';
 
 export const BACKUP_APP_ID = 'fayun-ui2-learning';
 export const BACKUP_FORMAT_VERSION = 1;
@@ -330,6 +331,7 @@ export function notifyLearningDataReplaced(): void {
   notifyRecentCourses();
   notifyNotes();
   notifyChosenPath();
+  notifyListening();
 }
 
 /* ------------------------------------------------------------------ *

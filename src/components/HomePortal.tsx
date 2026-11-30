@@ -9,6 +9,8 @@ import {
 } from '@/lib/playbackStore';
 import {
   pickDailyPicks,
+  pickDailySaying,
+  sayingText,
   describeCourse,
   iconForCourse,
   dayLabelFromIndex,
@@ -257,6 +259,11 @@ export default function HomePortal({
     return pickDailyPicks(courses, dayIndex, DAILY_PICK_COUNT, { excludeIds: flagshipIds });
   }, [isHydrated, courses, dayIndex, hasCatalog, featuredCourses, yogaCourse]);
 
+  const dailySaying = useMemo(
+    () => (isHydrated && hasCatalog ? pickDailySaying(courses, dayIndex) : null),
+    [isHydrated, hasCatalog, courses, dayIndex]
+  );
+
   // Pure function of the day index, so the label rolls over at midnight with
   // the picks and never reads the clock during render.
   const dailyPicksLabel = useMemo(
@@ -355,6 +362,23 @@ export default function HomePortal({
       {/* Suggested study paths (從這裡開始), or progress along the chosen one. */}
       {hasCatalog && (
         <LearningPaths courses={courses} onSelectCourse={onSelectCourse} onStartCourse={onStartCourse} />
+      )}
+
+      {/* 今日法語: one short teaching a day from 法語珠璣. */}
+      {dailySaying && (
+        <section className="daily-saying-card" aria-label="今日法語">
+          <span className="daily-saying-label">🪷 今日法語</span>
+          <p className="daily-saying-text">「{sayingText(dailySaying.name)}」</p>
+          <div className="daily-saying-actions">
+            <button
+              type="button"
+              className="home-action-btn secondary"
+              onClick={() => (onStartCourse ? onStartCourse(dailySaying) : onSelectCourse(dailySaying))}
+            >
+              ▶ 聽這則法語
+            </button>
+          </div>
+        </section>
       )}
 
       {/* Hero Welcome Banner */}

@@ -694,7 +694,9 @@ export default function Home() {
    */
   const handleResumeFromHome = (course: CourseItem, filename: string, position: number, next?: boolean) => {
     trackEvent('resume_home');
-    setAutoPlayRequest({ filename, position, next });
+    // A course with no audio (video only) has nothing to queue; a request left
+    // pending would play in whichever course opens next.
+    setAutoPlayRequest(course.audio_path ? { filename, position, next } : null);
     openCourse(course);
   };
 
@@ -703,7 +705,7 @@ export default function Home() {
 
   /** Opens a course and starts its first episode once the list is known. */
   const handleStartCourse = (course: CourseItem) => {
-    setAutoPlayRequest({ filename: '', position: 0, first: true });
+    setAutoPlayRequest(course.audio_path ? { filename: '', position: 0, first: true } : null);
     openCourse(course);
   };
 

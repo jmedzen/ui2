@@ -9,6 +9,7 @@ import {
   subscribeCourseActivities,
   type CourseActivity
 } from '@/lib/courseProgress';
+import ListeningRhythm from './ListeningRhythm';
 
 /** Courses in progress shown on the home page (the newest one is the card above). */
 const MAX_IN_PROGRESS = 5;
@@ -82,6 +83,8 @@ export default function MyLearning({
         <h2 className="section-title" id="my-learning-title">📿 我的學習</h2>
         <span className="section-subtitle">正在研讀的課程與收藏，紀錄只存在這台裝置（可在設定中備份）</span>
       </div>
+
+      <ListeningRhythm />
 
       {children}
 
