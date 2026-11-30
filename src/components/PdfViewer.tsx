@@ -32,15 +32,38 @@ export default function PdfViewer({ pdfs, courseTitle }: PdfViewerProps) {
   // `pdfs` array identity reset it on every discovery refresh (the parent
   // replaces the array), flashing the first document while the user was
   // reading another.
-  const lastCourseRef = useRef(courseTitle);
+  //
+  // The last handout opened in each course is remembered (本地分 has 503, and
+  // every visit used to start again at the first one).
+  const storageKey = `fayun_last_pdf_${courseTitle}`;
+  // Restored once the list for this course exists, so an empty first render
+  // (still loading) can neither pick index 0 nor overwrite the stored one.
+  const restoredForRef = useRef<string | null>(null);
   useEffect(() => {
-    if (lastCourseRef.current !== courseTitle) {
-      lastCourseRef.current = courseTitle;
-      setSelectedPdfIndex(0);
+    if (pdfs.length === 0) return;
+    if (restoredForRef.current !== courseTitle) {
+      restoredForRef.current = courseTitle;
+      let stored = 0;
+      try {
+        stored = parseInt(window.localStorage.getItem(storageKey) || '0', 10) || 0;
+      } catch {}
+      setSelectedPdfIndex(stored >= 0 && stored < pdfs.length ? stored : 0);
       return;
     }
     setSelectedPdfIndex((prev) => (prev < pdfs.length ? prev : 0));
-  }, [courseTitle, pdfs.length]);
+  }, [courseTitle, pdfs.length, storageKey]);
+
+  /**
+   * A reader's choice, saved as it is made. Not saved from an effect: the
+   * restore above and a save effect ran in the same commit, and a remount
+   * while the list was loading then stored the pre-restore 0.
+   */
+  const choosePdf = (index: number) => {
+    setSelectedPdfIndex(index);
+    try {
+      window.localStorage.setItem(storageKey, String(index));
+    } catch {}
+  };
 
   // Escape exits fullscreen mode. "Fullscreen" here is a CSS class (not the
   // Fullscreen API), so the browser's own Escape handling does not apply and
@@ -73,7 +96,7 @@ export default function PdfViewer({ pdfs, courseTitle }: PdfViewerProps) {
           <span className="pdf-label">📄 講義筆記：</span>
           <select
             value={selectedPdfIndex}
-            onChange={(e) => setSelectedPdfIndex(Number(e.target.value))}
+            onChange={(e) => choosePdf(Number(e.target.value))}
             className="pdf-dropdown"
           >
             {pdfs.map((pdf, i) => (

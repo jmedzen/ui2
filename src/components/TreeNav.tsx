@@ -389,24 +389,28 @@ export default function TreeNav({
           <button
             className={`filter-pill ${mediaFilter === 'all' ? 'active' : ''}`}
             onClick={() => setMediaFilter('all')}
+            aria-pressed={mediaFilter === 'all'}
           >
             全部
           </button>
           <button
             className={`filter-pill ${mediaFilter === 'audio' ? 'active' : ''}`}
             onClick={() => setMediaFilter('audio')}
+            aria-pressed={mediaFilter === 'audio'}
           >
             🎙️ 音訊
           </button>
           <button
             className={`filter-pill ${mediaFilter === 'video' ? 'active' : ''}`}
             onClick={() => setMediaFilter('video')}
+            aria-pressed={mediaFilter === 'video'}
           >
             🎥 影音
           </button>
           <button
             className={`filter-pill ${mediaFilter === 'pdf' ? 'active' : ''}`}
             onClick={() => setMediaFilter('pdf')}
+            aria-pressed={mediaFilter === 'pdf'}
           >
             📚 講義
           </button>

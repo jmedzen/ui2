@@ -10,6 +10,23 @@ import {
 import SiteUrlPanel from './SiteUrlPanel';
 import packageInfo from '../../package.json';
 
+/** Bytes as GB with two decimals, for the cache usage card. */
+function formatGb(bytes: number): string {
+  return `${(Math.max(0, bytes) / 1024 ** 3).toFixed(2)} GB`;
+}
+
+/**
+ * Banner text once the panel stops following a run. The panel follows for
+ * about 150 seconds, but on Workers a scan runs in cron batches and often
+ * takes longer; the banner used to stay at 「⏳ 已觸發…」 forever then.
+ */
+function finishNotice(label: string, finished: boolean): string {
+  const time = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+  return finished
+    ? `✅ ${label}已完成（${time}），結果見「最近維護結果」。`
+    : `⏳ ${label}仍在背景執行，可以關閉這個視窗；完成後「最近維護結果」會更新。（${time}）`;
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -193,9 +210,16 @@ export default function SettingsModal({
     setAccessLogoutUrl(typeof data.logoutUrl === 'string' ? data.logoutUrl : '');
   }, [safeFetchJson]);
 
-  const fetchLogs = useCallback(async (): Promise<string | null> => {
+  /**
+   * Reads the status payload. Background polls pass `silent`: they used to
+   * flip `isFetchingLogs`, which greys out every action button, so the
+   * buttons flickered disabled every 3 seconds and a press often landed on
+   * the disabled state. Only a manual refresh shows as busy now.
+   */
+  const fetchLogs = useCallback(async (options?: { silent?: boolean }): Promise<string | null> => {
+    const silent = Boolean(options?.silent);
     try {
-      setIsFetchingLogs(true);
+      if (!silent) setIsFetchingLogs(true);
       const { ok, data } = await safeFetchJson('/api/scan');
       if (ok) {
         const restricted = Boolean(data.logsRestricted);
@@ -225,7 +249,7 @@ export default function SettingsModal({
       setLogs(`⚠️ 讀取日誌失敗: ${errorMessage(e)}`);
       return null;
     } finally {
-      setIsFetchingLogs(false);
+      if (!silent) setIsFetchingLogs(false);
     }
     // setLastRun is a stable useCallback (ref mirror + setState), and
     // safeFetchJson is a stable useCallback with no deps, so neither can cause
@@ -317,7 +341,7 @@ export default function SettingsModal({
     // the running flag from the same /api/scan payload.
     const refresh = async () => {
       if (cancelled) return;
-      await fetchLogs();
+      await fetchLogs({ silent: true });
     };
 
     refresh();
@@ -360,7 +384,7 @@ export default function SettingsModal({
         // regardless, so leaving the loop is purely a UI concern.
         const finished = await pollUntilRunFinishes(data.runId, 60);
         if (!isMountedRef.current) return;
-        if (finished) setLocalNotice('');
+        setLocalNotice(finishNotice('媒體同步', finished));
 
         if (onRefreshCourses && isMountedRef.current) {
           await onRefreshCourses();
@@ -381,7 +405,7 @@ export default function SettingsModal({
         // for a task that did not exist.
         const hint =
           data.status === 'unavailable'
-            ? '（資料目錄無法寫入，請確認 ./data 掛載權限）'
+            ? '（伺服器暫時無法寫入維護紀錄，請稍後再試）'
             : data.status === 'busy'
               ? '（請稍候，或檢查是否有殘留的掃描程序）'
               : status === 403
@@ -414,7 +438,7 @@ export default function SettingsModal({
         // record, never from the shared log tail.
         const finished = await pollUntilRunFinishes(data.runId, 60);
         if (!isMountedRef.current) return;
-        if (finished) setLocalNotice('');
+        setLocalNotice(finishNotice('巡檢修復', finished));
 
         if (onRefreshCourses && isMountedRef.current) {
           await onRefreshCourses();
@@ -431,7 +455,7 @@ export default function SettingsModal({
         }
         const hint =
           data.status === 'unavailable'
-            ? '（資料目錄無法寫入，請確認 ./data 掛載權限）'
+            ? '（伺服器暫時無法寫入維護紀錄，請稍後再試）'
             : data.status === 'busy'
               ? '（請稍候，或檢查是否有殘留的掃描程序）'
               : status === 403
@@ -498,7 +522,7 @@ export default function SettingsModal({
     async (runId: string | undefined, iterations: number): Promise<boolean> => {
       for (let i = 0; i < iterations; i++) {
         if (!(await interruptibleSleep(2500))) return false;
-        const latestLogs = await fetchLogs();
+        const latestLogs = await fetchLogs({ silent: true });
         if (!isMountedRef.current) return false;
         if (
           runId &&
@@ -825,7 +849,9 @@ export default function SettingsModal({
                   <div className="stat-card">
                     <span className="stat-label">💾 媒體快取容量</span>
                     <span className="stat-value">
-                      {cacheStats ? `${cacheStats.maxGb} GB` : '20 GB'}
+                      {cacheStats
+                        ? `已用 ${formatGb(cacheStats.currentBytes)} / ${cacheStats.maxGb} GB（${cacheStats.fileCount} 個檔）`
+                        : '---'}
                     </span>
                   </div>
                   <div className="stat-card">
@@ -931,12 +957,12 @@ export default function SettingsModal({
                     </button>
                   </div>
 
-                  <div className="tooltip-action-wrapper" data-tooltip="從網頁伺服器重新載入最新 scanner.log 內容">
+                  <div className="tooltip-action-wrapper" data-tooltip="重新讀取最新的維護紀錄">
                     <button
                       className="log-refresh-btn"
-                      onClick={fetchLogs}
+                      onClick={() => void fetchLogs()}
                       disabled={isFetchingLogs || isTriggeringScan || isTriggeringHeal || isTaskRunning}
-                      title="從網頁伺服器重新載入最新 scanner.log 內容"
+                      title="重新讀取最新的維護紀錄"
                     >
                       🔄 重新整理日誌
                     </button>
@@ -966,7 +992,7 @@ export default function SettingsModal({
               {isAdminAuthenticated && !logsRestricted && (
                 <div className="log-window-wrapper">
                   <div className="log-window-header">
-                    <span className="log-file-tag">📄 scanner.log</span>
+                    <span className="log-file-tag">📄 維護紀錄</span>
                     <span className="log-hint">
                       紀錄 fayun.org 媒體掃描、新上架與路徑自我修復歷史資訊（每 3 秒自動更新，自動跳至最新）
                     </span>

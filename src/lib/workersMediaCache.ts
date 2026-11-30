@@ -108,6 +108,30 @@ export async function evictMedia(cache: WorkersMediaCache): Promise<number> {
   return removed;
 }
 
+/**
+ * Usage of the cache for the admin panel: indexed bytes and file count from
+ * D1 against the configured budget. One aggregate query.
+ */
+export async function workersCacheStats(
+  cache: WorkersMediaCache
+): Promise<{ currentBytes: number; maxBytes: number; fileCount: number; maxGb: number }> {
+  let currentBytes = 0;
+  let fileCount = 0;
+  if (cache.db) {
+    const row = await cache.db
+      .prepare('SELECT COALESCE(SUM(size), 0) AS total, COUNT(*) AS files FROM media_cache')
+      .first<{ total: number; files: number }>();
+    currentBytes = Number(row?.total ?? 0);
+    fileCount = Number(row?.files ?? 0);
+  }
+  return {
+    currentBytes,
+    maxBytes: cache.maxBytes,
+    fileCount,
+    maxGb: Math.round((cache.maxBytes / 1024 ** 3) * 100) / 100
+  };
+}
+
 /** Fills already running in this isolate, so repeated misses start one fill. */
 const inFlight = new Set<string>();
 

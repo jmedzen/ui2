@@ -4512,3 +4512,44 @@ button.download-btn-sm {
     overflow: hidden;
   }
 }
+
+/* Minimized player: a pause / resume button beside 「播放中 ▲」. */
+.player-floating-group {
+  position: fixed;
+  bottom: 20px;
+  right: 24px;
+  z-index: 1001;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-floating-group .player-floating-restore-btn {
+  position: static;
+}
+
+.player-floating-toggle-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--gold-accent);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 4px 16px var(--shadow-strong);
+  font-size: calc(15px * var(--font-scale));
+  cursor: pointer;
+  animation: slideUpFade 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.player-floating-toggle-btn:hover,
+.player-floating-toggle-btn:focus-visible {
+  background: var(--gold-accent);
+  color: var(--on-gold);
+}
+
+@media (max-width: 960px) {
+  .player-floating-group {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    right: 14px;
+  }
+}
