@@ -20,6 +20,14 @@ import { summarizeCourse, recordCourseEpisodeCount, formatClock } from '@/lib/co
 import { trackEvent } from '@/lib/usageStats';
 import { pdfIndexForEpisode } from '@/lib/pdfEpisodeMatch';
 import { courseGuide } from '@/lib/courseGuide';
+import {
+  getOfflineMediaServerSnapshot,
+  getOfflineMediaSnapshot,
+  isSavedOffline,
+  offlineSupport,
+  saveForOffline,
+  subscribeOfflineMedia
+} from '@/lib/offlineMedia';
 import { getPlayCountsServerSnapshot, getPlayCountsSnapshot, subscribeListening } from '@/lib/listeningStats';
 import VideoPlayer from './VideoPlayer';
 import PdfViewer from './PdfViewer';
@@ -503,6 +511,10 @@ export default function CourseDetail({
 
   const allNotes = useSyncExternalStore(subscribeNotes, getNotesSnapshot, getNotesServerSnapshot);
   const guide = useMemo(() => courseGuide(course), [course]);
+  const canSaveOffline = useSyncExternalStore(offlineSupport.subscribe, offlineSupport.get, offlineSupport.server);
+  const offlineSet = useSyncExternalStore(subscribeOfflineMedia, getOfflineMediaSnapshot, getOfflineMediaServerSnapshot);
+  /** 「下載接下來 3 集」: progress text while saving, then the outcome. */
+  const [offlineStatus, setOfflineStatus] = useState<{ courseId: number; text: string; busy: boolean } | null>(null);
   const allPlayCounts = useSyncExternalStore(subscribeListening, getPlayCountsSnapshot, getPlayCountsServerSnapshot);
   const playCounts = useMemo(() => {
     const prefix = `${course.id}/`;
@@ -521,6 +533,34 @@ export default function CourseDetail({
     () => summarizeCourse(episodeKeys, episodeProgress, episodeCompleted),
     [episodeKeys, episodeProgress, episodeCompleted]
   );
+
+  /** The next three episodes from where the reader is, for offline saving. */
+  const upcomingTracks = useMemo(() => {
+    const start = courseSummary.next?.index ?? 0;
+    return audioTracks.slice(start, start + 3);
+  }, [audioTracks, courseSummary.next?.index]);
+  const upcomingSaved = upcomingTracks.length > 0 && upcomingTracks.every((t) => isSavedOffline(t.proxyUrl, offlineSet));
+  const handleSaveOffline = async () => {
+    const tracks = upcomingTracks;
+    if (tracks.length === 0) return;
+    const id = course.id;
+    trackEvent('offline_download');
+    setOfflineStatus({ courseId: id, text: `下載中 0 / ${tracks.length}…`, busy: true });
+    const result = await saveForOffline(
+      tracks.map((t) => t.proxyUrl),
+      (done, total) => setOfflineStatus({ courseId: id, text: `下載中 ${done} / ${total}…`, busy: true })
+    );
+    const first = tracks[0].index + 1;
+    const last = tracks[tracks.length - 1].index + 1;
+    setOfflineStatus({
+      courseId: id,
+      busy: false,
+      text:
+        result.failed === 0
+          ? `✓ 第 ${first}${last > first ? `–${last}` : ''} 集已可離線收聽`
+          : `已存 ${result.saved} 集，${result.failed} 集未能下載（檔案過大或網路中斷）`
+    });
+  };
 
   /**
    * The handout of the episode in the player (when it is from this course),
@@ -759,6 +799,7 @@ export default function CourseDetail({
   const audioTabElement = (
     <AudioTab
       playCounts={playCounts}
+      offlineSet={offlineSet}
       tracks={audioTracks}
       filteredTracks={filteredAudioTracks}
       visibleTracks={visibleAudioTracks}
@@ -987,6 +1028,23 @@ export default function CourseDetail({
                   ↺ 從第 1 集複習
                 </button>
                 </>
+              )}
+              {offlineStatus?.courseId === course.id ? (
+                <span className="course-offline-status" role="status">{offlineStatus.text}</span>
+              ) : upcomingSaved ? (
+                <span className="course-offline-status">📥 接下來 {upcomingTracks.length} 集已可離線收聽</span>
+              ) : (
+                upcomingTracks.length > 0 &&
+                canSaveOffline && (
+                  <button
+                    type="button"
+                    className="home-action-btn secondary"
+                    onClick={() => void handleSaveOffline()}
+                    title="存到這台裝置，沒有網路（例如通勤、山上）也能聽"
+                  >
+                    📥 下載接下來 {upcomingTracks.length} 集
+                  </button>
+                )
               )}
             </div>
           </div>

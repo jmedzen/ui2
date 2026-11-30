@@ -219,6 +219,13 @@ export async function getOptimalMediaRoute(
   const path = cleanMediaPath(rawPath);
   const proxyUrl = `/api/proxy?path=${encodeURIComponent(path)}`;
 
+  // 0. Saved on this device for offline listening: the service worker serves
+  //    the proxy URL from its cache, so take that route (a direct fayun.org
+  //    URL is cross-origin and never reaches the worker).
+  if (await isMediaCachedLocally(proxyUrl)) {
+    return { route: 'proxy', directSpeedKbps: 0, proxySpeedKbps: 50000, activeUrl: proxyUrl };
+  }
+
   // 1. Always trigger server background cache to guarantee local disk copy
   triggerBackgroundServerCache(path);
 
@@ -339,4 +346,16 @@ export function resolvePlaybackRoute(
     activeUrl: `/api/proxy?path=${encodeURIComponent(path)}`
   };
   return withDeadline(getOptimalMediaRoute(rawPath, directUrl), deadlineMs, proxyFallback);
+}
+
+/** Whether the service worker's media cache holds a complete copy of this proxy URL. */
+async function isMediaCachedLocally(proxyUrl: string): Promise<boolean> {
+  if (typeof window === 'undefined' || !('caches' in window)) return false;
+  try {
+    const cache = await caches.open('fayun-media-v2');
+    const url = new URL(proxyUrl, window.location.href).href;
+    return Boolean(await cache.match(url, { ignoreVary: true }));
+  } catch {
+    return false;
+  }
 }

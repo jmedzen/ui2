@@ -5426,3 +5426,19 @@ button.download-btn-sm {
   color: var(--text-primary);
   line-height: 1.6;
 }
+
+/* 離線收聽 */
+.course-offline-status,
+.episode-offline {
+  font-size: calc(12px * var(--font-scale));
+  color: var(--jade-accent);
+}
+
+.course-offline-status {
+  align-self: center;
+}
+
+.episode-offline {
+  margin-left: 6px;
+  white-space: nowrap;
+}

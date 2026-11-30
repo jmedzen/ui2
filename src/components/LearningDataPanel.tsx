@@ -13,6 +13,7 @@ import {
 import { trackEvent } from '@/lib/usageStats';
 import { getNotesSnapshot, notesToMarkdown } from '@/lib/studyNotes';
 import { downloadText } from './NotesTab';
+import { clearOfflineMedia, offlineUsage, type OfflineUsage } from '@/lib/offlineMedia';
 import { getRhythmHiddenSnapshot, setRhythmHidden, subscribeListening } from '@/lib/listeningStats';
 
 /**
@@ -24,12 +25,16 @@ export default function LearningDataPanel({ children }: { children?: React.React
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [standalone, setStandalone] = useState<boolean>(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [usage, setUsage] = useState<OfflineUsage | null>(null);
   const rhythmHidden = useSyncExternalStore(subscribeListening, getRhythmHiddenSnapshot, () => false);
 
   useEffect(() => {
     let cancelled = false;
     void isStoragePersisted().then((value) => {
       if (!cancelled) setPersisted(value);
+    });
+    void offlineUsage().then((value) => {
+      if (!cancelled) setUsage(value);
     });
     const timer = setTimeout(() => {
       if (!cancelled) setStandalone(isStandaloneApp());
@@ -133,6 +138,24 @@ export default function LearningDataPanel({ children }: { children?: React.React
             ? '✓ 瀏覽器已同意保留本站紀錄。'
             : '💡 在 iPhone / iPad 的 Safari 按「分享 → 加入主畫面」，從主畫面開啟本站，紀錄就不會因 7 天未造訪而被清除。'}
       </p>
+
+      {usage && usage.episodes > 0 && (
+        <p className="learning-data-status">
+          📥 已存 {usage.episodes} 個音檔／講義供離線使用
+          {usage.bytes !== null && `（本站共用約 ${Math.max(1, Math.round(usage.bytes / 1048576))} MB）`}
+          <button
+            type="button"
+            className="listening-rhythm-hide"
+            onClick={async () => {
+              await clearOfflineMedia();
+              setUsage(await offlineUsage());
+              setNotice('已清除離線音檔。學習紀錄不受影響。');
+            }}
+          >
+            清除離線音檔
+          </button>
+        </p>
+      )}
 
       <label className="learning-data-toggle">
         <input
