@@ -16,10 +16,25 @@ import {
   getCourseCompletedServerSnapshot,
   resumeTimeFor
 } from '@/lib/playbackStore';
+import { summarizeCourse, recordCourseEpisodeCount, formatClock } from '@/lib/courseProgress';
+import { trackEvent } from '@/lib/usageStats';
+import { pdfIndexForEpisode } from '@/lib/pdfEpisodeMatch';
+import { courseGuide } from '@/lib/courseGuide';
+import {
+  getOfflineMediaServerSnapshot,
+  getOfflineMediaSnapshot,
+  isSavedOffline,
+  offlineSupport,
+  saveForOffline,
+  subscribeOfflineMedia
+} from '@/lib/offlineMedia';
+import { getPlayCountsServerSnapshot, getPlayCountsSnapshot, subscribeListening } from '@/lib/listeningStats';
 import VideoPlayer from './VideoPlayer';
 import PdfViewer from './PdfViewer';
 import ListErrorState from './ListErrorState';
 import AudioTab from './AudioTab';
+import NotesTab from './NotesTab';
+import { getNotesServerSnapshot, getNotesSnapshot, subscribeNotes } from '@/lib/studyNotes';
 
 interface CourseDetailProps {
   course: CourseItem;
@@ -47,6 +62,12 @@ interface CourseDetailProps {
   /** 1-based episode from a shared /course/<id>/ep/<n> link, shown once. */
   focusEpisode?: number | null;
   onFocusEpisodeConsumed?: () => void;
+  /** Series placement, when the course is one part of a longer study. */
+  series?: SeriesPlacement | null;
+  /** Opens another course (series navigation). */
+  onOpenCourse?: (course: CourseItem) => void;
+  /** Opens another course and starts its first episode. */
+  onStartCourse?: (course: CourseItem) => void;
 }
 
 /**
@@ -57,6 +78,18 @@ export interface AutoPlayRequest {
   filename: string;
   position: number;
   next?: boolean;
+  /** Start the course's first episode (the next part of a series). */
+  first?: boolean;
+}
+
+/** Where this course sits in its series (本地分 卷 3 of 50, …). */
+export interface SeriesPlacement {
+  title: string;
+  /** 0-based. */
+  position: number;
+  total: number;
+  prev: CourseItem | null;
+  next: CourseItem | null;
 }
 
 const MIN_SPLIT_RATIO = 25;
@@ -103,9 +136,9 @@ const videoIndexStoreFor = (courseId: number) =>
   });
 
 /** Tabs the detail pane can show; also used to validate the stored value. */
-type ActiveTab = 'audio' | 'video' | 'pdf' | 'info' | 'split';
+type ActiveTab = 'audio' | 'video' | 'pdf' | 'info' | 'split' | 'study' | 'notes';
 
-const ACTIVE_TABS: readonly ActiveTab[] = ['audio', 'video', 'pdf', 'info', 'split'];
+const ACTIVE_TABS: readonly ActiveTab[] = ['audio', 'video', 'pdf', 'info', 'split', 'study', 'notes'];
 
 /**
  * Validates a value read back from localStorage.
@@ -130,9 +163,12 @@ export default function CourseDetail({
   onAutoPlayConsumed,
   focusPlayingToken,
   focusEpisode,
-  onFocusEpisodeConsumed
+  onFocusEpisodeConsumed,
+  series,
+  onOpenCourse,
+  onStartCourse
 }: CourseDetailProps) {
-  const { currentTrack, isPlaying, playTrack, togglePlay } = useAudio();
+  const { currentTrack, isPlaying, playTrack, togglePlay, seekTo, recordCompleted } = useAudio();
 
 
   /** Episode index to scroll into view once it is rendered. */
@@ -159,6 +195,8 @@ export default function CourseDetail({
     useVideoTracks(course, reloadToken);
   const { tracks: pdfTracks, isLoading: isLoadingPdf, error: pdfError } =
     usePdfTracks(course, reloadToken);
+  /** Audio + handout side by side, for the 413 courses that have both. */
+  const hasStudyView = pdfTracks.length > 0 && audioTracks.length > 0;
 
   // Draggable Split-Screen Ratio
   /**
@@ -258,7 +296,10 @@ export default function CourseDetail({
   // A stored `video`/`split` tab is not reachable for a course with no video, so
   // it falls back to the audio tab rather than rendering an empty pane.
   const activeTab: ActiveTab =
-    (tabOverride === 'video' || tabOverride === 'split') && !hasVideo ? 'audio' : tabOverride;
+    ((tabOverride === 'video' || tabOverride === 'split') && !hasVideo) ||
+    (tabOverride === 'study' && !isLoadingPdf && pdfTracks.length === 0)
+      ? 'audio'
+      : tabOverride;
 
   const setActiveTab = (tab: ActiveTab) => {
     tabStoreFor(course.id).set(tab);
@@ -323,7 +364,7 @@ export default function CourseDetail({
     }
   }
 
-  const handleTabClick = (tab: 'audio' | 'video' | 'pdf' | 'info' | 'split') => {
+  const handleTabClick = (tab: ActiveTab) => {
     if ((tab === 'video' || tab === 'split') && !hasVideo) {
       return;
     }
@@ -332,6 +373,7 @@ export default function CourseDetail({
     // video player pauses the audio when a video actually starts playing.
     // The store persists and notifies subscribers; no separate localStorage
     // write here, which would be a second path to the same key.
+    if (tab === 'study' && activeTab !== 'study') trackEvent('pdf_follow');
     setActiveTab(tab);
   };
 
@@ -343,7 +385,9 @@ export default function CourseDetail({
     const order: ActiveTab[] = ['audio'];
     if (hasVideo) order.push('video');
     order.push('pdf');
+    if (hasStudyView) order.push('study');
     if (hasVideo && pdfTracks.length > 0) order.push('split');
+    order.push('notes');
     order.push('info');
     const i = order.indexOf(activeTab);
     let next: ActiveTab | null = null;
@@ -396,6 +440,26 @@ export default function CourseDetail({
   useEffect(() => {
     if (!autoPlayRequest || audioTracks.length === 0) return;
 
+    if (autoPlayRequest.first) {
+      const first = audioTracks.find((t) => t.index === 0) ?? audioTracks[0];
+      playTrack(
+        course.name,
+        course.id,
+        audioTracks.map((t) => ({
+          filename: t.displayName || t.filename,
+          url: t.url,
+          proxyUrl: t.proxyUrl,
+          index: t.index
+        })),
+        first.index
+      );
+      // A one-shot response to the consumed request, as below.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPendingScrollIndex(first.index);
+      onAutoPlayConsumed?.();
+      return;
+    }
+
     const named =
       audioTracks.find((t) => (t.displayName || t.filename) === autoPlayRequest.filename) ||
       audioTracks.find((t) => t.filename === autoPlayRequest.filename) ||
@@ -405,8 +469,11 @@ export default function CourseDetail({
       ? audioTracks.find((t) => t.index === named.index + 1)
       : named;
     if (!target) {
-      // The finished episode was the last one: nothing to start.
+      // The finished episode was the last one: carry on with the next part
+      // of the series, if there is one.
       onAutoPlayConsumed?.();
+      const nextPart = series?.next ?? null;
+      if (nextPart && onStartCourse) onStartCourse(nextPart);
       return;
     }
 
@@ -424,10 +491,9 @@ export default function CourseDetail({
     );
     // Show the started episode too (it may be past the first batch): a
     // one-shot response to the consumed request, not a render cascade.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPendingScrollIndex(target.index);
     onAutoPlayConsumed?.();
-  }, [autoPlayRequest, audioTracks, course.name, course.id, playTrack, onAutoPlayConsumed]);
+  }, [autoPlayRequest, audioTracks, course.name, course.id, playTrack, onAutoPlayConsumed, series?.next, onStartCourse]);
 
   // Partly heard episodes of this course, for the 「聽到 12:30」 marks.
   const episodeProgress = useSyncExternalStore(
@@ -441,6 +507,150 @@ export default function CourseDetail({
     subscribeProgress,
     () => getCourseCompletedSnapshot(course.id),
     getCourseCompletedServerSnapshot
+  );
+
+  const allNotes = useSyncExternalStore(subscribeNotes, getNotesSnapshot, getNotesServerSnapshot);
+  const guide = useMemo(() => courseGuide(course), [course]);
+  const canSaveOffline = useSyncExternalStore(offlineSupport.subscribe, offlineSupport.get, offlineSupport.server);
+  const offlineSet = useSyncExternalStore(subscribeOfflineMedia, getOfflineMediaSnapshot, getOfflineMediaServerSnapshot);
+  /** 「下載接下來 3 集」: progress text while saving, then the outcome. */
+  const [offlineStatus, setOfflineStatus] = useState<{ courseId: number; text: string; busy: boolean } | null>(null);
+  const allPlayCounts = useSyncExternalStore(subscribeListening, getPlayCountsSnapshot, getPlayCountsServerSnapshot);
+  const playCounts = useMemo(() => {
+    const prefix = `${course.id}/`;
+    const out: Record<string, number> = {};
+    for (const [k, n] of Object.entries(allPlayCounts)) if (k.startsWith(prefix)) out[k.slice(prefix.length)] = n;
+    return out;
+  }, [allPlayCounts, course.id]);
+  const noteCount = useMemo(() => allNotes.filter((n) => n.courseId === course.id).length, [allNotes, course.id]);
+
+  /** Course-level progress: 「已聽完 12 / 40 集」 and the one-tap next step. */
+  const episodeKeys = useMemo(
+    () => audioTracks.map((t) => t.displayName || t.filename),
+    [audioTracks]
+  );
+  const courseSummary = useMemo(
+    () => summarizeCourse(episodeKeys, episodeProgress, episodeCompleted),
+    [episodeKeys, episodeProgress, episodeCompleted]
+  );
+
+  /** The next three episodes from where the reader is, for offline saving. */
+  const upcomingTracks = useMemo(() => {
+    const start = courseSummary.next?.index ?? 0;
+    return audioTracks.slice(start, start + 3);
+  }, [audioTracks, courseSummary.next?.index]);
+  const upcomingSaved = upcomingTracks.length > 0 && upcomingTracks.every((t) => isSavedOffline(t.proxyUrl, offlineSet));
+  const handleSaveOffline = async () => {
+    const tracks = upcomingTracks;
+    if (tracks.length === 0) return;
+    const id = course.id;
+    trackEvent('offline_download');
+    setOfflineStatus({ courseId: id, text: `下載中 0 / ${tracks.length}…`, busy: true });
+    const result = await saveForOffline(
+      tracks.map((t) => t.proxyUrl),
+      (done, total) => setOfflineStatus({ courseId: id, text: `下載中 ${done} / ${total}…`, busy: true })
+    );
+    const first = tracks[0].index + 1;
+    const last = tracks[tracks.length - 1].index + 1;
+    setOfflineStatus({
+      courseId: id,
+      busy: false,
+      text:
+        result.failed === 0
+          ? `✓ 第 ${first}${last > first ? `–${last}` : ''} 集已可離線收聽`
+          : `已存 ${result.saved} 集，${result.failed} 集未能下載（檔案過大或網路中斷）`
+    });
+  };
+
+  /**
+   * The handout of the episode in the player (when it is from this course),
+   * so the handout tab can follow the audio.
+   */
+  const playingEpisode = useMemo(() => {
+    if (!currentTrack || currentTrack.courseId !== course.id) return null;
+    return audioTracks.find((t) => (t.displayName || t.filename) === currentTrack.filename) ?? null;
+  }, [currentTrack, course.id, audioTracks]);
+  const followPdfIndex = useMemo(
+    () =>
+      playingEpisode
+        ? pdfIndexForEpisode(
+            pdfTracks.map((p) => p.filename),
+            playingEpisode.index,
+            playingEpisode.displayName || playingEpisode.filename,
+            audioTracks.length
+          )
+        : null,
+    [playingEpisode, pdfTracks, audioTracks.length]
+  );
+  const followEpisode = playingEpisode ? playingEpisode.index + 1 : null;
+
+  // Remember how many episodes this course really has, so the home page can
+  // show 「12 / 40」 for it without discovering the list again.
+  useEffect(() => {
+    if (isLoadingAudio || audioError || audioTracks.length === 0) return;
+    recordCourseEpisodeCount(course.id, audioTracks.length);
+  }, [course.id, audioTracks.length, isLoadingAudio, audioError]);
+
+  /**
+   * Video-only courses: a video watched to the end counts like an episode
+   * heard, so the course shows up in 「我的學習」 with 「n / N」. Courses with
+   * audio keep counting the audio list (their videos are the same lectures).
+   */
+  const videoOnly = !course.audio_path && videoTracks.length > 0;
+  useEffect(() => {
+    if (videoOnly) recordCourseEpisodeCount(course.id, videoTracks.length);
+  }, [videoOnly, course.id, videoTracks.length]);
+  const watchedVideos = useMemo(
+    () => (videoOnly ? new Set(Object.keys(episodeCompleted)) : undefined),
+    [videoOnly, episodeCompleted]
+  );
+  const handleVideoEnded = useCallback(
+    (track: { filename: string; displayName?: string }) => {
+      if (videoOnly) recordCompleted(course.id, track.displayName || track.filename);
+    },
+    [videoOnly, recordCompleted, course.id]
+  );
+
+  // Counted once when the last unheard episode of a course is finished while
+  // the course is open (not when an already finished course is opened).
+  const wasAllDoneRef = useRef<{ id: number; done: boolean } | null>(null);
+  useEffect(() => {
+    if (courseSummary.total === 0) return;
+    const prev = wasAllDoneRef.current;
+    if (prev && prev.id === course.id && !prev.done && courseSummary.allDone) {
+      trackEvent('course_complete');
+    }
+    wasAllDoneRef.current = { id: course.id, done: courseSummary.allDone };
+  }, [course.id, courseSummary.allDone, courseSummary.total]);
+
+  /** Starts an episode of this course from a position and shows it in the list. */
+  const startEpisode = useCallback(
+    (index: number, position: number) => {
+      const track = audioTracks.find((t) => t.index === index);
+      if (!track) return;
+      if (
+        currentTrack?.courseId === course.id &&
+        currentTrack.filename === (track.displayName || track.filename)
+      ) {
+        if (position > 0) seekTo(position);
+        if (!isPlaying) togglePlay();
+      } else {
+        playTrack(
+          course.name,
+          course.id,
+          audioTracks.map((t) => ({
+            filename: t.displayName || t.filename,
+            url: t.url,
+            proxyUrl: t.proxyUrl,
+            index: t.index
+          })),
+          index,
+          position > 0 ? position : undefined
+        );
+      }
+      setPendingScrollIndex(index);
+    },
+    [audioTracks, currentTrack, course.id, course.name, isPlaying, playTrack, togglePlay, seekTo]
   );
 
   const filteredAudioTracks = useMemo(() => audioTracks.filter((t) => {
@@ -585,6 +795,62 @@ export default function CourseDetail({
     return () => observer.disconnect();
   }, [hasMoreEpisodes, loadMore, visibleCount]);
 
+  /** The episode list, shown alone or beside the handout. */
+  const audioTabElement = (
+    <AudioTab
+      playCounts={playCounts}
+      offlineSet={offlineSet}
+      tracks={audioTracks}
+      filteredTracks={filteredAudioTracks}
+      visibleTracks={visibleAudioTracks}
+      availableVolumes={availableVolumes}
+      selectedVolume={selectedVolume}
+      onSelectVolume={setSelectedVolume}
+      episodeSearch={episodeSearch}
+      onSearchChange={setEpisodeSearch}
+      isLoading={isLoadingAudio}
+      error={audioError}
+      onRetry={retryLoad}
+      currentFilename={
+        currentTrack?.courseId === course.id ? currentTrack.filename : null
+      }
+      isPlaying={isPlaying}
+      progress={episodeProgress}
+      completed={episodeCompleted}
+      jumpTarget={jumpTarget}
+      onJump={() => jumpTarget && revealEpisode(jumpTarget.index)}
+      onClearFilters={() => {
+        setSelectedVolume('all');
+        setEpisodeSearch('');
+      }}
+      onPlay={(track) => {
+        // The episode already in the player pauses or resumes; it used
+        // to reload from the last save, up to 5 seconds back.
+        if (
+          currentTrack?.courseId === course.id &&
+          currentTrack.filename === (track.displayName || track.filename)
+        ) {
+          togglePlay();
+          return;
+        }
+        playTrack(
+          course.name,
+          course.id,
+          audioTracks.map((t) => ({
+            filename: t.displayName || t.filename,
+            url: t.url,
+            proxyUrl: t.proxyUrl,
+            index: t.index
+          })),
+          track.index
+        );
+      }}
+      hasMore={hasMoreEpisodes}
+      onLoadMore={loadMore}
+      loadMoreRef={loadMoreRef}
+    />
+  );
+
   return (
     <div className="course-detail-pane">
       {/* Course Top Title & Information Card */}
@@ -642,6 +908,14 @@ export default function CourseDetail({
         {/* Focus target when a course opens, so screen readers announce it. */}
         <h1 className="course-title" id="course-title" tabIndex={-1}>{course.name}</h1>
 
+        <p className="course-guide">
+          <span className={`course-level level-${guide.level}`} title={guide.levelNote}>
+            建議程度：{guide.level}
+          </span>
+          {guide.pathNote && <span className="course-guide-path">🧭 {guide.pathNote}</span>}
+          {guide.text && <span className="course-guide-text">{guide.text}</span>}
+        </p>
+
         <div className="course-meta-tags">
           <span className="meta-tag teacher">主講：玅境長老</span>
           <span className="meta-tag venue">地點：{course.location || '法雲寺'}</span>
@@ -659,6 +933,122 @@ export default function CourseDetail({
             <span className="meta-tag pdf-badge">📄 包含 {course.pdfs.length} 份 PDF 筆記講義</span>
           )}
         </div>
+
+        {series && (
+          <nav className="course-series-nav" aria-label="系列課程">
+            <span className="course-series-label">
+              📚 系列《{series.title}》第 {series.position + 1} / {series.total} 部
+            </span>
+            {series.prev && onOpenCourse && (
+              <button
+                type="button"
+                className="course-series-link"
+                onClick={() => onOpenCourse(series.prev as CourseItem)}
+                title={series.prev.name}
+              >
+                ‹ 上一部
+              </button>
+            )}
+            {series.next && onOpenCourse && (
+              <button
+                type="button"
+                className="course-series-link"
+                onClick={() => onOpenCourse(series.next as CourseItem)}
+                title={series.next.name}
+              >
+                下一部 ›
+              </button>
+            )}
+          </nav>
+        )}
+
+        {/* Course progress and the one-tap next step. */}
+        {!isLoadingAudio && !audioError && courseSummary.total > 0 && (
+          <div className="course-progress-card" role="group" aria-label="本課程學習進度">
+            <div className="course-progress-info">
+              <span className="course-progress-count">
+                {courseSummary.allDone
+                  ? `✓ 全部 ${courseSummary.total} 集已聽完`
+                  : courseSummary.untouched
+                    ? `共 ${courseSummary.total} 集，尚未開始`
+                    : `已聽完 ${courseSummary.finished} / ${courseSummary.total} 集`}
+              </span>
+              {!courseSummary.untouched && (
+                <span className="course-progress-percent">{courseSummary.percent}%</span>
+              )}
+              <div
+                className="course-progress-bar"
+                role="progressbar"
+                aria-label="已聽完的比例"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={courseSummary.percent}
+              >
+                <span style={{ width: `${courseSummary.percent}%` }} />
+              </div>
+            </div>
+            <div className="course-progress-actions">
+              {courseSummary.next ? (
+                <button
+                  type="button"
+                  className="home-action-btn primary"
+                  onClick={() => {
+                    if (!courseSummary.next) return;
+                    trackEvent('resume_course');
+                    startEpisode(courseSummary.next.index, courseSummary.next.position);
+                  }}
+                >
+                  {courseSummary.next.reason === 'resume'
+                    ? `▶ 接續第 ${courseSummary.next.index + 1} 集（${formatClock(courseSummary.next.position)}）`
+                    : courseSummary.next.reason === 'next'
+                      ? `▶ 繼續第 ${courseSummary.next.index + 1} 集`
+                      : '▶ 從第 1 集開始'}
+                </button>
+              ) : (
+                <>
+                {series?.next && onStartCourse && (
+                  <button
+                    type="button"
+                    className="home-action-btn primary"
+                    onClick={() => {
+                      trackEvent('series_next');
+                      onStartCourse(series.next as CourseItem);
+                    }}
+                    title={series.next.name}
+                  >
+                    ▶ 下一部：{series.next.name}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="home-action-btn secondary"
+                  onClick={() => startEpisode(audioTracks[0]?.index ?? 0, 0)}
+                  title="從第 1 集重新聽一遍"
+                >
+                  ↺ 從第 1 集複習
+                </button>
+                </>
+              )}
+              {offlineStatus?.courseId === course.id ? (
+                <span className="course-offline-status" role="status">{offlineStatus.text}</span>
+              ) : upcomingSaved ? (
+                <span className="course-offline-status">📥 接下來 {upcomingTracks.length} 集已可離線收聽</span>
+              ) : (
+                upcomingTracks.length > 0 &&
+                canSaveOffline && (
+                  <button
+                    type="button"
+                    className="home-action-btn secondary"
+                    onClick={() => void handleSaveOffline()}
+                    title="存到這台裝置，沒有網路（例如通勤、山上）也能聽"
+                  >
+                    📥 下載接下來 {upcomingTracks.length} 集
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Primary Content Area: Tabs + Display Panes */}
@@ -707,6 +1097,19 @@ export default function CourseDetail({
           >
             📄 筆記講義 ({pdfTracks.length})
           </button>
+          {hasStudyView && (
+            <button
+              className={`tab-btn ${activeTab === 'study' ? 'active' : ''}`}
+              role="tab"
+              aria-selected={activeTab === 'study'}
+              onClick={() => handleTabClick('study')}
+              id="course-tab-study"
+              aria-controls="course-tabpanel"
+              tabIndex={activeTab === 'study' ? 0 : -1}
+            >
+              🎧 音訊+講義對照
+            </button>
+          )}
           {hasVideo && pdfTracks.length > 0 && (
             <button
               className={`tab-btn split-btn ${activeTab === 'split' ? 'active' : ''}`}
@@ -720,6 +1123,17 @@ export default function CourseDetail({
               📺 影音+講義雙欄對照
             </button>
           )}
+          <button
+            className={`tab-btn ${activeTab === 'notes' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'notes'}
+            onClick={() => handleTabClick('notes')}
+            id="course-tab-notes"
+            aria-controls="course-tabpanel"
+            tabIndex={activeTab === 'notes' ? 0 : -1}
+          >
+            🔖 我的筆記{noteCount > 0 ? ` (${noteCount})` : ''}
+          </button>
           <button
             className={`tab-btn ${activeTab === 'info' ? 'active' : ''}`}
             role="tab"
@@ -740,58 +1154,7 @@ export default function CourseDetail({
           aria-labelledby={`course-tab-${activeTab}`}
         >
           {/* 1. Audio Track List Tab */}
-          {activeTab === 'audio' && (
-            <AudioTab
-              tracks={audioTracks}
-              filteredTracks={filteredAudioTracks}
-              visibleTracks={visibleAudioTracks}
-              availableVolumes={availableVolumes}
-              selectedVolume={selectedVolume}
-              onSelectVolume={setSelectedVolume}
-              episodeSearch={episodeSearch}
-              onSearchChange={setEpisodeSearch}
-              isLoading={isLoadingAudio}
-              error={audioError}
-              onRetry={retryLoad}
-              currentFilename={
-                currentTrack?.courseId === course.id ? currentTrack.filename : null
-              }
-              isPlaying={isPlaying}
-              progress={episodeProgress}
-              completed={episodeCompleted}
-              jumpTarget={jumpTarget}
-              onJump={() => jumpTarget && revealEpisode(jumpTarget.index)}
-              onClearFilters={() => {
-                setSelectedVolume('all');
-                setEpisodeSearch('');
-              }}
-              onPlay={(track) => {
-                // The episode already in the player pauses or resumes; it used
-                // to reload from the last save, up to 5 seconds back.
-                if (
-                  currentTrack?.courseId === course.id &&
-                  currentTrack.filename === (track.displayName || track.filename)
-                ) {
-                  togglePlay();
-                  return;
-                }
-                playTrack(
-                  course.name,
-                  course.id,
-                  audioTracks.map((t) => ({
-                    filename: t.displayName || t.filename,
-                    url: t.url,
-                    proxyUrl: t.proxyUrl,
-                    index: t.index
-                  })),
-                  track.index
-                );
-              }}
-              hasMore={hasMoreEpisodes}
-              onLoadMore={loadMore}
-              loadMoreRef={loadMoreRef}
-            />
-          )}
+          {activeTab === 'audio' && audioTabElement}
 
           {/* 2. Video Player Tab */}
           {activeTab === 'video' && (
@@ -809,6 +1172,8 @@ export default function CourseDetail({
                   currentTrackIndex={safeVideoIndex}
                   onTrackChange={handleVideoSelect}
                   courseTitle={course.name}
+                  onTrackEnded={handleVideoEnded}
+                  finishedKeys={watchedVideos}
                 />
               )}
             </div>
@@ -825,8 +1190,46 @@ export default function CourseDetail({
               ) : pdfError ? (
                 <ListErrorState message={pdfError} onRetry={retryLoad} />
               ) : (
-                <PdfViewer pdfs={pdfTracks} courseTitle={course.name} />
+                <PdfViewer
+                  pdfs={pdfTracks}
+                  courseTitle={course.name}
+                  followIndex={followPdfIndex}
+                  followEpisode={followEpisode}
+                />
               )}
+            </div>
+          )}
+
+          {/* 3b. Study view: episode list + the handout that follows it */}
+          {activeTab === 'study' && (
+            <div className="split-view-container study-view" ref={splitContainerRef}>
+              <div className="split-left-pane" style={{ flex: `0 0 ${splitRatio}%` }}>
+                <h3 className="split-pane-title">🎧 音訊錄音</h3>
+                {audioTabElement}
+              </div>
+              <div
+                className="split-resizer"
+                onMouseDown={handleSplitMouseDown}
+                title="↔️ 左右拖曳調整雙欄比例"
+              >
+                <span className="split-resizer-knob" />
+              </div>
+              <div className="split-right-pane" style={{ flex: 1 }}>
+                <h3 className="split-pane-title">📄 講義筆記對照</h3>
+                {isLoadingPdf ? (
+                  <div className="loading-state">
+                    <span className="loading-spinner">📄</span>
+                    <p>正在載入講義 PDF 清單...</p>
+                  </div>
+                ) : (
+                  <PdfViewer
+                    pdfs={pdfTracks}
+                    courseTitle={course.name}
+                    followIndex={followPdfIndex}
+                    followEpisode={followEpisode}
+                  />
+                )}
+              </div>
             </div>
           )}
 
@@ -840,6 +1243,8 @@ export default function CourseDetail({
                   currentTrackIndex={safeVideoIndex}
                   onTrackChange={handleVideoSelect}
                   courseTitle={course.name}
+                  onTrackEnded={handleVideoEnded}
+                  finishedKeys={watchedVideos}
                 />
               </div>
               <div
@@ -854,6 +1259,17 @@ export default function CourseDetail({
                 <PdfViewer pdfs={pdfTracks} courseTitle={course.name} />
               </div>
             </div>
+          )}
+
+          {activeTab === 'notes' && (
+            <NotesTab
+              courseId={course.id}
+              courseName={course.name}
+              onPlayAt={(episodeIndex, episodeKey, seconds) => {
+                const byKey = audioTracks.find((t) => (t.displayName || t.filename) === episodeKey);
+                startEpisode(byKey ? byKey.index : episodeIndex, seconds);
+              }}
+            />
           )}
 
           {/* 5. Course Archive Info Tab */}

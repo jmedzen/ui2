@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import { readPdfPage, readPdfView, savePdfPage, savePdfView, stepZoom, type PdfViewPrefs } from '@/lib/pdfReading';
 
 interface PdfCanvasViewerProps {
   url: string;
@@ -27,7 +28,8 @@ function PdfPage({
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(false);
-  const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
+  /** This page's own height/width (pages can differ from page 1), kept across zoom changes. */
+  const [measuredRatio, setMeasuredRatio] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -62,7 +64,7 @@ function PdfPage({
       canvas.height = Math.floor(viewport.height);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${Math.floor(base.height * cssScale)}px`;
-      setMeasuredHeight(Math.floor(base.height * cssScale));
+      setMeasuredRatio(base.height / base.width);
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('canvas unavailable');
       task = page.render({ canvas, canvasContext: ctx, viewport });
@@ -83,7 +85,7 @@ function PdfPage({
     };
   }, [visible, width, doc, pageNumber]);
 
-  const height = measuredHeight ?? Math.round(width * ratio);
+  const height = Math.round(width * (measuredRatio ?? ratio));
 
   return (
     <div
@@ -113,6 +115,12 @@ export default function PdfCanvasViewer({ url, title }: PdfCanvasViewerProps) {
   const [error, setError] = useState('');
   const [width, setWidth] = useState(0);
   const [ratio, setRatio] = useState(Math.SQRT2);
+  // Client-only component (the server renders the iframe path), so storage can be read here.
+  const [view, setView] = useState<PdfViewPrefs>(() => readPdfView());
+  const [page, setPage] = useState<number>(() => readPdfPage(url));
+  /** Page to bring into view once the pages are laid out (restore, or after a zoom). */
+  const scrollTargetRef = useRef<number | null>(page > 1 ? page : null);
+  const pageRef = useRef(page);
 
   useEffect(() => {
     let cancelled = false;
@@ -148,15 +156,72 @@ export default function PdfCanvasViewer({ url, title }: PdfCanvasViewerProps) {
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const measure = () => setWidth(Math.max(0, Math.floor(el.clientWidth - 2)));
+    // The pane, not this element: zoomed pages make this element wider than the pane.
+    const pane = el.parentElement ?? el;
+    const measure = () => setWidth(Math.max(0, Math.floor(pane.clientWidth - 2)));
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(el);
+    observer.observe(pane);
     return () => observer.disconnect();
   }, []);
 
+  const pageWidth = Math.round(width * view.zoom);
+
+  // Bring the remembered (or pre-zoom) page into view once pages have sizes.
+  useEffect(() => {
+    const target = scrollTargetRef.current;
+    const el = containerRef.current;
+    if (!doc || !pageWidth || !target || !el) return;
+    const pageEl = el.querySelector<HTMLElement>(`[data-page="${Math.min(target, doc.numPages)}"]`);
+    const scroller = el.parentElement;
+    if (!pageEl || !scroller) return;
+    scrollTargetRef.current = null;
+    scroller.scrollTop += pageEl.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
+  }, [doc, pageWidth]);
+
+  // Track the page at the top of the view, and remember it for next time.
+  useEffect(() => {
+    const el = containerRef.current;
+    const scroller = el?.parentElement;
+    if (!doc || !el || !scroller) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onScroll = () => {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        const top = scroller.getBoundingClientRect().top + scroller.clientHeight / 3;
+        const pages = el.querySelectorAll<HTMLElement>('[data-page]');
+        let current = 1;
+        for (const p of pages) {
+          if (p.getBoundingClientRect().top <= top) current = Number(p.dataset.page) || current;
+          else break;
+        }
+        if (current !== pageRef.current) {
+          pageRef.current = current;
+          setPage(current);
+          savePdfPage(url, current);
+        }
+      }, 250);
+    };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      if (timer) clearTimeout(timer);
+    };
+  }, [doc, url]);
+
+  const updateView = (next: PdfViewPrefs) => {
+    if (next.zoom !== view.zoom) scrollTargetRef.current = pageRef.current;
+    setView(next);
+    savePdfView(next);
+  };
+
   return (
-    <div ref={containerRef} className="pdf-canvas-viewer" aria-label={title}>
+    <div
+      ref={containerRef}
+      className={`pdf-canvas-viewer ${view.zoom > 1 ? 'zoomed' : ''} ${view.invert ? 'inverted' : ''}`}
+      aria-label={title}
+    >
       {error ? (
         <div className="pdf-canvas-status">
           無法載入 PDF（{error}）。
@@ -168,9 +233,41 @@ export default function PdfCanvasViewer({ url, title }: PdfCanvasViewerProps) {
         <div className="pdf-canvas-status">PDF 載入中…</div>
       ) : (
         <>
-          <div className="pdf-canvas-count">共 {doc.numPages} 頁</div>
+          <div className="pdf-canvas-toolbar">
+            <span className="pdf-canvas-count">
+              第 {Math.min(page, doc.numPages)} / {doc.numPages} 頁
+            </span>
+            <button
+              type="button"
+              className="pdf-btn-icon"
+              onClick={() => updateView({ ...view, zoom: stepZoom(view.zoom, -1) })}
+              disabled={view.zoom <= 0.75}
+              aria-label="縮小"
+            >
+              －
+            </button>
+            <span className="pdf-canvas-zoom">{Math.round(view.zoom * 100)}%</span>
+            <button
+              type="button"
+              className="pdf-btn-icon"
+              onClick={() => updateView({ ...view, zoom: stepZoom(view.zoom, 1) })}
+              disabled={view.zoom >= 2.5}
+              aria-label="放大"
+            >
+              ＋
+            </button>
+            <button
+              type="button"
+              className={`pdf-btn-icon ${view.invert ? 'active' : ''}`}
+              onClick={() => updateView({ ...view, invert: !view.invert })}
+              aria-pressed={view.invert}
+              title="深色頁面，夜間閱讀較不刺眼"
+            >
+              🌙 夜讀
+            </button>
+          </div>
           {Array.from({ length: doc.numPages }, (_, i) => (
-            <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} width={width} ratio={ratio} />
+            <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} width={pageWidth} ratio={ratio} />
           ))}
         </>
       )}

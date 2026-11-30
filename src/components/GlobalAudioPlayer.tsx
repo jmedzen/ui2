@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useAudio } from '@/context/AudioContext';
+import BookmarkButton from './BookmarkButton';
 import { buildCoursePath } from '@/lib/catalogUrl';
 import {
   REPEAT_LABELS,
@@ -174,6 +175,14 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
       } else if (e.code === 'KeyM') {
         e.preventDefault();
         toggleMute();
+      } else if (e.code === 'KeyB') {
+        // The visible 🔖 (desktop bar or phone row) opens the note box.
+        const buttons = Array.from(document.querySelectorAll<HTMLElement>('[data-bookmark-button]'));
+        const visible = buttons.find((b) => b.offsetParent !== null);
+        if (visible) {
+          e.preventDefault();
+          visible.click();
+        }
       }
     };
 
@@ -333,6 +342,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 controls fold away behind 更多, and 隱藏 lives here instead of
                 the top-edge tab, which overlapped the page content. */}
             <div className="player-mobile-actions">
+              <BookmarkButton />
               <button
                 type="button"
                 className={`player-more-btn ${isToolsOpen ? 'active' : ''}`}
@@ -498,6 +508,9 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
             </div>
 
             <div className="player-extra-controls">
+              <span className="desktop-only-inline">
+                <BookmarkButton />
+              </span>
               <button
                 onClick={cycleRepeatMode}
                 className={`player-tool-btn repeat-${repeatMode} ${repeatMode !== 'off' ? 'active' : ''}`}

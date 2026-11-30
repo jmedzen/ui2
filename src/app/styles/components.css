@@ -1718,6 +1718,48 @@
   font-size: calc(12px * var(--font-scale));
 }
 
+/* 講義閱讀: page, zoom and 夜讀 */
+.pdf-canvas-toolbar {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  box-shadow: 0 1px 4px var(--shadow-color);
+}
+
+.pdf-canvas-zoom {
+  min-width: 3.5em;
+  text-align: center;
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-secondary);
+}
+
+.pdf-canvas-toolbar .pdf-btn-icon.active {
+  background: var(--gold-glow);
+  color: var(--gold-accent);
+}
+
+/* Zoomed pages are wider than the pane: start at the left so nothing is cut off. */
+.pdf-canvas-viewer.zoomed {
+  align-items: flex-start;
+  width: max-content;
+  min-width: 100%;
+}
+
+.pdf-canvas-viewer.inverted .pdf-canvas-page {
+  background: #111;
+}
+
+.pdf-canvas-viewer.inverted .pdf-canvas-page canvas {
+  filter: invert(0.92) hue-rotate(180deg);
+}
+
 .pdf-empty-card {
   padding: 40px;
   text-align: center;
@@ -4449,6 +4491,18 @@ button.recent-study-header {
   margin: 6px 2px 0;
 }
 
+.home-search-empty p {
+  margin: 0;
+}
+
+.home-search-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px !important;
+}
+
 /* 典藏資訊: upstream paths folded away */
 .info-tech-details {
   margin-top: 14px;
@@ -4646,4 +4700,745 @@ button.download-btn-sm {
     bottom: max(14px, env(safe-area-inset-bottom));
     right: 14px;
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * Course progress (course header) and 我的學習 (home)
+ * ------------------------------------------------------------------ */
+
+.course-progress-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-hover);
+}
+
+.course-progress-info {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.course-progress-count {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.course-progress-percent {
+  color: var(--text-muted);
+  font-size: calc(13px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+}
+
+.course-progress-bar,
+.my-learning-bar {
+  display: block;
+  flex-basis: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-main);
+  overflow: hidden;
+}
+
+.course-progress-bar > span,
+.my-learning-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--gold-accent);
+  transition: width 0.3s ease;
+}
+
+.course-progress-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.my-learning-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.my-learning-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.my-learning-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'name meta action'
+    'bar bar action';
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.my-learning-name {
+  grid-area: name;
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  color: var(--text-primary);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-learning-name:hover,
+.my-learning-name:focus-visible {
+  color: var(--gold-accent);
+  text-decoration: underline;
+}
+
+.my-learning-meta {
+  grid-area: meta;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.my-learning-bar {
+  grid-area: bar;
+}
+
+.my-learning-resume {
+  grid-area: action;
+  padding: 8px 14px;
+}
+
+.my-learning-favorites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.my-learning-favorites-label {
+  font-weight: 700;
+  color: var(--gold-accent);
+  margin-right: 4px;
+}
+
+@media (max-width: 960px) {
+  .my-learning-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name action'
+      'meta action'
+      'bar bar';
+  }
+
+  .my-learning-name {
+    white-space: normal;
+  }
+
+  .course-progress-actions,
+  .course-progress-actions .home-action-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-progress-bar > span,
+  .my-learning-bar > span {
+    transition: none;
+  }
+}
+
+/* Settings: 學習紀錄 and the admin usage table */
+
+.learning-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.learning-data-status,
+.learning-data-notice {
+  margin-top: 10px;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.learning-data-notice {
+  color: var(--text-primary);
+}
+
+.usage-stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  font-size: calc(13px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-stats-table th,
+.usage-stats-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-color);
+  text-align: right;
+  color: var(--text-primary);
+}
+
+.usage-stats-table th[scope='row'],
+.usage-stats-table thead th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+/* Series navigation in the course header */
+
+.course-series-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+}
+
+.course-series-label {
+  font-weight: 600;
+}
+
+.course-series-link {
+  background: none;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font: inherit;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.course-series-link:hover,
+.course-series-link:focus-visible {
+  border-color: var(--gold-accent);
+  color: var(--gold-accent);
+}
+
+.pdf-follow-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pdf-follow-toggle input {
+  accent-color: var(--gold-accent);
+}
+
+.study-view .episodes-list {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+/* Bookmarks and notes */
+
+.bookmark-widget {
+  position: relative;
+  display: inline-flex;
+}
+
+.bookmark-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: min(320px, 86vw);
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bookmark-popover-title {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.bookmark-input {
+  width: 100%;
+  resize: vertical;
+  min-height: 64px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.bookmark-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.bookmark-actions .home-action-btn {
+  padding: 6px 14px;
+}
+
+.desktop-only-inline {
+  display: inline-flex;
+}
+
+@media (max-width: 960px) {
+  .desktop-only-inline {
+    display: none;
+  }
+}
+
+.notes-empty {
+  padding: 24px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.notes-empty-hint {
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-muted);
+}
+
+.notes-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.notes-count {
+  color: var(--text-secondary);
+}
+
+.notes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.note-item {
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.note-time {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--gold-accent);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.note-time:hover,
+.note-time:focus-visible {
+  text-decoration: underline;
+}
+
+.note-text {
+  margin: 0;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+
+.note-text.empty {
+  color: var(--text-muted);
+}
+
+.note-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.note-action {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.note-action:hover,
+.note-action:focus-visible {
+  color: var(--gold-accent);
+  text-decoration: underline;
+}
+
+.note-action.danger:hover,
+.note-action.danger:focus-visible {
+  color: var(--danger);
+}
+
+/* Cross-device sync */
+
+.sync-panel {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-color);
+}
+
+.sync-title {
+  margin: 0 0 6px;
+  font-size: calc(15px * var(--font-scale));
+  color: var(--text-primary);
+}
+
+.sync-join {
+  margin-top: 12px;
+}
+
+.sync-join-label {
+  display: block;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.sync-join-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sync-code-input {
+  flex: 1;
+  min-width: 200px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sync-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.sync-code-label {
+  color: var(--text-secondary);
+}
+
+.sync-code-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: calc(15px * var(--font-scale));
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+}
+
+/* 學習路徑 (從這裡開始) */
+.learning-path-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.learning-path-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.learning-path-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.learning-path-card-title {
+  margin: 0;
+  font-size: calc(16px * var(--font-scale));
+}
+
+.learning-path-card-desc {
+  margin: 0;
+  flex: 1;
+  color: var(--text-muted);
+  font-size: calc(13px * var(--font-scale));
+  line-height: 1.6;
+}
+
+.learning-path-card .home-action-btn {
+  align-self: flex-start;
+}
+
+.learning-path-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.learning-path-step button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.learning-path-step button:hover {
+  background: var(--bg-hover);
+}
+
+.learning-path-step.current button {
+  border-color: var(--gold-accent);
+  background: var(--bg-card);
+}
+
+.learning-path-mark {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(12px * var(--font-scale));
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+}
+
+.learning-path-step.done .learning-path-mark {
+  background: var(--gold-accent);
+  border-color: var(--gold-accent);
+  color: var(--on-gold);
+}
+
+.learning-path-step.done .learning-path-name {
+  color: var(--text-muted);
+}
+
+.learning-path-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.learning-path-meta {
+  flex: none;
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+}
+
+.learning-path-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 課程導讀: level, path step and a short guide under the course title */
+.course-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin: 4px 0 12px;
+  font-size: calc(14px * var(--font-scale));
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.course-level {
+  padding: 1px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  font-size: calc(12px * var(--font-scale));
+  color: var(--jade-accent);
+  cursor: help;
+}
+
+.course-level.level-進階 {
+  color: var(--gold-accent);
+}
+
+.course-level.level-深入 {
+  color: var(--purple-accent);
+}
+
+.course-guide-path {
+  font-size: calc(13px * var(--font-scale));
+  color: var(--gold-accent);
+}
+
+.course-guide-text {
+  flex-basis: 100%;
+}
+
+.video-grid-btn.watched:not(.active) {
+  color: var(--text-muted);
+}
+
+/* 聽法節奏 (我的學習) */
+.listening-rhythm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.listening-rhythm-text {
+  margin: 0;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+}
+
+.listening-rhythm-hide {
+  margin-left: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: calc(12px * var(--font-scale));
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.listening-rhythm-days {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.listening-rhythm-day {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--bg-hover);
+}
+
+.listening-rhythm-day.some {
+  background: var(--jade-accent);
+  opacity: 0.5;
+}
+
+.listening-rhythm-day.full {
+  background: var(--jade-accent);
+}
+
+.learning-data-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+/* 今日法語 */
+.daily-saying-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--gold-accent);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.daily-saying-label {
+  font-size: calc(13px * var(--font-scale));
+  color: var(--gold-accent);
+  font-weight: 600;
+}
+
+.daily-saying-text {
+  flex: 1;
+  min-width: 12em;
+  margin: 0;
+  font-size: calc(17px * var(--font-scale));
+  color: var(--text-primary);
+  line-height: 1.6;
+}
+
+/* 離線收聽 */
+.course-offline-status,
+.episode-offline {
+  font-size: calc(12px * var(--font-scale));
+  color: var(--jade-accent);
+}
+
+.course-offline-status {
+  align-self: center;
+}
+
+.episode-offline {
+  margin-left: 6px;
+  white-space: nowrap;
 }

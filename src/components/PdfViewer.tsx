@@ -19,10 +19,40 @@ function readCanInline(): boolean {
 interface PdfViewerProps {
   pdfs: PdfItem[];
   courseTitle: string;
+  /**
+   * Handout that belongs to the episode being heard (null when none matches).
+   * While 「跟著音檔」 is on, the viewer switches to it whenever it changes.
+   */
+  followIndex?: number | null;
+  /** 1-based episode number shown next to the toggle. */
+  followEpisode?: number | null;
 }
 
-export default function PdfViewer({ pdfs, courseTitle }: PdfViewerProps) {
+/** Whether handouts follow the audio; on unless the reader turned it off. */
+const FOLLOW_KEY = 'fayun_pdf_follow';
+
+function readFollow(): boolean {
+  try {
+    return window.localStorage.getItem(FOLLOW_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export default function PdfViewer({ pdfs, courseTitle, followIndex = null, followEpisode = null }: PdfViewerProps) {
   const [selectedPdfIndex, setSelectedPdfIndex] = useState<number>(0);
+  const [follow, setFollow] = useState<boolean>(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setFollow(readFollow()), 0);
+    return () => clearTimeout(timer);
+  }, []);
+  // Switch to the playing episode's handout when it changes (adjusting state
+  // during render, as elsewhere in this app, so no frame shows the old one).
+  const [followedIndex, setFollowedIndex] = useState<number | null>(null);
+  if (follow && followIndex !== null && followIndex !== followedIndex && followIndex < pdfs.length) {
+    setFollowedIndex(followIndex);
+    setSelectedPdfIndex(followIndex);
+  }
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   // iOS/iPadOS cannot show more than page 1 of a PDF inside an iframe.
   const inlineSupported = useSyncExternalStore(subscribeNothing, readCanInline, () => true);
@@ -39,6 +69,11 @@ export default function PdfViewer({ pdfs, courseTitle }: PdfViewerProps) {
   // Restored once the list for this course exists, so an empty first render
   // (still loading) can neither pick index 0 nor overwrite the stored one.
   const restoredForRef = useRef<string | null>(null);
+  // The handout of the playing episode beats the remembered one on open.
+  const followRef = useRef<number | null>(null);
+  useEffect(() => {
+    followRef.current = follow ? followIndex : null;
+  }, [follow, followIndex]);
   useEffect(() => {
     if (pdfs.length === 0) return;
     if (restoredForRef.current !== courseTitle) {
@@ -47,6 +82,8 @@ export default function PdfViewer({ pdfs, courseTitle }: PdfViewerProps) {
       try {
         stored = parseInt(window.localStorage.getItem(storageKey) || '0', 10) || 0;
       } catch {}
+      const followed = followRef.current;
+      if (followed !== null && followed < pdfs.length) stored = followed;
       setSelectedPdfIndex(stored >= 0 && stored < pdfs.length ? stored : 0);
       return;
     }
@@ -106,6 +143,26 @@ export default function PdfViewer({ pdfs, courseTitle }: PdfViewerProps) {
             ))}
           </select>
           <span className="pdf-count">({pdfs.length} 份文件)</span>
+          {followIndex !== null && (
+            <label className="pdf-follow-toggle" title="播放其他集時，自動切換到那一集的講義">
+              <input
+                type="checkbox"
+                checked={follow}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  setFollow(on);
+                  try {
+                    window.localStorage.setItem(FOLLOW_KEY, on ? 'on' : 'off');
+                  } catch {}
+                  if (on && followIndex !== null) {
+                    setFollowedIndex(followIndex);
+                    setSelectedPdfIndex(followIndex);
+                  }
+                }}
+              />
+              跟著音檔{followEpisode ? `（第 ${followEpisode} 集）` : ''}
+            </label>
+          )}
         </div>
 
         <div className="pdf-actions">

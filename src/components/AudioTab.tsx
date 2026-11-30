@@ -4,6 +4,7 @@ import React from 'react';
 
 import type { AudioTrackInfo } from '@/lib/courseMedia';
 import { isEpisodeFinished, type EpisodeProgress } from '@/lib/playbackStore';
+import { isSavedOffline } from '@/lib/offlineMedia';
 import ListErrorState from './ListErrorState';
 
 interface AudioTabProps {
@@ -27,6 +28,10 @@ interface AudioTabProps {
   progress?: Readonly<Record<string, EpisodeProgress>>;
   /** Episodes heard to the end (filename -> when), keyed like `progress`. */
   completed?: Readonly<Record<string, number>>;
+  /** Times each episode was heard to the end, keyed like `completed`. */
+  playCounts?: Readonly<Record<string, number>>;
+  /** Proxy URLs saved on this device for offline listening. */
+  offlineSet?: ReadonlySet<string>;
   onPlay: (track: AudioTrackInfo) => void;
   /**
    * The episode the 「跳到」 button scrolls to: the one in the player when it
@@ -72,6 +77,8 @@ export default function AudioTab({
   isPlaying,
   progress,
   completed,
+  playCounts,
+  offlineSet,
   onPlay,
   jumpTarget,
   onJump,
@@ -185,9 +192,19 @@ export default function AudioTab({
                     <span className="track-volume-pill">{track.volume}</span>
                   )}
                   <span className="episode-name">{track.filename}</span>
+                  {offlineSet && offlineSet.size > 0 && isSavedOffline(track.proxyUrl, offlineSet) && (
+                    <span className="episode-offline" title="已存在這台裝置，沒有網路也能聽">
+                      📥 可離線
+                    </span>
+                  )}
                   {finished && !isCurrentlyPlayingTrack && (
                     <span className="episode-finished" title="這一集已聽完">
-                      ✓ 已聽完
+                      {(playCounts?.[key] ?? 0) >= 2 ? `✓ 已聽 ${playCounts?.[key]} 遍` : '✓ 已聽完'}
+                    </span>
+                  )}
+                  {!finished && !isCurrentlyPlayingTrack && (playCounts?.[key] ?? 0) > 0 && (
+                    <span className="episode-finished" title="重聽中，之前已聽完">
+                      ✓ 已聽 {playCounts?.[key]} 遍
                     </span>
                   )}
                   {heard && !isCurrentlyPlayingTrack && (

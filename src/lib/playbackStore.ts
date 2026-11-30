@@ -660,6 +660,15 @@ export function subscribeFavorites(listener: () => void): () => void {
   };
 }
 
+/**
+ * Tells every progress and favorites subscriber to re-read storage. Used after
+ * a restore or a sync merge wrote storage behind the stores' backs.
+ */
+export function notifyStoredLearningData(): void {
+  progressListeners.forEach((listener) => listener());
+  favoriteListeners.forEach((listener) => listener());
+}
+
 const EMPTY_FAVORITES: FavoriteRecord[] = [];
 let favoritesSnapshotRaw: string | null | undefined;
 let favoritesSnapshotValue: FavoriteRecord[] = EMPTY_FAVORITES;

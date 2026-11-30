@@ -29,6 +29,9 @@ import {
   type RepeatMode,
   type SleepTimerState
 } from '@/lib/playbackStore';
+import { requestPersistentStorage, subscribeLearningDataReplaced } from '@/lib/learningBackup';
+import { trackEvent } from '@/lib/usageStats';
+import { addListenSeconds, incrementPlayCount } from '@/lib/listeningStats';
 
 export interface PlayingTrack {
   courseId: number;
@@ -79,6 +82,13 @@ interface AudioContextType {
   setVol: (vol: number) => void;
   toggleMute: () => void;
   toggleExpanded: () => void;
+  /**
+   * Called when the last episode of a course ends with nothing left to play
+   * (no repeat). The page uses it to move on to the next part of a series.
+   */
+  setOnCourseEnded: (handler: ((courseId: number) => void) | null) => void;
+  /** Marks an episode heard to the end from outside the audio player (a video that ended). */
+  recordCompleted: (courseId: number, filename: string) => void;
 }
 
 const AudioContext = createContext<AudioContextType | undefined>(undefined);
@@ -127,10 +137,15 @@ function seekWhenReady(audio: HTMLAudioElement, time: number, onSeek?: (t: numbe
  */
 function recordCompletedIn(ref: { current: CompletedMap }, courseId: number, filename: string) {
   const prev = ref.current;
+  const previousAt = prev[String(Math.trunc(courseId))]?.[filename] || 0;
+  const already = Boolean(previousAt);
   const next = markEpisodeCompleted(prev, courseId, filename);
   if (next === prev) return;
+  // The end guard and the `ended` event can both report one listen.
+  if (Date.now() - previousAt > 60_000) incrementPlayCount(courseId, filename);
   ref.current = next;
   saveCompletedMap(next);
+  if (!already) trackEvent('episode_complete');
 }
 
 function applyElementPlaybackRate(el: HTMLMediaElement | null, rate: number) {
@@ -176,6 +191,21 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const progressMapRef = useRef<ProgressMap>({});
   /** Finished episodes, read on mount and written when an episode ends. */
   const completedMapRef = useRef<CompletedMap>({});
+  const courseEndedHandlerRef = useRef<((courseId: number) => void) | null>(null);
+  const setOnCourseEnded = useCallback((handler: ((courseId: number) => void) | null) => {
+    courseEndedHandlerRef.current = handler;
+  }, []);
+
+  // A restore or a sync merge rewrote storage: re-read it, or the next 5-second
+  // save would write this provider's older copy back over the merged one.
+  useEffect(
+    () =>
+      subscribeLearningDataReplaced(() => {
+        progressMapRef.current = readProgressMap();
+        completedMapRef.current = readCompletedMap();
+      }),
+    []
+  );
 
   /** Marks an episode as heard to the end, for the list and the home card. */
   const recordCompleted = useCallback((courseId: number, filename: string) => {
@@ -339,6 +369,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     if (!track) return;
     let lastSaved = 0;
     let markedDone = false;
+    /** Playhead at the last save, to add the stretch heard since to today's minutes. */
+    let lastPosition: number | null = null;
+    let unsavedListen = 0;
 
     const persist = (force = false) => {
       const audio = audioRef.current;
@@ -350,6 +383,17 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       const now = Date.now();
       if (!force && now - lastSaved < 5000) return;
       lastSaved = now;
+
+      // Forward stretches up to 30 s count as heard; a seek or a jump back does not.
+      if (lastPosition !== null) {
+        const heard = position - lastPosition;
+        if (heard > 0 && heard <= 30) unsavedListen += heard;
+      }
+      lastPosition = position;
+      if (unsavedListen >= 60 || (force && unsavedListen > 0)) {
+        addListenSeconds(unsavedListen);
+        unsavedListen = 0;
+      }
 
       const prev = progressMapRef.current;
       const next = recordEpisodeProgress(
@@ -363,6 +407,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       if (next !== prev) {
         progressMapRef.current = next;
         saveProgressMap(next);
+        // Once there is something worth keeping, ask the browser not to evict it.
+        void requestPersistentStorage();
       }
       // Within the last stretch there is nothing left to resume, so the episode
       // counts as heard even when the reader stops just before the very end.
@@ -565,6 +611,11 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
             ? list.find((t) => t.index === 0) ?? list[0]
             : null;
         const target = nextTrack ?? wrapped;
+        if (!target) {
+          // The course is over: let the page offer (or start) the next part.
+          courseEndedHandlerRef.current?.(curr.courseId);
+          return;
+        }
         if (target) {
           const reqId = ++playRequestIdRef.current;
           triggerBackgroundServerCache(target.proxyUrl);
@@ -1053,7 +1104,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         setRate,
         setVol,
         toggleMute,
-        toggleExpanded
+        toggleExpanded,
+        setOnCourseEnded,
+        recordCompleted
       }}
     >
       {children}

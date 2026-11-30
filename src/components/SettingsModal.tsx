@@ -8,6 +8,9 @@ import {
   type ThemePreference
 } from '@/lib/themePreference';
 import SiteUrlPanel from './SiteUrlPanel';
+import LearningDataPanel from './LearningDataPanel';
+import UsageStatsPanel from './UsageStatsPanel';
+import SyncPanel from './SyncPanel';
 import packageInfo from '../../package.json';
 
 /** Bytes as GB with two decimals, for the cache usage card. */
@@ -775,6 +778,10 @@ export default function SettingsModal({
               </div>
 
               {/* Copyright & Dharma Source Section */}
+              <LearningDataPanel>
+                <SyncPanel />
+              </LearningDataPanel>
+
               <div className="settings-section copyright-section">
                 <h4 className="settings-section-title">📜 著作權與典藏法源申告 (Copyright)</h4>
                 <p className="settings-section-desc">
@@ -904,6 +911,7 @@ export default function SettingsModal({
                       }}
                       onNotice={setLocalNotice}
                     />
+                    <UsageStatsPanel fetcher={adminFetchJson} />
                   </>
                 ) : (
                   <div className="admin-login-form">

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useCallback, useDeferredValue, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useCallback, useDeferredValue, useState, useSyncExternalStore } from 'react';
 import { CourseItem } from '@/types/course';
 import {
   subscribeProgress,
@@ -9,13 +9,19 @@ import {
 } from '@/lib/playbackStore';
 import {
   pickDailyPicks,
+  pickDailySaying,
+  sayingText,
   describeCourse,
   iconForCourse,
   dayLabelFromIndex,
   DAILY_PICK_COUNT
 } from '@/lib/dailyPicks';
 import { useIsHydrated, useDayIndex } from '@/lib/useDailyPicks';
-import { courseMatchesQuery, rankCourseMatches } from '@/lib/courseSearch';
+import { courseMatchesQuery, rankCourseMatches, suggestCourses } from '@/lib/courseSearch';
+import { trackEvent } from '@/lib/usageStats';
+import type { FavoriteRecord } from '@/lib/playbackStore';
+import MyLearning from './MyLearning';
+import LearningPaths from './LearningPaths';
 
 /** How many matches the home page search lists before pointing to the tree. */
 const HOME_SEARCH_LIMIT = 8;
@@ -26,6 +32,12 @@ interface HomePortalProps {
   onOpenMobileMenu?: () => void;
   /** Resume the most recently played episode at its stored position. */
   onResume?: (course: CourseItem, filename: string, position: number, next?: boolean) => void;
+  /** The reader's favourites, listed under 我的學習. */
+  favorites?: FavoriteRecord[];
+  /** The next part of a course's series, if any. */
+  nextCourseFor?: (courseId: number) => CourseItem | null;
+  /** Opens a course and starts its first episode. */
+  onStartCourse?: (course: CourseItem) => void;
 }
 
 function formatResumeClock(seconds: number): string {
@@ -41,7 +53,10 @@ export default function HomePortal({
   courses,
   onSelectCourse,
   onOpenMobileMenu,
-  onResume
+  onResume,
+  favorites = [],
+  nextCourseFor,
+  onStartCourse
 }: HomePortalProps) {
   // Find flagship courses.
   //
@@ -186,6 +201,18 @@ export default function HomePortal({
     if (!q) return null;
     return rankCourseMatches(courses.filter((c) => courseMatchesQuery(c, q)), q);
   }, [courses, deferredHomeQuery]);
+  /** Near matches offered when nothing matches (typos, a variant character, a partial title). */
+  const homeSuggestions = useMemo(
+    () => (homeMatches && homeMatches.length === 0 ? suggestCourses(courses, deferredHomeQuery.trim()) : []),
+    [homeMatches, courses, deferredHomeQuery]
+  );
+  // Count a fruitless search once the reader has stopped typing, not per keystroke.
+  const noResult = Boolean(homeMatches && homeMatches.length === 0);
+  useEffect(() => {
+    if (!noResult) return;
+    const timer = setTimeout(() => trackEvent('search_no_result'), 2500);
+    return () => clearTimeout(timer);
+  }, [noResult, deferredHomeQuery]);
   /** Highlighted result for ↑ ↓ and Enter, -1 for none. */
   const [activeMatch, setActiveMatch] = useState<number>(-1);
 
@@ -231,6 +258,11 @@ export default function HomePortal({
     if (yogaCourse) flagshipIds.push(yogaCourse.id);
     return pickDailyPicks(courses, dayIndex, DAILY_PICK_COUNT, { excludeIds: flagshipIds });
   }, [isHydrated, courses, dayIndex, hasCatalog, featuredCourses, yogaCourse]);
+
+  const dailySaying = useMemo(
+    () => (isHydrated && hasCatalog ? pickDailySaying(courses, dayIndex) : null),
+    [isHydrated, hasCatalog, courses, dayIndex]
+  );
 
   // Pure function of the day index, so the label rolls over at midnight with
   // the picks and never reads the clock during render.
@@ -314,6 +346,41 @@ export default function HomePortal({
         </section>
       )}
 
+      {/* Every course in progress and the favourites. */}
+      {hasCatalog && (
+        <MyLearning
+          courses={courses}
+          favorites={favorites}
+          excludeCourseId={resumeCourse?.id ?? null}
+          onSelectCourse={onSelectCourse}
+          onResume={onResume}
+          nextCourseFor={nextCourseFor}
+          onStartCourse={onStartCourse}
+        />
+      )}
+
+      {/* Suggested study paths (從這裡開始), or progress along the chosen one. */}
+      {hasCatalog && (
+        <LearningPaths courses={courses} onSelectCourse={onSelectCourse} onStartCourse={onStartCourse} />
+      )}
+
+      {/* 今日法語: one short teaching a day from 法語珠璣. */}
+      {dailySaying && (
+        <section className="daily-saying-card" aria-label="今日法語">
+          <span className="daily-saying-label">🪷 今日法語</span>
+          <p className="daily-saying-text">「{sayingText(dailySaying.name)}」</p>
+          <div className="daily-saying-actions">
+            <button
+              type="button"
+              className="home-action-btn secondary"
+              onClick={() => (onStartCourse ? onStartCourse(dailySaying) : onSelectCourse(dailySaying))}
+            >
+              ▶ 聽這則法語
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Hero Welcome Banner */}
       {hasCatalog && (
       <section className="home-hero-card">
@@ -353,7 +420,25 @@ export default function HomePortal({
           {homeMatches && (
             <div className="home-search-results" aria-live="polite">
               {homeMatches.length === 0 ? (
-                <p className="home-search-empty">找不到符合「{deferredHomeQuery.trim()}」的課程</p>
+                <div className="home-search-empty">
+                  <p>找不到符合「{deferredHomeQuery.trim()}」的課程</p>
+                  {homeSuggestions.length > 0 && (
+                    <p className="home-search-suggest">
+                      您是不是要找：
+                      {homeSuggestions.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className="division-chip"
+                          onClick={() => onSelectCourse(c)}
+                        >
+                          {c.name}
+                          {c.time ? ` · ${c.time}` : ''}
+                        </button>
+                      ))}
+                    </p>
+                  )}
+                </div>
               ) : (
                 <>
                   <ul className="home-search-list" id="home-search-list" role="listbox" aria-label="搜尋結果">
