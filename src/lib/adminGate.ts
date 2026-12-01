@@ -6,6 +6,8 @@ import {
 } from './adminAuth';
 import { ACCESS_LOGIN_PATH, ACCESS_LOGOUT_PATH, accessIdentityFor } from './accessAuth';
 import { resolveSiteUrl } from './site';
+import { appendAdminAudit } from './adminAudit';
+import { clientKeyFor } from './clientIp';
 
 /**
  * Admin authorization: Cloudflare Access only.
@@ -76,9 +78,43 @@ async function authorizeWithAccess(request: Request, options: AdminAuthOptions):
   return { ok: true, via: 'access', identity: access.identity, service: access.service, expiresAt: access.expiresAt };
 }
 
+/**
+ * Refused admin requests worth an audit row (audit S9), bounded per isolate so
+ * a flood of refused requests cannot turn into a flood of D1 writes against
+ * the Free plan's daily budget.
+ */
+const DENIAL_AUDIT_WINDOW_MS = 60_000;
+const DENIAL_AUDIT_MAX_PER_WINDOW = 10;
+let denialWindowStart = 0;
+let denialsInWindow = 0;
+
+function recordDenial(request: Request, result: Exclude<AdminGateResult, AdminGateSuccess>): void {
+  // A missing configuration is an operator problem, not an attempt.
+  if (result.code === 'ADMIN_ACCESS_NOT_CONFIGURED') return;
+  const now = Date.now();
+  if (now - denialWindowStart >= DENIAL_AUDIT_WINDOW_MS) {
+    denialWindowStart = now;
+    denialsInWindow = 0;
+  }
+  if (denialsInWindow >= DENIAL_AUDIT_MAX_PER_WINDOW) return;
+  denialsInWindow += 1;
+  let pathname = '';
+  try {
+    pathname = new URL(request.url).pathname;
+  } catch {}
+  appendAdminAudit('admin_denied', {
+    code: result.code,
+    method: request.method,
+    path: pathname,
+    ip: clientKeyFor(request)
+  });
+}
+
 /** Authorizes a state-changing admin endpoint. */
 export async function authorizeAdmin(request: Request, options: AdminAuthOptions = {}): Promise<AdminGateResult> {
-  return authorizeWithAccess(request, options);
+  const result = await authorizeWithAccess(request, options);
+  if (!result.ok) recordDenial(request, result);
+  return result;
 }
 
 /**

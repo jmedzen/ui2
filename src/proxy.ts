@@ -78,6 +78,12 @@ export function proxy(request: NextRequest): NextResponse {
     'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
   );
   response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  // Audit S8: browsers that have seen the site once never try plain HTTP
+  // again. Not on development or a deliberately plain-HTTP LAN deployment, and
+  // without includeSubDomains, which would bind every other mahabodhi.co host.
+  if (!DEVELOPMENT && process.env.ADMIN_ALLOW_INSECURE_HTTP !== '1') {
+    response.headers.set('Strict-Transport-Security', 'max-age=31536000');
+  }
   return response;
 }
 

@@ -563,6 +563,23 @@ export interface TaskStatus {
   lastRun: RunRecord | null;
 }
 
+/**
+ * The fields of a run record anyone may see (audit S10). A failed run's
+ * record carries the raw error text, which can name D1 or network internals;
+ * the public status endpoints show only the outcome.
+ */
+export function publicRunRecord(record: RunRecord | null): RunRecord | null {
+  if (!record) return null;
+  return {
+    id: record.id,
+    task: record.task,
+    ok: record.ok,
+    finishedAt: record.finishedAt,
+    code: record.code,
+    signal: record.signal
+  };
+}
+
 export async function taskStatus(db: D1Database, now = new Date()): Promise<TaskStatus> {
   const nowS = seconds(now);
   const holder = await lockHolder(db);
