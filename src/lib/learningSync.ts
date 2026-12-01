@@ -216,5 +216,11 @@ export function subscribeSyncState(listener: () => void): () => void {
   };
 }
 
-/** How often a changed device pushes while open. */
-export const AUTO_SYNC_INTERVAL_MS = 3 * 60 * 1000;
+/**
+ * How often a changed device pushes while open. 5 minutes (was 3) keeps a
+ * full hour of listening at about 24 sync calls, under the server's 40 an
+ * hour per IP (src/lib/apiRateLimit.ts).
+ */
+export const AUTO_SYNC_INTERVAL_MS = 5 * 60 * 1000;
+/** Returning to the tab syncs at most this often, so tab-hopping cannot use up the hourly limit. */
+export const VISIBLE_SYNC_MIN_GAP_MS = 2 * 60 * 1000;

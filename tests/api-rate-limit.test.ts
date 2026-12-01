@@ -96,7 +96,7 @@ test('S4: the Worker entry applies the limit before the app', () => {
   assert.match(src, /return limited \?\? openNextFetch\(request, \.\.\.rest\);/);
 });
 
-test('S4: sync also stops at 60 an hour per IP, even when spread out', async () => {
+test('S4: sync also stops at 40 an hour per IP, even when spread out', async () => {
   const cache = memoryCache();
   const start = 3600_000 * 500;
   let refused: Response | null = null;
@@ -112,10 +112,12 @@ test('S4: sync also stops at 60 an hour per IP, even when spread out', async () 
   assert.strictEqual(refused?.headers.get('retry-after'), String(3600 - HOUR_LIMIT_SYNC * 20));
 });
 
-test('S4: normal auto sync (a pull and a push every 3 minutes, all hour) is never refused', async () => {
+test('S4: normal auto sync (a pull and a push every 5 minutes, all hour) is never refused', async () => {
+  const { AUTO_SYNC_INTERVAL_MS } = await import('@/lib/learningSync');
+  assert.strictEqual(AUTO_SYNC_INTERVAL_MS, 5 * 60 * 1000);
   const cache = memoryCache();
   const start = 3600_000 * 600;
-  for (let minute = 0; minute < 60; minute += 3) {
+  for (let minute = 0; minute < 60; minute += 5) {
     resetApiRateLimit();
     for (const offset of [0, 300]) {
       assert.strictEqual(await apiRateLimit(req('/api/sync', '8.8.8.8', 'POST'), { now: start + minute * 60_000 + offset, edgeCache: cache }), null);

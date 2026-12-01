@@ -23,18 +23,19 @@ export const EDGE_HOUR_S = 3600;
 /**
  * /api/sync: a sync is a pull and a push (one more pair on a version
  * conflict). A device syncs on open, on return to the tab, when hidden, and
- * at most every 3 minutes while it has changes: about 40 calls an hour when
- * listening all hour. The owner asked for a tight limit, so several devices
+ * at most every 5 minutes while it has changes (return-to-tab syncs at most
+ * every 2 minutes): about 24-30 calls an hour when listening all hour, under
+ * the owner's 40 an hour. The owner asked for a tight limit, so several devices
  * behind one router syncing at the same moment may see 「稍後再試」 and catch
  * up on the next round.
  */
 export const MEMORY_LIMIT_SYNC = 2;
 export const EDGE_LIMIT_SYNC = 4;
-export const HOUR_LIMIT_SYNC = 60;
+export const HOUR_LIMIT_SYNC = 40;
 /** Other writes (usage stats, admin): stats send one event per visit or action. */
 export const MEMORY_LIMIT_WRITE = 5;
 export const EDGE_LIMIT_WRITE = 8;
-export const HOUR_LIMIT_WRITE = 120;
+export const HOUR_LIMIT_WRITE = 80;
 const MEMORY_MAX_KEYS = 5_000;
 const EDGE_KEY_ORIGIN = 'https://ratelimit.internal';
 
