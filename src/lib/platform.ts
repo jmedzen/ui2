@@ -45,6 +45,12 @@ export interface R2Bucket {
     options?: { httpMetadata?: { contentType?: string } }
   ): Promise<R2ObjectInfo | null>;
   delete(keys: string | string[]): Promise<void>;
+  /** Lists objects (one Class A operation per page of up to 1,000). */
+  list?(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<{
+    objects: Array<R2ObjectInfo & { uploaded?: Date }>;
+    truncated: boolean;
+    cursor?: string;
+  }>;
 }
 
 /** Bindings and vars declared in wrangler.jsonc. */

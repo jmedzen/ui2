@@ -11,9 +11,9 @@ import {
   UpstreamTimeoutError
 } from '@/lib/upstream';
 import { isWorkers, runInBackground } from '@/lib/platform';
+import { isActiveDocumentType, upstreamRequestHeaders } from '@/lib/proxyPolicy';
 import {
-  fillMedia,
-  isFillInFlight,
+  enqueueFill,
   lookupMedia,
   mediaKey,
   readMedia,
@@ -159,22 +159,6 @@ function checkCacheMissDownloadLimit(request: NextRequest): boolean {
 /* ------------------------------------------------------------------ *
  * S3: response hardening
  * ------------------------------------------------------------------ */
-
-/**
- * Content types that a browser may render as an active document in our origin.
- * Blocking only `text/html` left SVG/XML able to execute script in the app's
- * origin when opened directly.
- */
-function isActiveDocumentType(contentType: string): boolean {
-  const ct = contentType.toLowerCase();
-  return (
-    ct.includes('text/html') ||
-    ct.includes('application/xhtml') ||
-    ct.includes('image/svg') ||
-    ct.includes('text/xml') ||
-    ct.includes('application/xml')
-  );
-}
 
 /**
  * Content types the app renders inline (audio/video players, PDF iframe).
@@ -351,27 +335,13 @@ function resolveProxyTarget(searchParams: URLSearchParams): ResolvedProxyTarget 
   };
 }
 
-/** Upstream request headers shared by playback and cache fills. */
-function upstreamRequestHeaders(): Record<string, string> {
-  return {
-    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Referer': 'https://www.fayun.org/',
-    'Accept': '*/*'
-  };
-}
-
-/** Workers build: copies the asset into R2 after the response is sent. */
-function startR2Fill(cache: WorkersMediaCache, key: string, targetUrl: string): void {
-  runInBackground(
-    fillMedia(cache, key, targetUrl, {
-      headers: upstreamRequestHeaders(),
-      rejectContentType: isActiveDocumentType
-    }).then((result) => {
-      if (!result.stored && result.reason !== 'in-flight') {
-        console.warn(`[Proxy] R2 cache fill skipped (${result.reason}) for ${key}`);
-      }
-    })
-  );
+/**
+ * Workers build: queues the asset for the cron to copy into R2 (audit M2).
+ * The download used to run in `waitUntil`, which is cancelled 30 seconds
+ * after the response, so large or slow files were never stored.
+ */
+function queueR2Fill(cache: WorkersMediaCache, key: string, targetUrl: string): void {
+  runInBackground(enqueueFill(cache, key, targetUrl));
 }
 
 function methodNotAllowed(message: string, allow: string): NextResponse {
@@ -503,7 +473,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     if (r2) {
       const key = mediaKey(cacheFilePath);
-      if (!isFillInFlight(key) && !(await lookupMedia(r2, key))) startR2Fill(r2, key, targetUrl);
+      if (!(await lookupMedia(r2, key))) queueR2Fill(r2, key, targetUrl);
     } else if (!isCached(cacheFilePath)) {
       void cacheRemoteMedia(targetUrl, cacheFilePath);
     }
@@ -738,14 +708,14 @@ export async function GET(request: NextRequest) {
     // mass distinct-file abuse is bounded.
     // On Workers the R2 lookup above already established the miss.
     const startingNewDownload = r2
-      ? !isFillInFlight(r2Key)
+      ? true
       : diskCache && !isCached(cacheFilePath) && !isDownloadInFlight(cacheFilePath);
     if (startingNewDownload) {
       if (!checkCacheMissDownloadLimit(request)) {
         // Playback still proceeds; only the background caching is skipped.
         console.warn('[Proxy] Cache-miss download budget exhausted; serving without caching.');
       } else if (r2) {
-        startR2Fill(r2, r2Key, targetUrl);
+        queueR2Fill(r2, r2Key, targetUrl);
       } else {
         void cacheRemoteMedia(targetUrl, cacheFilePath);
       }
