@@ -58,7 +58,7 @@ test('S2 — upstream allowlist pins protocol and port', async (t) => {
   await t.test('accepts the default HTTPS port, explicit or implicit', async () => {
     const restore = stubFetch(htmlUpstream);
     try {
-      for (const host of ['https://www.fayun.org/x.mp3', 'https://www.fayun.org:443/x.mp3']) {
+      for (const host of ['https://www.fayun.org/ftpadmin/x.mp3', 'https://www.fayun.org:443/ftpadmin/x.mp3']) {
         const target = encodeURIComponent(host);
         const res = await GET(new NextRequest(`${HOST}/api/proxy?url=${target}&action=status`));
         assert.strictEqual(res.status, 200, `${host} must be accepted`);
@@ -175,7 +175,8 @@ test('S3 — proxied responses are hardened', async (t) => {
   const filePath = getCacheFilePath(`https://www.fayun.org/ftpadmin${remotePath}`, 'mp3');
   fs.writeFileSync(filePath, Buffer.alloc(2048, 0x41));
 
-  const evilPath = '/media/__s3_fixture__/evil.svg';
+  // A media name whose upstream answers with an active document type.
+  const evilPath = '/media/__s3_fixture__/evil.mp3';
   const evilFile = getCacheFilePath(`https://www.fayun.org/ftpadmin${evilPath}`, 'svg');
 
   t.after(() => {
@@ -265,6 +266,7 @@ test('S3 — proxied responses are hardened', async (t) => {
   });
 
   await t.test('genuinely non-media payloads are still forced to download', async () => {
+    // A media name whose upstream sends something else entirely.
     const restore = stubFetch(
       () =>
         new Response('binary', {
@@ -273,7 +275,7 @@ test('S3 — proxied responses are hardened', async (t) => {
         })
     );
     try {
-      const res = await GET(new NextRequest(`${HOST}/api/proxy?path=${encodeURIComponent('/media/__s3_fixture__/bundle.zip')}`));
+      const res = await GET(new NextRequest(`${HOST}/api/proxy?path=${encodeURIComponent('/media/__s3_fixture__/bundle.mp3')}`));
       assert.strictEqual(res.headers.get('content-disposition'), 'attachment');
       assert.match(res.headers.get('content-security-policy') || '', /default-src 'none'/);
       await res.arrayBuffer();
@@ -282,6 +284,19 @@ test('S3 — proxied responses are hardened', async (t) => {
       restore();
     }
   });
+
+  await t.test('S5: only media files under /ftpadmin/ are proxied', async () => {
+    for (const target of [
+      `url=${encodeURIComponent('https://www.fayun.org/public/php/list.php')}`,
+      `url=${encodeURIComponent('https://www.fayun.org/x.mp3')}`,
+      `path=${encodeURIComponent('/media/bundle.zip')}`,
+      `path=${encodeURIComponent('/media/page.html')}`
+    ]) {
+      const res = await GET(new NextRequest(`${HOST}/api/proxy?${target}`));
+      assert.strictEqual(res.status, 403, target);
+    }
+  });
+
 });
 
 /* ------------------------------------------------------------------ *

@@ -265,6 +265,19 @@ function sanitizePath(rawPath: string): string {
   return cleaned;
 }
 
+/** Extensions the players and the PDF viewer request (audit S5). */
+const PROXIED_MEDIA_EXTENSIONS = new Set([
+  'mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'wma', 'flac',
+  'mp4', 'm4v', 'mov', 'webm',
+  'pdf'
+]);
+
+/** True for a media file under the archive's /ftpadmin/ tree. */
+function isProxiedMediaPath(pathname: string, ext: string): boolean {
+  if (!pathname.startsWith('/ftpadmin/')) return false;
+  return PROXIED_MEDIA_EXTENSIONS.has(ext);
+}
+
 type ResolvedProxyTarget =
   | { ok: true; targetUrl: string; cacheFilePath: string; ext: string }
   | { ok: false; response: NextResponse };
@@ -321,6 +334,15 @@ function resolveProxyTarget(searchParams: URLSearchParams): ResolvedProxyTarget 
 
   const urlObj = new URL(targetUrl);
   const ext = urlObj.pathname.split('.').pop()?.toLowerCase() || '';
+  // Audit S5: only the media archive, and only media files. The host check
+  // alone let anyone use this route to fetch any page of www.fayun.org and to
+  // copy any file (up to 200 MB) into the R2 cache, pushing real lectures out.
+  if (!isProxiedMediaPath(urlObj.pathname, ext)) {
+    return {
+      ok: false,
+      response: new NextResponse('Forbidden: only media files from the archive are proxied', { status: 403 })
+    };
+  }
   return {
     ok: true,
     targetUrl,
