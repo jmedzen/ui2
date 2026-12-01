@@ -62,6 +62,9 @@ export interface WorkersEnv {
   ACCESS_TEAM_DOMAIN?: string;
   /** Audience (AUD) tag of the Access application guarding the admin. */
   ACCESS_AUD?: string;
+  /** Cross-device sync limits (audit S1); see syncCode.ts. */
+  SYNC_MAX_VAULTS?: string;
+  SYNC_MAX_NEW_PER_DAY?: string;
   /** Daily scan + repair schedule (stage 5); see dailySchedule.ts. */
   DAILY_MAINTENANCE?: string;
   DAILY_MAINTENANCE_TIME?: string;
