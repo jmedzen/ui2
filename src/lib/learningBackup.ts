@@ -254,7 +254,7 @@ export function parseBackup(text: string): { ok: true; data: Record<string, stri
   }
   if (!value || typeof value !== 'object') return { ok: false, error: '檔案內容格式不正確。' };
   const rec = value as Record<string, unknown>;
-  if (rec.app !== BACKUP_APP_ID) return { ok: false, error: '這不是妙境法軒的學習紀錄檔。' };
+  if (rec.app !== BACKUP_APP_ID) return { ok: false, error: '這不是玅境法軒的學習紀錄檔。' };
   if (typeof rec.version !== 'number' || rec.version > BACKUP_FORMAT_VERSION) {
     return { ok: false, error: '這個紀錄檔來自較新的版本，請先重新整理網頁再匯入。' };
   }
@@ -386,5 +386,5 @@ export function backupFileName(now: Date = new Date()): string {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
-  return `妙境法軒-學習紀錄-${y}-${m}-${d}.json`;
+  return `玅境法軒-學習紀錄-${y}-${m}-${d}.json`;
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the 妙境法軒 favicon, PWA icons and social share card.
+"""Generate the 玅境法軒 favicon, PWA icons and social share card.
 
 Run from the repository root:
 
@@ -45,6 +45,8 @@ FONT_CANDIDATES = [
     "/System/Library/Fonts/STHeiti Medium.ttc",
     "/System/Library/Fonts/STHeiti Light.ttc",
     "/System/Library/Fonts/Hiragino Sans GB.ttc",
+    # Linux fallback (fonts-wqy-zenhei), so the card can be rebuilt in CI/cloud.
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
 ]
 
 
@@ -139,7 +141,7 @@ def social_card() -> Image.Image:
     img.paste(mark, (70, (h - 300) // 2 - 10), mark)
 
     x = 430
-    d.text((x, 196), "妙境法軒", font=_font(128), fill=(30, 36, 43))
+    d.text((x, 196), "玅境法軒", font=_font(128), fill=(30, 36, 43))
     d.text((x + 4, 350), "玅境長老經典講記講述", font=_font(46), fill=(96, 88, 78))
     d.rectangle([x + 6, 424, x + 120, 430], fill=GOLD)
     d.text((x + 4, 452), "fayun.org 典藏課程平台", font=_font(38), fill=(140, 128, 112))

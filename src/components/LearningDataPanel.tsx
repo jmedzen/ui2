@@ -114,7 +114,7 @@ export default function LearningDataPanel({ children }: { children?: React.React
               setNotice('還沒有任何筆記。聽講時按播放列的 🔖 就能記下時間點與心得。');
               return;
             }
-            downloadText(notesToMarkdown(notes), '妙境法軒-學習筆記.md');
+            downloadText(notesToMarkdown(notes), '玅境法軒-學習筆記.md');
           }}
         >
           📝 匯出全部筆記

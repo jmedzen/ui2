@@ -1,4 +1,4 @@
-# 🌸 妙境法軒 — 典藏課程 Web 平台
+# 🌸 玅境法軒 — 典藏課程 Web 平台
 
 一個基於 **Node.js + Next.js App Router + React + TypeScript** 打造的高效能、美觀且功能完備的現代化 Web 瀏覽平台，完整收錄 `fayun.org` 玅境長老一生講述之佛法經論、禪修止觀、戒律與專題開示資料。
 
@@ -395,7 +395,7 @@ GitHub Actions 的「Deploy Workers preview」流程（手動觸發）會建置�
 curl -s https://ui2.mahabodhi.co/ | grep -E 'og:|twitter:|canonical'
 ```
 
-應可看到 `og:site_name` 為 `妙境法軒`、`og:image` 指向 `https://ui2.mahabodhi.co/og-image.png`（1200x630）。
+應可看到 `og:site_name` 為 `玅境法軒`、`og:image` 指向 `https://ui2.mahabodhi.co/og-image.png`（1200x630）。
 
 社群平台會**快取**預覽圖，換圖或改名後需要用官方工具強制重新抓取：
 

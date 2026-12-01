@@ -38,7 +38,7 @@ test('site identity — the canonical origin defaults to ui2.mahabodhi.co', () =
   assert.strictEqual(absoluteUrl('/courses'), `${DEFAULT_SITE_URL}/courses`);
 });
 
-test('site identity — share previews name 妙境法軒, not the upstream archive', () => {
+test('site identity — share previews name 玅境法軒, not the upstream archive', () => {
   // These fields are what a platform reads; it never looks at the page body, so
   // renaming only the visible header left every share card unchanged.
   assert.match(LAYOUT_SRC, /openGraph:\s*\{/, 'openGraph metadata must exist');
@@ -51,7 +51,7 @@ test('site identity — share previews name 妙境法軒, not the upstream archi
   assert.match(LAYOUT_SRC, /metadataBase:\s*new URL\(origin\)/,
     'without metadataBase the image URL is emitted relative and platforms cannot resolve it');
 
-  assert.strictEqual(SITE_NAME, '妙境法軒');
+  assert.strictEqual(SITE_NAME, '玅境法軒');
   // The old name may survive only as a rights/attribution statement.
   assert.ok(
     LAYOUT_SRC.includes('法雲資訊網') ? /copyright[\s\S]{0,400}法雲資訊網/.test(LAYOUT_SRC) : true,

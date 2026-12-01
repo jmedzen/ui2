@@ -1,6 +1,6 @@
 
 /**
- * Service worker for the 妙境法軒 catalog.
+ * Service worker for the 玅境法軒 catalog.
  *
  * Scope of caching, and why it is deliberately narrow:
  *

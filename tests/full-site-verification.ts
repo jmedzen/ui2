@@ -214,7 +214,7 @@ async function runFullSiteVerification() {
 
     const checks: Array<[string, boolean]> = [
       ['伺服器回應 HTML', headHtml.length > 0],
-      ['og:site_name 為妙境法軒', headHtml.includes(`og:site_name" content="${SITE_NAME}"`)],
+      ['og:site_name 為玅境法軒', headHtml.includes(`og:site_name" content="${SITE_NAME}"`)],
       ['og:title 含站名', headHtml.includes('og:title') && headHtml.includes(SITE_NAME)],
       ['og:url 絕對網址', headHtml.includes(`og:url" content="${DEFAULT_SITE_URL}`)],
       ['canonical 絕對網址', headHtml.includes(`rel="canonical" href="${DEFAULT_SITE_URL}`)],

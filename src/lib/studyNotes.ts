@@ -174,7 +174,7 @@ export function notesForCourse(notes: readonly StudyNote[], courseId: number): S
 }
 
 /** Markdown export, grouped by course and episode. */
-export function notesToMarkdown(notes: readonly StudyNote[], title = '妙境法軒 學習筆記'): string {
+export function notesToMarkdown(notes: readonly StudyNote[], title = '玅境法軒 學習筆記'): string {
   const byCourse = new Map<number, StudyNote[]>();
   for (const n of notes) {
     if (n.deleted) continue;
