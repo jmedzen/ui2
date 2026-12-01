@@ -146,19 +146,13 @@ test('Whole-site leak hardening', async (t) => {
     );
   });
 
-  await t.test('VideoPlayer does not restart polling for an already-cached file', () => {
+  await t.test('VideoPlayer checks the cache with a bounded, cached-aware watcher', () => {
     const src = read('src/components/VideoPlayer.tsx');
-
-    assert.match(
-      src,
-      /const handleVisibility = \(\) => \{\s*\n\s*if \(document\.hidden\) stopPolling\(\);\s*\n\s*else if \(!isServerCached\) startPolling\(\);/,
-      'the visible branch must re-check the cached flag'
-    );
-    assert.doesNotMatch(
-      src,
-      /if \(document\.hidden\) stopPolling\(\);\s*\n\s*else startPolling\(\);/,
-      'the unguarded restart must be gone'
-    );
+    // The 3 s interval (and its hand-rolled visibility restart) was replaced by
+    // watchServerCache, which stops on success and after a few tries (audit M1).
+    assert.match(src, /if \(!currentProxyUrl \|\| isServerCached \|\| activeRoute === 'direct'\) return;/);
+    assert.match(src, /return watchServerCache\(currentProxyUrl/);
+    assert.doesNotMatch(src, /setInterval\(check, 3000\)/);
   });
 
   await t.test('recent-course ids are validated and bounded', () => {

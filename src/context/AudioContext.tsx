@@ -5,6 +5,7 @@ import {
   triggerBackgroundServerCache,
   getOptimalMediaRoute,
   fetchCacheStatus,
+  watchServerCache,
   resolvePlaybackRoute,
   withDeadline,
   USER_PLAY_ROUTE_DEADLINE_MS
@@ -491,56 +492,17 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const currentProxyUrl = currentTrack?.proxyUrl;
   const isCurrentCached = currentTrack?.isServerCached ?? false;
 
-  // Dynamic Cache Status Polling for Current Track
+  const currentRoute = currentTrack?.activeRoute;
+
+  // Server-cache status for the current track: a few spaced checks, not an
+  // endless 3 s poll (audit M1). Played directly from fayun.org, the proxy's
+  // cache is irrelevant to this listener, so nothing is checked at all.
   useEffect(() => {
-    if (!currentProxyUrl || isCurrentCached) return;
-
-    let isMounted = true;
-    let interval: ReturnType<typeof setInterval> | null = null;
-
-    const stopPolling = () => {
-      if (interval !== null) {
-        clearInterval(interval);
-        interval = null;
-      }
-    };
-
-    const markCached = () => {
-      if (!isMounted) return;
-      setCurrentTrack((prev) => (prev ? { ...prev, isServerCached: true } : null));
-      stopPolling();
-    };
-
-    const check = async () => {
-      const isCached = await fetchCacheStatus(currentProxyUrl);
-      if (isCached) markCached();
-    };
-
-    const startPolling = () => {
-      if (interval !== null) return;
-      interval = setInterval(check, 3000);
-    };
-
-    // Suspend polling while the tab is hidden so a long lecture does not keep
-    // issuing requests in the background on battery-powered devices.
-    const handleVisibility = () => {
-      if (document.hidden) {
-        stopPolling();
-      } else if (!isCurrentCached) {
-        startPolling();
-      }
-    };
-
-    check();
-    startPolling();
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    return () => {
-      isMounted = false;
-      stopPolling();
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [currentProxyUrl, isCurrentCached]);
+    if (!currentProxyUrl || isCurrentCached || currentRoute === 'direct') return;
+    return watchServerCache(currentProxyUrl, () =>
+      setCurrentTrack((prev) => (prev && prev.proxyUrl === currentProxyUrl ? { ...prev, isServerCached: true } : prev))
+    );
+  }, [currentProxyUrl, isCurrentCached, currentRoute]);
 
   // Audio HTML5 element lifecycle & event listeners
   useEffect(() => {

@@ -359,3 +359,77 @@ async function isMediaCachedLocally(proxyUrl: string): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Delays between server-cache status checks for the playing episode (audit M1).
+ *
+ * The poll used to run every 3 s for as long as the episode was not in R2.
+ * Files over the 200 MB cache cap (most videos), fills cut off by the Workers
+ * 30-second background limit, and episodes played directly from fayun.org
+ * never get there, so one listener sent ~1,200 requests an hour — 80 listening
+ * hours would use the Free plan's 100,000 daily requests. A background fill
+ * either lands within a minute or two or not at all, so a few spaced checks
+ * see every success the old poll saw.
+ */
+export const CACHE_STATUS_DELAYS_MS: readonly number[] = [3_000, 6_000, 12_000, 24_000, 48_000];
+
+/**
+ * Checks once now and then at CACHE_STATUS_DELAYS_MS until the server reports
+ * the file cached, the schedule runs out, or the returned stop() is called.
+ * Hidden tabs pause the schedule and resume it when shown again.
+ */
+export function watchServerCache(
+  proxyUrl: string,
+  onCached: () => void,
+  options: { delays?: readonly number[]; check?: (url: string) => Promise<boolean> } = {}
+): () => void {
+  const delays = options.delays ?? CACHE_STATUS_DELAYS_MS;
+  const check = options.check ?? fetchCacheStatus;
+  let stopped = false;
+  let step = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const hasDocument = typeof document !== 'undefined';
+
+  const run = async () => {
+    timer = null;
+    if (stopped) return;
+    const cached = await check(proxyUrl).catch(() => false);
+    if (stopped) return;
+    if (cached) {
+      stop();
+      onCached();
+      return;
+    }
+    schedule();
+  };
+
+  const schedule = () => {
+    if (stopped || timer !== null || step >= delays.length) return;
+    if (hasDocument && document.hidden) return;
+    timer = setTimeout(run, delays[step]);
+    step += 1;
+  };
+
+  const onVisibility = () => {
+    if (document.hidden) {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+        step = Math.max(0, step - 1);
+      }
+    } else {
+      schedule();
+    }
+  };
+
+  function stop() {
+    stopped = true;
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    if (hasDocument) document.removeEventListener('visibilitychange', onVisibility);
+  }
+
+  if (hasDocument) document.addEventListener('visibilitychange', onVisibility);
+  void run();
+  return stop;
+}
