@@ -1,5 +1,5 @@
 import type { D1Database } from '../platform';
-import { liveFayunNet, type FayunNet, type ListResult, type VerifyResult } from './fayun';
+import { createFayunNet, type FayunNet, type ListResult, type VerifyResult } from './fayun';
 import { verifyAndHealCourse } from './heal';
 import { isObject, nowStamp, pyStr, type Json, type JsonObject } from './py';
 import { MENU_TARGETS, mergeScan, type CategoryFetch } from './scan';
@@ -33,8 +33,13 @@ const LOCK_TTL_S = 30 * 60;
 const LEASE_S = 120;
 /** fayun.org requests per step, under the 50-subrequest limit with room for D1. */
 export const STEP_REQUEST_BUDGET = 35;
-/** Wall-clock budget for issuing new requests within one step. */
-const STEP_WALL_MS = 25_000;
+/**
+ * Wall-clock budget for issuing new requests within one step (audit B4). A
+ * step started from a request runs in waitUntil, which ends 30 s after the
+ * response: new requests stop at 15 s, and every request must end by 27 s.
+ */
+export const STEP_WALL_MS = 15_000;
+export const STEP_HARD_MS = 27_000;
 const LOG_RETENTION_S = 30 * 24 * 60 * 60;
 const SNAPSHOTS_KEPT = 5;
 /** Rows per json_each write, keeping each bound parameter well under D1's limits. */
@@ -211,8 +216,10 @@ export async function stepTask(
   }
 
   const lines: string[] = [];
-  const ctx: StepContext = { db, net: options.net ?? liveFayunNet, run, now, log: (line) => lines.push(line) };
-  const budget = new Budget(options.budget ?? STEP_REQUEST_BUDGET, Date.now() + STEP_WALL_MS);
+  const stepStart = Date.now();
+  const net = options.net ?? createFayunNet(stepStart + STEP_HARD_MS);
+  const ctx: StepContext = { db, net, run, now, log: (line) => lines.push(line) };
+  const budget = new Budget(options.budget ?? STEP_REQUEST_BUDGET, stepStart + STEP_WALL_MS);
 
   let outcome: { cursor: number; state: JsonObject; finished?: { ok: boolean; extra?: JsonObject } };
   try {
