@@ -54,6 +54,13 @@ interface AudioContextType {
   volume: number;
   isMuted: boolean;
   isExpanded: boolean;
+  /**
+   * True while a lecture video is playing. The bottom audio bar hides itself
+   * meanwhile so it does not cover the video (see lib/audioBarVisibility).
+   */
+  isVideoPlaying: boolean;
+  /** Called by the video player on play / pause / end / unmount. */
+  setVideoPlaying: (playing: boolean) => void;
   /** True while the element waits for data (slow network, seeking). */
   isBuffering: boolean;
   /** Reader-facing message when the episode could not be loaded, else null. */
@@ -167,6 +174,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [volume, setVolume] = useState<number>(1.0);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [isExpanded, setIsExpanded] = useState<boolean>(true);
+  const [isVideoPlaying, setIsVideoPlaying] = useState<boolean>(false);
+  const setVideoPlaying = useCallback((playing: boolean) => setIsVideoPlaying(playing), []);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
 
@@ -1084,6 +1093,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         volume,
         isMuted,
         isExpanded,
+        isVideoPlaying,
+        setVideoPlaying,
         isBuffering,
         playbackError,
         retryPlayback,
