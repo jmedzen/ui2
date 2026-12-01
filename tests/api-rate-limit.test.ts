@@ -4,6 +4,7 @@ import fs from 'node:fs';
 
 import {
   EDGE_LIMIT_SYNC,
+  HOUR_LIMIT_SYNC,
   EDGE_LIMIT_WRITE,
   MEMORY_LIMIT_SYNC,
   MEMORY_LIMIT_GET,
@@ -55,7 +56,7 @@ test('S4: writes have a tighter in-memory limit, sync tighter still', async () =
   assert.strictEqual((await apiRateLimit(req('/api/sync', '3.3.3.3', 'POST'), { now, edgeCache: null }))?.status, 429);
 });
 
-test('S4: sync allows 6 a minute per IP across isolates, then 429 until the next minute', async () => {
+test('S4: sync allows 4 a minute per IP across isolates, then 429 until the next minute', async () => {
   const cache = memoryCache();
   const start = 60_000 * 1000;
   let now = start;
@@ -93,4 +94,31 @@ test('S4: the Worker entry applies the limit before the app', () => {
   const src = fs.readFileSync('worker.ts', 'utf-8');
   assert.match(src, /const limited = await apiRateLimit\(request\);/);
   assert.match(src, /return limited \?\? openNextFetch\(request, \.\.\.rest\);/);
+});
+
+test('S4: sync also stops at 60 an hour per IP, even when spread out', async () => {
+  const cache = memoryCache();
+  const start = 3600_000 * 500;
+  let refused: Response | null = null;
+  let allowed = 0;
+  // One call every 20 s: always under the per-minute limit.
+  for (let i = 0; i < 180 && !refused; i += 1) {
+    resetApiRateLimit();
+    refused = await apiRateLimit(req('/api/sync', '7.7.7.7', 'POST'), { now: start + i * 20_000, edgeCache: cache });
+    if (!refused) allowed += 1;
+  }
+  assert.strictEqual(allowed, HOUR_LIMIT_SYNC);
+  assert.strictEqual(refused?.status, 429);
+  assert.strictEqual(refused?.headers.get('retry-after'), String(3600 - HOUR_LIMIT_SYNC * 20));
+});
+
+test('S4: normal auto sync (a pull and a push every 3 minutes, all hour) is never refused', async () => {
+  const cache = memoryCache();
+  const start = 3600_000 * 600;
+  for (let minute = 0; minute < 60; minute += 3) {
+    resetApiRateLimit();
+    for (const offset of [0, 300]) {
+      assert.strictEqual(await apiRateLimit(req('/api/sync', '8.8.8.8', 'POST'), { now: start + minute * 60_000 + offset, edgeCache: cache }), null);
+    }
+  }
 });

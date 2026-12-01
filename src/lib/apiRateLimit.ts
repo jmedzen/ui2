@@ -6,7 +6,7 @@
  *   Cheap, but each isolate counts on its own, so a flood spread across many
  *   isolates gets through more often than the limit says.
  * - POST requests (stats, admin writes) and /api/sync (its own, tighter bucket) are also
- *   counted in the data centre's Cache API (60 s window), which the isolates
+ *   counted per minute and per hour in the data centre's Cache API, which the isolates
  *   there share. Cache reads and writes are free but not atomic, so
  *   concurrent requests can undercount; it is a brake, not an exact meter.
  *
@@ -18,19 +18,23 @@
 export const MEMORY_WINDOW_MS = 10_000;
 /** Generous: seeking audio and pdf.js loading a large handout both send many Range requests. */
 export const MEMORY_LIMIT_GET = 300;
-export const MEMORY_LIMIT_WRITE = 10;
 export const EDGE_WINDOW_S = 60;
-export const EDGE_LIMIT_WRITE = 20;
+export const EDGE_HOUR_S = 3600;
 /**
- * /api/sync on its own: a device syncs on open, on return to the tab, when
- * hidden, and every 3 minutes with changes; each sync is a pull and a push
- * (one more pair on a version conflict), and auto sync pushes at most every
- * 3 minutes. 6 a minute (3 per 10 s) per IP covers that; the owner asked for
- * a tight limit, so several devices behind one router syncing at the same
- * moment may see 「稍後再試」 and catch up on the next round.
+ * /api/sync: a sync is a pull and a push (one more pair on a version
+ * conflict). A device syncs on open, on return to the tab, when hidden, and
+ * at most every 3 minutes while it has changes: about 40 calls an hour when
+ * listening all hour. The owner asked for a tight limit, so several devices
+ * behind one router syncing at the same moment may see 「稍後再試」 and catch
+ * up on the next round.
  */
-export const MEMORY_LIMIT_SYNC = 3;
-export const EDGE_LIMIT_SYNC = 6;
+export const MEMORY_LIMIT_SYNC = 2;
+export const EDGE_LIMIT_SYNC = 4;
+export const HOUR_LIMIT_SYNC = 60;
+/** Other writes (usage stats, admin): stats send one event per visit or action. */
+export const MEMORY_LIMIT_WRITE = 5;
+export const EDGE_LIMIT_WRITE = 8;
+export const HOUR_LIMIT_WRITE = 120;
 const MEMORY_MAX_KEYS = 5_000;
 const EDGE_KEY_ORIGIN = 'https://ratelimit.internal';
 
@@ -71,16 +75,21 @@ function defaultEdgeCache(): EdgeCache | null {
   return c?.default ?? null;
 }
 
-async function countAtEdge(cache: EdgeCache, ip: string, now: number): Promise<number> {
-  const window = Math.floor(now / 1000 / EDGE_WINDOW_S);
-  const key = `${EDGE_KEY_ORIGIN}/w/${encodeURIComponent(ip)}/${window}`;
+async function countAtEdge(cache: EdgeCache, id: string, now: number, windowS: number): Promise<number> {
+  const window = Math.floor(now / 1000 / windowS);
+  const key = `${EDGE_KEY_ORIGIN}/${windowS}/${encodeURIComponent(id)}/${window}`;
   const hit = await cache.match(key);
   const count = (hit ? Number(await hit.text()) || 0 : 0) + 1;
   await cache.put(
     key,
-    new Response(String(count), { headers: { 'Cache-Control': `max-age=${EDGE_WINDOW_S * 2}`, 'Content-Type': 'text/plain' } })
+    new Response(String(count), { headers: { 'Cache-Control': `max-age=${windowS * 2}`, 'Content-Type': 'text/plain' } })
   );
   return count;
+}
+
+/** Seconds until the current window of this length ends. */
+function untilWindowEnd(now: number, windowS: number): number {
+  return Math.max(1, windowS - Math.floor((now / 1000) % windowS));
 }
 
 function tooMany(retryAfterS: number): Response {
@@ -114,8 +123,13 @@ export async function apiRateLimit(
     const cache = options.edgeCache === undefined ? defaultEdgeCache() : options.edgeCache;
     if (cache) {
       try {
-        const edgeLimit = sync ? EDGE_LIMIT_SYNC : EDGE_LIMIT_WRITE;
-        if ((await countAtEdge(cache, `${kind}:${ip}`, now)) > edgeLimit) return tooMany(EDGE_WINDOW_S);
+        const id = `${kind}:${ip}`;
+        if ((await countAtEdge(cache, id, now, EDGE_WINDOW_S)) > (sync ? EDGE_LIMIT_SYNC : EDGE_LIMIT_WRITE)) {
+          return tooMany(untilWindowEnd(now, EDGE_WINDOW_S));
+        }
+        if ((await countAtEdge(cache, id, now, EDGE_HOUR_S)) > (sync ? HOUR_LIMIT_SYNC : HOUR_LIMIT_WRITE)) {
+          return tooMany(untilWindowEnd(now, EDGE_HOUR_S));
+        }
       } catch {
         // The cache is a best-effort brake; never fail a request because of it.
       }
