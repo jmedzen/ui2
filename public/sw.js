@@ -53,13 +53,48 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-/** Keeps the media cache bounded so it cannot consume the whole quota. */
+/** Byte budget for saved episodes (audit M7): 60 entries alone allowed ~9 GB. */
+const MEDIA_CACHE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+/** Header the page adds to episodes the reader saved on purpose (offlineMedia.ts). */
+const SAVED_HEADER = 'x-offline-saved';
+/** Page copies kept for offline navigation besides the home page (audit M7). */
+const SHELL_CACHE_MAX_ENTRIES = 20;
+
+/**
+ * Keeps the media cache within MEDIA_CACHE_MAX_ENTRIES and MEDIA_CACHE_MAX_BYTES
+ * (audit M7). Episodes cached automatically while listening go first, oldest
+ * first; episodes the reader downloaded on purpose (「下載接下來 3 集」) go only
+ * when nothing else is left. Sizes come from the stored Content-Length.
+ */
 async function trimMediaCache() {
   const cache = await caches.open(MEDIA_CACHE);
   const keys = await cache.keys();
-  if (keys.length <= MEDIA_CACHE_MAX_ENTRIES) return;
+  const entries = [];
+  for (const request of keys) {
+    const response = await cache.match(request);
+    entries.push({
+      request,
+      bytes: Number(response && response.headers.get('content-length')) || 0,
+      saved: Boolean(response && response.headers.get(SAVED_HEADER))
+    });
+  }
+  let count = entries.length;
+  let bytes = entries.reduce((sum, e) => sum + e.bytes, 0);
   // Cache API preserves insertion order, so the oldest entries come first.
-  for (const request of keys.slice(0, keys.length - MEDIA_CACHE_MAX_ENTRIES)) {
+  const order = [...entries.filter((e) => !e.saved), ...entries.filter((e) => e.saved)];
+  for (const entry of order) {
+    if (count <= MEDIA_CACHE_MAX_ENTRIES && bytes <= MEDIA_CACHE_MAX_BYTES) break;
+    await cache.delete(entry.request);
+    count -= 1;
+    bytes -= entry.bytes;
+  }
+}
+
+/** Keeps "/" plus the most recent SHELL_CACHE_MAX_ENTRIES pages (each /course/… URL was kept forever). */
+async function trimShellCache() {
+  const cache = await caches.open(SHELL_CACHE);
+  const keys = (await cache.keys()).filter((request) => new URL(request.url).pathname !== '/');
+  for (const request of keys.slice(0, Math.max(0, keys.length - SHELL_CACHE_MAX_ENTRIES))) {
     await cache.delete(request);
   }
 }
@@ -76,7 +111,12 @@ async function handleNavigation(event) {
     const response = await fetch(event.request);
     if (response && response.ok && response.type === 'basic') {
       const cache = await caches.open(SHELL_CACHE);
-      cache.put(event.request, response.clone()).catch(() => {});
+      // Re-put so a revisited page moves to the newest end before the trim.
+      cache
+        .delete(event.request)
+        .then(() => cache.put(event.request, response.clone()))
+        .then(trimShellCache)
+        .catch(() => {});
     }
     return response;
   } catch (error) {
@@ -131,9 +171,34 @@ function parseRange(header, size) {
   return { start, end };
 }
 
+/**
+ * The last episode's body, kept while it is being played (audit M4).
+ *
+ * A media element sends many Range requests (start, seeks, buffering), and
+ * each one used to read the whole cached file into a new Blob; on iOS that is
+ * tens of MB per request. One Blob per URL is reused, and released after a
+ * minute without requests.
+ */
+let blobMemo = null;
+const BLOB_MEMO_IDLE_MS = 60 * 1000;
+
+async function cachedBlob(url, cached) {
+  if (blobMemo && blobMemo.url === url) {
+    clearTimeout(blobMemo.timer);
+  } else {
+    if (blobMemo) clearTimeout(blobMemo.timer);
+    blobMemo = { url, blob: await cached.blob(), timer: null };
+  }
+  const memo = blobMemo;
+  memo.timer = setTimeout(() => {
+    if (blobMemo === memo) blobMemo = null;
+  }, BLOB_MEMO_IDLE_MS);
+  return memo.blob;
+}
+
 /** Builds the 206 (or 416) a media element expects, from a cached full body. */
-async function rangeFromCached(cached, rangeHeader) {
-  const blob = await cached.blob();
+async function rangeFromCached(cached, rangeHeader, url) {
+  const blob = url ? await cachedBlob(url, cached) : await cached.blob();
   const size = blob.size;
   const type = cached.headers.get('content-type') || 'application/octet-stream';
   const range = parseRange(rangeHeader, size);
@@ -204,7 +269,7 @@ async function handleRangedMedia(event, fillable) {
   const request = event.request;
   const cache = await caches.open(MEDIA_CACHE);
   const cached = await cache.match(request.url, { ignoreVary: true });
-  if (cached) return rangeFromCached(cached, request.headers.get('range'));
+  if (cached) return rangeFromCached(cached, request.headers.get('range'), request.url);
 
   const response = await fetch(request);
   if (fillable && !saveDataRequested() && (response.status === 206 || response.status === 200)) {

@@ -85,7 +85,9 @@ function loadWorker(network: (url: string, init?: RequestInit) => Response | Pro
         async match(req: string | Request) {
           const key = typeof req === 'string' ? req : req.url;
           const hit = m.get(key);
-          return hit ? hit.clone() : undefined;
+          if (!hit) return undefined;
+          const copy = hit.clone();
+          return new TrackedResponse(copy.body, { status: copy.status, headers: copy.headers });
         },
         async put(req: string | Request, res: Response) {
           m.set(typeof req === 'string' ? req : req.url, res.clone());
@@ -117,7 +119,18 @@ function loadWorker(network: (url: string, init?: RequestInit) => Response | Pro
     fetchCalls.push({ url: req.url, range: req.headers.get('range') });
     return network(req.url, { headers: Object.fromEntries(req.headers) });
   };
-  vm.runInNewContext(src, { self, caches, fetch: fakeFetch, Response, Request, URL, Blob, Headers, console });
+  let blobReads = 0;
+  const TrackedResponse = class extends Response {
+    async blob() {
+      blobReads += 1;
+      return super.blob();
+    }
+  };
+  const timers = {
+    setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms).unref(),
+    clearTimeout: (t: ReturnType<typeof setTimeout>) => clearTimeout(t)
+  };
+  vm.runInNewContext(src, { self, caches, fetch: fakeFetch, Response, Request, URL, Blob, Headers, console, ...timers });
 
   async function dispatch(url: string, headers: Record<string, string> = {}) {
     let responded: Promise<Response> | undefined;
@@ -131,7 +144,16 @@ function loadWorker(network: (url: string, init?: RequestInit) => Response | Pro
     await Promise.all(waits);
     return response;
   }
-  return { dispatch, fetchCalls, store };
+  async function navigate(url: string) {
+    let responded: Promise<Response> | undefined;
+    listeners.fetch({
+      request: Object.defineProperty(new Request(url), 'mode', { value: 'navigate' }),
+      respondWith: (p: Promise<Response>) => { responded = p; },
+      waitUntil: () => {}
+    });
+    return responded;
+  }
+  return { dispatch, navigate, fetchCalls, store, blobReads: () => blobReads };
 }
 
 const AUDIO = 'https://ui2.test/api/proxy?path=' + encodeURIComponent('/media/經/audio/01.mp3');
@@ -209,5 +231,47 @@ test('Service worker — offline audio actually works', async (t) => {
     assert.strictEqual(await sw.dispatch(AUDIO + '&action=status'), undefined);
     assert.strictEqual(await sw.dispatch('https://ui2.test/api/admin/session'), undefined);
     assert.strictEqual(await sw.dispatch('https://other.test/x.mp3', { range: 'bytes=0-' }), undefined);
+  });
+});
+
+test('Service worker — resource bounds (audit M4, M7)', async (t) => {
+  await t.test('M4: range requests for one episode reuse one Blob', async () => {
+    const sw = loadWorker(rangedOrigin);
+    await sw.dispatch(AUDIO, { range: 'bytes=0-' });
+    const before = sw.blobReads();
+    for (let i = 0; i < 5; i += 1) await sw.dispatch(AUDIO, { range: `bytes=${i * 10}-${i * 10 + 9}` });
+    assert.ok(sw.blobReads() - before <= 1, `read the cached file ${sw.blobReads() - before} times`);
+  });
+
+  await t.test('M7: the media trim drops automatic copies before saved ones, and honours bytes', async () => {
+    const sw = loadWorker(rangedOrigin);
+    const media = new Map<string, Response>();
+    sw.store.set('fayun-media-v2', media);
+    const MiB = 1024 * 1024;
+    const entry = (mib: number, saved: boolean) =>
+      new Response('x', { headers: { 'content-length': String(mib * MiB), ...(saved ? { 'x-offline-saved': '1' } : {}) } });
+    // 30 saved x 50 MiB + 29 automatic x 30 MiB = 2370 MiB, over the 2 GiB budget.
+    for (let i = 0; i < 30; i += 1) media.set(`https://ui2.test/saved/${i}`, entry(50, true));
+    for (let i = 0; i < 29; i += 1) media.set(`https://ui2.test/auto/${i}`, entry(30, false));
+    await sw.dispatch(AUDIO, { range: 'bytes=0-' });
+    const keys = [...media.keys()];
+    assert.strictEqual(keys.filter((k) => k.includes('/saved/')).length, 30, 'saved episodes stay');
+    // 322 MiB over: the 11 oldest automatic copies go.
+    assert.deepStrictEqual(keys.filter((k) => k.includes('/auto/')), Array.from({ length: 18 }, (_, i) => `https://ui2.test/auto/${i + 11}`));
+    assert.ok(media.has(AUDIO), 'the new copy is kept');
+  });
+
+  await t.test('M7: page copies are capped, the home page is kept', async () => {
+    const sw = loadWorker(() => Object.defineProperty(new Response('<html>', { status: 200 }), 'type', { value: 'basic' }));
+    for (let i = 0; i < 30; i += 1) {
+      await sw.navigate(i === 0 ? 'https://ui2.test/' : `https://ui2.test/course/${i}`);
+      await new Promise((r) => setTimeout(r, 1));
+    }
+    await new Promise((r) => setTimeout(r, 20));
+    const shell = [...(sw.store.get([...sw.store.keys()].find((k) => k !== 'fayun-media-v2')!)?.keys() ?? [])];
+    assert.ok(shell.includes('https://ui2.test/'), 'home page kept');
+    assert.strictEqual(shell.length, 21);
+    assert.ok(shell.includes('https://ui2.test/course/29'));
+    assert.ok(!shell.includes('https://ui2.test/course/1'));
   });
 });
