@@ -18,17 +18,19 @@
 export const MEMORY_WINDOW_MS = 10_000;
 /** Generous: seeking audio and pdf.js loading a large handout both send many Range requests. */
 export const MEMORY_LIMIT_GET = 300;
-export const MEMORY_LIMIT_WRITE = 20;
+export const MEMORY_LIMIT_WRITE = 10;
 export const EDGE_WINDOW_S = 60;
-export const EDGE_LIMIT_WRITE = 40;
+export const EDGE_LIMIT_WRITE = 20;
 /**
  * /api/sync on its own: a device syncs on open, on return to the tab, when
  * hidden, and every 3 minutes with changes; each sync is a pull and a push
- * (one more pair on a version conflict). 20 a minute per IP leaves room for a
- * few devices behind one home router switching tabs.
+ * (one more pair on a version conflict), and auto sync pushes at most every
+ * 3 minutes. 6 a minute (3 per 10 s) per IP covers that; the owner asked for
+ * a tight limit, so several devices behind one router syncing at the same
+ * moment may see 「稍後再試」 and catch up on the next round.
  */
-export const MEMORY_LIMIT_SYNC = 10;
-export const EDGE_LIMIT_SYNC = 20;
+export const MEMORY_LIMIT_SYNC = 3;
+export const EDGE_LIMIT_SYNC = 6;
 const MEMORY_MAX_KEYS = 5_000;
 const EDGE_KEY_ORIGIN = 'https://ratelimit.internal';
 

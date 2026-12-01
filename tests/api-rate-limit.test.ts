@@ -55,7 +55,7 @@ test('S4: writes have a tighter in-memory limit, sync tighter still', async () =
   assert.strictEqual((await apiRateLimit(req('/api/sync', '3.3.3.3', 'POST'), { now, edgeCache: null }))?.status, 429);
 });
 
-test('S4: sync allows 20 a minute per IP across isolates, then 429 until the next minute', async () => {
+test('S4: sync allows 6 a minute per IP across isolates, then 429 until the next minute', async () => {
   const cache = memoryCache();
   const start = 60_000 * 1000;
   let now = start;
