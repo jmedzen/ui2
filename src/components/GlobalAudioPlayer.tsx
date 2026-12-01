@@ -55,7 +55,8 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
     setRate,
     setVol,
     toggleMute,
-    toggleExpanded
+    toggleExpanded,
+    isVideoPlaying
   } = useAudio();
 
   const [hoverTime, setHoverTime] = useState<number | null>(null);
@@ -143,7 +144,9 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
       // element itself, so the tag check above does not catch it and the player
       // would steal Space/arrows from PDF.js. Skip embedded documents and
       // contenteditable hosts too.
-      if (activeTag === 'iframe' || active?.isContentEditable) {
+      // A focused <video> owns Space and the arrows (its own play/seek);
+      // otherwise Space started the audio on top of the video.
+      if (activeTag === 'iframe' || activeTag === 'video' || active?.isContentEditable) {
         return;
       }
       // Space and the arrow keys belong to the focused control when there is
@@ -205,7 +208,9 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
     setRate(next);
   };
 
-  if (!currentTrack) return null;
+  // Hidden (bar and floating button) while a lecture video plays
+  // (lib/audioBarVisibility); it returns once the video pauses or ends.
+  if (!currentTrack || isVideoPlaying) return null;
 
   const formatTime = (sec: number) => {
     if (isNaN(sec) || sec === 0) return '00:00';

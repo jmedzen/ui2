@@ -82,8 +82,20 @@ export default function VideoPlayer({
   onTrackEnded,
   finishedKeys,
 }: VideoPlayerProps) {
-  const { isPlaying: isAudioPlaying, togglePlay: toggleAudioPlay } = useAudio();
+  const { isPlaying: isAudioPlaying, togglePlay: toggleAudioPlay, setVideoPlaying } = useAudio();
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  // The bottom audio bar hides while this video plays. Leaving the video tab
+  // (or the course) unmounts the player, which must bring the bar back.
+  useEffect(() => () => setVideoPlaying(false), [setVideoPlaying]);
+
+  // Only one voice at a time: if the audio is started while the video plays
+  // (from a lock-screen control, say), the video yields, and its pause brings
+  // the bar back.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (isAudioPlaying && video && !video.paused) video.pause();
+  }, [isAudioPlaying]);
   const videoRequestIdRef = useRef<number>(0);
   const [playbackRate, setPlaybackRate] = useState<number>(1.0);
   /** Throttles the position saves to one every 5 seconds. */
@@ -227,6 +239,7 @@ export default function VideoPlayer({
     if (isAudioPlaying) {
       toggleAudioPlay();
     }
+    setVideoPlaying(true);
   };
 
   const handleSelectTrack = (index: number) => {
@@ -324,6 +337,10 @@ export default function VideoPlayer({
           controlsList="nodownload"
           className="video-element"
           onPlay={handleVideoPlay}
+          onPause={() => setVideoPlaying(false)}
+          // An episode switch runs load(), which stops playback without a
+          // pause event; `emptied` is what it fires.
+          onEmptied={() => setVideoPlaying(false)}
           onLoadedMetadata={(e) => {
             // Resume where this video was left (not in the first 15 s or
             // the last 30 s, where starting over is what a reader expects).
@@ -346,6 +363,7 @@ export default function VideoPlayer({
             saveVideoPosition(key, e.currentTarget.currentTime);
           }}
           onEnded={() => {
+            setVideoPlaying(false);
             if (currentTrack?.proxyUrl) saveVideoPosition(currentTrack.proxyUrl, 0);
             if (currentTrack) onTrackEnded?.(currentTrack);
             if (autoPlayNext && hasNext) {

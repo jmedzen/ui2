@@ -8,6 +8,7 @@ import CourseDetail, { type AutoPlayRequest, type SeriesPlacement } from '@/comp
 import { buildSeriesIndex, nextInSeries, type SeriesIndex } from '@/lib/courseSeries';
 import HomePortal from '@/components/HomePortal';
 import GlobalAudioPlayer from '@/components/GlobalAudioPlayer';
+import { reservesAudioBarSpace } from '@/lib/audioBarVisibility';
 import SettingsModal from '@/components/SettingsModal';
 import initialDb from '@/data/courses_db.json';
 import {
@@ -173,12 +174,13 @@ function MainLayout({
   onStartCourse,
   onCourseEnded
 }: MainLayoutProps) {
-  const { currentTrack, isExpanded, setOnCourseEnded } = useAudio();
+  const { currentTrack, isExpanded, isVideoPlaying, setOnCourseEnded } = useAudio();
   useEffect(() => {
     setOnCourseEnded(onCourseEnded);
     return () => setOnCourseEnded(null);
   }, [setOnCourseEnded, onCourseEnded]);
-  const hasExpandedPlayer = Boolean(currentTrack && isExpanded);
+  // A playing video hides the bar, so the space kept for it is released too.
+  const hasExpandedPlayer = reservesAudioBarSpace(Boolean(currentTrack), isExpanded, isVideoPlaying);
 
   return (
     <div className={`layout-wrapper ${hasExpandedPlayer ? 'player-expanded' : 'player-collapsed'} ${isZenMode ? 'zen-focus-mode' : ''} ${isMobileViewport ? 'is-mobile-screen' : ''}`}>

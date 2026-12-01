@@ -329,7 +329,7 @@ test('Whole-site leak hardening', async (t) => {
 
   await t.test('GlobalAudioPlayer ignores shortcuts inside iframes', () => {
     const src = read('src/components/GlobalAudioPlayer.tsx');
-    assert.match(src, /if \(activeTag === 'iframe' \|\| active\?\.isContentEditable\) \{/);
+    assert.match(src, /if \(activeTag === 'iframe' \|\| activeTag === 'video' \|\| active\?\.isContentEditable\) \{/);
   });
 
   await t.test('page.tsx preserves the selected course identity across refreshes', () => {
