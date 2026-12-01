@@ -862,7 +862,7 @@ export default function CourseDetail({
               onClick={onGoHome}
               role="button"
               tabIndex={0}
-              title="點擊回到妙境法軒首頁"
+              title="點擊回到玅境法軒首頁"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
@@ -870,9 +870,9 @@ export default function CourseDetail({
                 }
               }}
             >
-              妙境法軒
+              玅境法軒
             </span>
-            {/* On phones only 妙境法軒 / sub-menu remains: the course name is
+            {/* On phones only 玅境法軒 / sub-menu remains: the course name is
                 the heading right below, and the full trail wrapped to 3 lines. */}
             <span className="bc-main" aria-hidden="true">/</span>
             <span className="bc-main">{course.main_menu_title}</span>

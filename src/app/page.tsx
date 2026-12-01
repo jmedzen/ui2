@@ -219,7 +219,7 @@ function MainLayout({
         {isLoading ? (
           <div className="global-loading">
             <span className="loading-spinner">🌸</span>
-            <p>正在載入妙境法軒典藏數據庫...</p>
+            <p>正在載入玅境法軒典藏數據庫...</p>
           </div>
         ) : error ? (
           <div className="global-error" role="alert">
@@ -749,7 +749,7 @@ export default function Home() {
    * Names the open course in the browser tab, history and bookmarks.
    *
    * The page is one client-side app (and `/` is prerendered on Workers), so the
-   * server-rendered title stayed 「妙境法軒 - …」 on every course. The original
+   * server-rendered title stayed 「玅境法軒 - …」 on every course. The original
    * title is kept and restored on the home page.
    *
    * Next re-renders its metadata <title> after hydration (seen on a deep link
@@ -761,7 +761,7 @@ export default function Home() {
   useEffect(() => {
     if (baseTitleRef.current === null) baseTitleRef.current = document.title;
     const desired = selectedCourse
-      ? `${selectedCourse.name} | 妙境法軒`
+      ? `${selectedCourse.name} | 玅境法軒`
       : baseTitleRef.current;
     desiredTitleRef.current = desired;
     if (document.title !== desired) document.title = desired;
@@ -870,7 +870,7 @@ export default function Home() {
             onClick={handleGoHome}
             role="button"
             tabIndex={0}
-            title="點擊回到妙境法軒首頁"
+            title="點擊回到玅境法軒首頁"
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
@@ -878,7 +878,7 @@ export default function Home() {
               }
             }}
           >
-            妙境法軒
+            玅境法軒
           </span>
           {isOfflineReady && (
             <span className="offline-ready-badge" title="已啟用離線快取：聽過的講記可在無網路時重聽">
