@@ -52,3 +52,9 @@ test('the bar, its floating button and the reserved space all follow the flag', 
   const page = read('src/app/page.tsx');
   assert.match(page, /reservesAudioBarSpace\(Boolean\(currentTrack\), isExpanded, isVideoPlaying\)/);
 });
+
+test('the video download link keeps one line on a narrow phone', () => {
+  const css = read('src/app/styles/components.css');
+  assert.match(css, /\.video-header-actions \{[^}]*flex-wrap: wrap;/);
+  assert.match(css, /\.download-btn \{[^}]*white-space: nowrap;/);
+});

@@ -777,10 +777,14 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  /* On a narrow phone the speed row and the download link wrap onto two
+     lines; without it the link was squeezed into a one-character column. */
+  flex-wrap: wrap;
 }
 
 .speed-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -801,6 +805,8 @@
 }
 
 .download-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
   background: var(--purple-accent);
   color: var(--on-purple);
   padding: 6px 12px;
