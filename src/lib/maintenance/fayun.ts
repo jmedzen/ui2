@@ -92,6 +92,10 @@ export function quoteUrl(url: string): string {
  * Live network
  * ------------------------------------------------------------------ */
 
+/** Turns a request's own timeout into the one it may use. */
+type Clamp = (ms: number) => number;
+const same: Clamp = (ms) => ms;
+
 async function postJson(url: string, body: unknown, timeoutMs: number): Promise<Response> {
   return fetch(url, {
     method: 'POST',
@@ -106,11 +110,11 @@ function errorText(error: unknown): string {
 }
 
 /** fetch_category_media: raises on failure, like the Python. */
-async function categoryMedia(mainMenu: string, subMenu: string): Promise<Json> {
+async function categoryMedia(mainMenu: string, subMenu: string, t: Clamp = same): Promise<Json> {
   const res = await postJson(
     DB_ACCESS_URL,
     { type: 'query', target: 'media', params: { main_menu: mainMenu, sub_menu: subMenu } },
-    30_000
+    t(30_000)
   );
   if (!res.ok) {
     await res.body?.cancel().catch(() => {});
@@ -123,10 +127,10 @@ async function categoryMedia(mainMenu: string, subMenu: string): Promise<Json> {
 }
 
 /** query_remote_list. */
-async function list(src: string): Promise<ListResult> {
+async function list(src: string, t: Clamp = same): Promise<ListResult> {
   if (!src) return null;
   try {
-    const res = await postJson(LIST_PHP_URL, { src }, 10_000);
+    const res = await postJson(LIST_PHP_URL, { src }, t(10_000));
     if (!res.ok) {
       await res.body?.cancel().catch(() => {});
       return res.status === 400 ? [] : null;
@@ -141,12 +145,12 @@ async function list(src: string): Promise<ListResult> {
 }
 
 /** verify_media_url: a ranged GET that rejects the HTML SPA fallback. */
-async function verify(url: string): Promise<VerifyResult> {
+async function verify(url: string, t: Clamp = same): Promise<VerifyResult> {
   if (!url || !url.startsWith('http')) return [false, 'Empty or invalid URL scheme'];
   try {
     const res = await fetch(quoteUrl(url), {
       headers: { 'User-Agent': USER_AGENT, Range: 'bytes=0-100' },
-      signal: AbortSignal.timeout(8_000)
+      signal: AbortSignal.timeout(t(8_000))
     });
     await res.body?.cancel().catch(() => {});
     if (res.status >= 400) return [false, `HTTP ${res.status}`];
@@ -158,4 +162,19 @@ async function verify(url: string): Promise<VerifyResult> {
   }
 }
 
-export const liveFayunNet: FayunNet = { categoryMedia, list, verify };
+export const liveFayunNet: FayunNet = createFayunNet();
+
+/**
+ * The live network with every request timeout cut so it ends by
+ * `hardDeadline` (epoch ms), with at least `minMs` (audit B4). A step runs
+ * inside waitUntil, which the platform stops 30 s after the response; a
+ * 30 s category request started late in a step used to outlive it.
+ */
+export function createFayunNet(hardDeadline = Infinity, minMs = 1_000): FayunNet {
+  const t: Clamp = (ms) => Math.max(minMs, Math.min(ms, hardDeadline - Date.now()));
+  return {
+    categoryMedia: (main, sub) => categoryMedia(main, sub, t),
+    list: (src) => list(src, t),
+    verify: (url) => verify(url, t)
+  };
+}

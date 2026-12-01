@@ -129,6 +129,46 @@ test('Workers /api/courses serves D1 with an ETag and answers 304', async () => 
   });
 });
 
+test('Workers /api/courses serves repeat loads from the edge cache, keyed by version (audit S4)', async () => {
+  const db = importedDb('v-cache');
+  let courseReads = 0;
+  const inner = fakeD1(db);
+  const counting: D1Database = {
+    ...inner,
+    prepare: (q: string) => {
+      if (q.includes('FROM courses')) courseReads += 1;
+      return inner.prepare(q);
+    }
+  };
+  const store = new Map<string, string>();
+  const g = globalThis as { caches?: unknown };
+  const previous = g.caches;
+  g.caches = {
+    default: {
+      match: async (key: string) => (store.has(key) ? new Response(store.get(key)) : undefined),
+      put: async (key: string, res: Response) => {
+        store.set(key, await res.text());
+      }
+    }
+  };
+  try {
+    await asWorkers(db, async () => {
+      (globalThis as Record<symbol, { env: { DB: D1Database } }>)[CONTEXT].env.DB = counting;
+      const first = await getCourses(new Request('http://localhost/api/courses'));
+      assert.strictEqual((await first.json()).courses.length, 684);
+      const second = await getCourses(new Request('http://localhost/api/courses'));
+      assert.strictEqual(second.headers.get('ETag'), 'W/"d1-v-cache"');
+      assert.strictEqual((await second.json()).courses.length, 684);
+      assert.strictEqual(courseReads, 1, 'the course rows are read once, then served from the cache');
+      db.prepare("UPDATE catalog_meta SET value = 'v-next' WHERE key = 'version'").run();
+      await getCourses(new Request('http://localhost/api/courses'));
+      assert.strictEqual(courseReads, 2, 'a new catalog version is a new cache key');
+    });
+  } finally {
+    g.caches = previous;
+  }
+});
+
 test('Workers /api/courses reports a missing binding and an empty database', async () => {
   await asWorkers(null, async () => {
     const res = await getCourses(new Request('http://localhost/api/courses'));

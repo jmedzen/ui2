@@ -1,5 +1,5 @@
 import { fetchUpstream } from './upstream';
-import { workersEnv, type D1Database, type R2Bucket, type R2ObjectBody, type R2ObjectInfo } from './platform';
+import { workersEnv, type D1Database, type R2Bucket, type R2ObjectBody, type R2ObjectInfo, type WorkersEnv } from './platform';
 
 /**
  * Media cache for the Cloudflare Workers build: R2 for the bytes, D1 for the
@@ -34,7 +34,11 @@ function positiveInt(raw: string | undefined, fallback: number): number {
 
 /** The cache for this request, or null when unbound or switched off. */
 export function workersMediaCache(): WorkersMediaCache | null {
-  const env = workersEnv();
+  return mediaCacheFromEnv(workersEnv());
+}
+
+/** The cache for a set of bindings (the cron has no OpenNext request context). */
+export function mediaCacheFromEnv(env: WorkersEnv | null | undefined): WorkersMediaCache | null {
   if (!env?.MEDIA) return null;
   if ((env.MEDIA_CACHE ?? '').trim().toLowerCase() === 'off') return null;
   return {
@@ -190,12 +194,21 @@ export async function fillMedia(
 
     if (cache.db) {
       const now = nowSeconds();
-      await cache.db
-        .prepare(
-          'INSERT OR REPLACE INTO media_cache (key, url, size, content_type, created_at, last_access) VALUES (?1, ?2, ?3, ?4, ?5, ?5)'
-        )
-        .bind(key, targetUrl, length, contentType || null, now)
-        .run();
+      try {
+        await cache.db
+          .prepare(
+            'INSERT OR REPLACE INTO media_cache (key, url, size, content_type, created_at, last_access) VALUES (?1, ?2, ?3, ?4, ?5, ?5)'
+          )
+          .bind(key, targetUrl, length, contentType || null, now)
+          .run();
+      } catch (error) {
+        // Audit M3: an object without an index row is never counted against
+        // the budget and never evicted, yet lookups (R2 head) still serve it,
+        // so R2 could grow past its budget unseen. Without the row, the
+        // object goes.
+        await cache.bucket.delete(key).catch(() => {});
+        throw error;
+      }
       await evictMedia(cache);
     }
     return { stored: true, size: length };
@@ -217,4 +230,123 @@ function withKnownLength(body: ReadableStream<Uint8Array>, length: number): Read
   const fixed = new FixedLengthStream(length);
   body.pipeTo(fixed.writable).catch(() => {});
   return fixed.readable;
+}
+
+/* ------------------------------------------------------------------ *
+ * Fill queue (audit M2)
+ * ------------------------------------------------------------------ */
+
+/** A claimed fill not finished after this long counts as a failed attempt. */
+const FILL_CLAIM_S = 15 * 60;
+/** Attempts before a file is left alone for FILL_RETRY_AFTER_S. */
+const FILL_MAX_FAILURES = 3;
+const FILL_RETRY_AFTER_S = 24 * 60 * 60;
+/** Reasons that will not change on a retry: give up at once. */
+const PERMANENT_SKIPS = new Set(['too-large', 'no-length', 'encoded', 'content-type']);
+
+/**
+ * Records a cache miss for the cron to fill. One D1 write the first time a
+ * file is missed; later misses of a queued or failed file write nothing.
+ */
+export async function enqueueFill(cache: WorkersMediaCache, key: string, url: string, now = nowSeconds()): Promise<void> {
+  if (!cache.db) return;
+  await cache.db
+    .prepare('INSERT INTO media_fill (key, url, queued_at) VALUES (?1, ?2, ?3) ON CONFLICT(key) DO NOTHING')
+    .bind(key, url, now)
+    .run();
+}
+
+export type DrainResult =
+  | { action: 'idle' }
+  | { action: 'already-cached'; key: string }
+  | { action: 'filled'; key: string; size: number }
+  | { action: 'skipped'; key: string; reason: string };
+
+/**
+ * Fills the oldest queued file, if any (called by the every-minute cron).
+ *
+ * The claim is a compare-and-swap on `started_at`, so two overlapping ticks
+ * never download the same file. A claim older than FILL_CLAIM_S was cut off
+ * (the platform ended that invocation) and counts as a failure when retaken.
+ */
+export async function drainFillQueue(
+  cache: WorkersMediaCache,
+  options: { headers: Record<string, string>; rejectContentType: (contentType: string) => boolean; now?: number }
+): Promise<DrainResult> {
+  const db = cache.db;
+  if (!db) return { action: 'idle' };
+  const now = options.now ?? nowSeconds();
+  const next = await db
+    .prepare(
+      `SELECT key, url, started_at FROM media_fill
+       WHERE (started_at = 0 OR started_at < ?1)
+         AND (failures < ?2 OR last_attempt < ?3)
+       ORDER BY failures, queued_at LIMIT 1`
+    )
+    .bind(now - FILL_CLAIM_S, FILL_MAX_FAILURES, now - FILL_RETRY_AFTER_S)
+    .first<{ key: string; url: string; started_at: number }>();
+  if (!next) return { action: 'idle' };
+
+  const claimed = (await db
+    .prepare(
+      `UPDATE media_fill SET started_at = ?1, last_attempt = ?1,
+         failures = CASE WHEN started_at > 0 THEN failures + 1 ELSE failures END
+       WHERE key = ?2 AND started_at = ?3`
+    )
+    .bind(now, next.key, next.started_at)
+    .run()) as { meta?: { changes?: number } } | undefined;
+  if (claimed?.meta && claimed.meta.changes === 0) return { action: 'idle' };
+
+  if (await cache.bucket.head(next.key)) {
+    await db.prepare('DELETE FROM media_fill WHERE key = ?1').bind(next.key).run();
+    return { action: 'already-cached', key: next.key };
+  }
+
+  let result: FillResult;
+  try {
+    result = await fillMedia(cache, next.key, next.url, options);
+  } catch (error) {
+    result = { stored: false, reason: 'status' };
+    console.warn('[MediaFill] fill failed:', error);
+  }
+  if (result.stored) {
+    await db.prepare('DELETE FROM media_fill WHERE key = ?1').bind(next.key).run();
+    return { action: 'filled', key: next.key, size: result.size };
+  }
+  const failures = PERMANENT_SKIPS.has(result.reason) ? FILL_MAX_FAILURES : 1;
+  await db
+    .prepare('UPDATE media_fill SET started_at = 0, failures = failures + ?1, reason = ?2 WHERE key = ?3')
+    .bind(failures, result.reason, next.key)
+    .run();
+  return { action: 'skipped', key: next.key, reason: result.reason };
+}
+
+/**
+ * Daily reconciliation of R2 against the D1 index (audit M3): deletes objects
+ * that have no index row and are over an hour old (a younger one may be a fill
+ * that is about to write its row), and drops fill-queue rows that gave up long
+ * ago so they can be tried again. A few Class A list calls a day.
+ */
+export async function reconcileMedia(cache: WorkersMediaCache, now = nowSeconds()): Promise<{ orphansDeleted: number }> {
+  const db = cache.db;
+  if (!db || !cache.bucket.list) return { orphansDeleted: 0 };
+  const { results } = await db.prepare('SELECT key FROM media_cache').all<{ key: string }>();
+  const indexed = new Set(results.map((r) => r.key));
+  const orphans: string[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 20; page += 1) {
+    const listing = await cache.bucket.list({ prefix: 'media/', cursor, limit: 1000 });
+    for (const object of listing.objects) {
+      const uploadedS = object.uploaded ? Math.floor(object.uploaded.getTime() / 1000) : 0;
+      if (!indexed.has(object.key) && uploadedS < now - 3600) orphans.push(object.key);
+    }
+    if (!listing.truncated) break;
+    cursor = listing.cursor;
+  }
+  for (let i = 0; i < orphans.length; i += 1000) await cache.bucket.delete(orphans.slice(i, i + 1000));
+  await db
+    .prepare('DELETE FROM media_fill WHERE failures >= ?1 AND last_attempt < ?2')
+    .bind(FILL_MAX_FAILURES, now - 7 * 24 * 60 * 60)
+    .run();
+  return { orphansDeleted: orphans.length };
 }

@@ -1,5 +1,6 @@
 import { readDailyConfig, zonedParts, type DailyConfig } from '../dailySchedule';
 import type { D1Database } from '../platform';
+import { pruneSyncVaults } from '../syncStore';
 import type { FayunNet } from './fayun';
 import { HEAL_TASK, SCAN_TASK, startTask, stepTask, type StepResult, type TaskName } from './runner';
 
@@ -67,6 +68,14 @@ export async function dailyTick(
 
   const started = await startTask(db, next, ACTOR_PREFIX + dateKey, now);
   if (!started.ok) return { action: 'idle', reason: 'busy' };
+  // Once a day, with the day's first task: drop sync vaults unused for 90 days.
+  if (next === SCAN_TASK) {
+    try {
+      await pruneSyncVaults(db, undefined, now.getTime());
+    } catch (error) {
+      console.warn('[Cron] sync cleanup failed:', error);
+    }
+  }
   return { action: 'start', task: next, runId: started.runId, step: await stepTask(db, { now, net: options.net }) };
 }
 

@@ -1,11 +1,10 @@
-name: Deploy Workers preview
+name: Deploy Workers (manual, optional catalog import)
 
-# Stage 0 of the Cloudflare Workers migration.
-#
-# Manually triggered only. Builds the app with the OpenNext adapter and deploys
-# it to the account's workers.dev subdomain, which is a staging URL: the
-# production domain keeps pointing at the Docker deployment until the cutover
-# stage. Nothing here runs on push.
+# Manually triggered only. Since the production cutover, wrangler.jsonc routes
+# the Worker to ui2.mahabodhi.co as well as workers.dev, so this is a
+# PRODUCTION deploy, not a preview (audit S6). It therefore only runs from
+# main, applies D1 migrations before deploying (same order as
+# workers-deploy.yml), and can additionally import the bundled catalog.
 #
 # Required repository secrets:
 #   CLOUDFLARE_API_TOKEN   token with "Edit Cloudflare Workers" and D1 Edit permissions
@@ -22,12 +21,15 @@ on:
 permissions:
   contents: read
 
+# Shares the deploy workflow's group, so a manual deploy never races a push deploy.
 concurrency:
-  group: workers-preview
-  cancel-in-progress: true
+  group: workers-deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    # A branch other than main would put unreviewed code on the live site.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -48,20 +50,18 @@ jobs:
         # Pins SITE_URL (default https://ui2.mahabodhi.co) so `/` is prerendered.
         run: npm run cf:build
 
-      # The first deploy provisions the D1 database declared in wrangler.jsonc,
-      # so migrations run after it. Until the catalog is imported, /api/courses
-      # answers 404 and the client keeps the catalog bundled in the page.
-      - name: Deploy to workers.dev
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx opennextjs-cloudflare deploy
-
+      # Before the deploy, so new code never runs against an older schema.
       - name: Apply D1 migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler d1 migrations apply ui2 --remote
+
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx opennextjs-cloudflare deploy
 
       - name: Import catalog into D1
         env:

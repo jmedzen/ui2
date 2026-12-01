@@ -7,7 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import type { D1Database, D1PreparedStatement } from '@/lib/platform';
 import { POST as syncPost } from '@/app/api/sync/route';
 import { POST as statsPost } from '@/app/api/stats/route';
-import { generateSyncCode, isValidSyncCode, normalizeSyncCode } from '@/lib/syncCode';
+import { MAX_SYNC_BYTES, generateSyncCode, isValidSyncCode, normalizeSyncCode } from '@/lib/syncCode';
+import { pruneSyncVaults } from '@/lib/syncStore';
 import { hashData } from '@/lib/learningSync';
 import {
   NOTES_KEY,
@@ -38,7 +39,7 @@ function fakeD1(db: DatabaseSync): D1Database {
 
 function withD1<T>(fn: (db: DatabaseSync) => Promise<T>): Promise<T> {
   const db = new DatabaseSync(':memory:');
-  for (const file of ['0005_usage_stats.sql', '0006_learning_sync.sql']) {
+  for (const file of ['0005_usage_stats.sql', '0006_learning_sync.sql', '0007_sync_limits.sql']) {
     db.exec(fs.readFileSync(path.join(process.cwd(), 'migrations', file), 'utf-8'));
   }
   const g = globalThis as Record<symbol, unknown>;
@@ -102,6 +103,43 @@ test('sync route: create, pull, compare-and-swap, delete', async () => {
 
     res = await syncPost(post({ op: 'pull', code: 'nope' }));
     assert.equal(res.status, 400);
+  });
+});
+
+test('sync limits: daily creations, total vaults, byte size, 90-day cleanup (audit S1)', async () => {
+  await withD1(async (db) => {
+    const g = globalThis as Record<symbol, { env: Record<string, unknown> }>;
+    g[CONTEXT].env.SYNC_MAX_NEW_PER_DAY = '2';
+    g[CONTEXT].env.SYNC_MAX_VAULTS = '3';
+    const data = { fayun_x: '1' };
+    assert.equal((await syncPost(post({ op: 'push', code: generateSyncCode(), data }))).status, 200);
+    assert.equal((await syncPost(post({ op: 'push', code: generateSyncCode(), data }))).status, 200);
+    let res = await syncPost(post({ op: 'push', code: generateSyncCode(), data }));
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).code, 'SYNC_DAILY_LIMIT');
+
+    g[CONTEXT].env.SYNC_MAX_NEW_PER_DAY = '100';
+    assert.equal((await syncPost(post({ op: 'push', code: generateSyncCode(), data }))).status, 200);
+    res = await syncPost(post({ op: 'push', code: generateSyncCode(), data }));
+    assert.equal((await res.json()).code, 'SYNC_FULL');
+
+    // Size is counted in UTF-8 bytes: Chinese text is three bytes a character.
+    const chinese = '經'.repeat(Math.ceil(MAX_SYNC_BYTES / 3) + 10);
+    db.prepare('DELETE FROM sync_vault').run();
+    res = await syncPost(post({ op: 'push', code: generateSyncCode(), data: { fayun_notes: chinese } }));
+    assert.equal(res.status, 413);
+
+    // Pulls refresh last_seen at most once a day; unused vaults go after 90 days.
+    const keep = generateSyncCode();
+    const drop = generateSyncCode();
+    await syncPost(post({ op: 'push', code: keep, data }));
+    await syncPost(post({ op: 'push', code: drop, data }));
+    const old = Date.now() - 100 * 86_400_000;
+    db.prepare('UPDATE sync_vault SET last_seen = ?').run(old);
+    await syncPost(post({ op: 'pull', code: keep }));
+    await pruneSyncVaults(fakeD1(db), 90);
+    assert.equal((await (await syncPost(post({ op: 'pull', code: keep }))).json()).exists, true);
+    assert.equal((await (await syncPost(post({ op: 'pull', code: drop }))).json()).exists, false);
   });
 });
 

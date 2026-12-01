@@ -1,10 +1,13 @@
 'use client';
 
+import { seekWhenReady } from '@/lib/pendingSeek';
+import { neighbourTrack } from '@/lib/playlistOrder';
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
 import {
   triggerBackgroundServerCache,
   getOptimalMediaRoute,
   fetchCacheStatus,
+  watchServerCache,
   resolvePlaybackRoute,
   withDeadline,
   USER_PLAY_ROUTE_DEADLINE_MS
@@ -116,28 +119,6 @@ const STORAGE_KEY = 'fayun_last_played_track';
  * so the one-shot element-creation effect can call it without widening its
  * dependency array.
  */
-/**
- * Seeks once the element knows its timeline.
- *
- * Seeking before metadata has loaded either throws or is discarded by the
- * browser, so the position is applied on `loadedmetadata`.
- */
-function seekWhenReady(audio: HTMLAudioElement, time: number, onSeek?: (t: number) => void) {
-  if (!(time > 0)) return;
-  const seekOnce = () => {
-    audio.removeEventListener('loadedmetadata', seekOnce);
-    try {
-      audio.currentTime = time;
-      onSeek?.(time);
-    } catch {}
-  };
-  if (audio.readyState >= 1) {
-    seekOnce();
-  } else {
-    audio.addEventListener('loadedmetadata', seekOnce);
-  }
-}
-
 /**
  * Records a finished episode through a ref-held map. Module scope so the
  * one-shot element effect can call it without a dependency.
@@ -491,56 +472,17 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const currentProxyUrl = currentTrack?.proxyUrl;
   const isCurrentCached = currentTrack?.isServerCached ?? false;
 
-  // Dynamic Cache Status Polling for Current Track
+  const currentRoute = currentTrack?.activeRoute;
+
+  // Server-cache status for the current track: a few spaced checks, not an
+  // endless 3 s poll (audit M1). Played directly from fayun.org, the proxy's
+  // cache is irrelevant to this listener, so nothing is checked at all.
   useEffect(() => {
-    if (!currentProxyUrl || isCurrentCached) return;
-
-    let isMounted = true;
-    let interval: ReturnType<typeof setInterval> | null = null;
-
-    const stopPolling = () => {
-      if (interval !== null) {
-        clearInterval(interval);
-        interval = null;
-      }
-    };
-
-    const markCached = () => {
-      if (!isMounted) return;
-      setCurrentTrack((prev) => (prev ? { ...prev, isServerCached: true } : null));
-      stopPolling();
-    };
-
-    const check = async () => {
-      const isCached = await fetchCacheStatus(currentProxyUrl);
-      if (isCached) markCached();
-    };
-
-    const startPolling = () => {
-      if (interval !== null) return;
-      interval = setInterval(check, 3000);
-    };
-
-    // Suspend polling while the tab is hidden so a long lecture does not keep
-    // issuing requests in the background on battery-powered devices.
-    const handleVisibility = () => {
-      if (document.hidden) {
-        stopPolling();
-      } else if (!isCurrentCached) {
-        startPolling();
-      }
-    };
-
-    check();
-    startPolling();
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    return () => {
-      isMounted = false;
-      stopPolling();
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [currentProxyUrl, isCurrentCached]);
+    if (!currentProxyUrl || isCurrentCached || currentRoute === 'direct') return;
+    return watchServerCache(currentProxyUrl, () =>
+      setCurrentTrack((prev) => (prev && prev.proxyUrl === currentProxyUrl ? { ...prev, isServerCached: true } : prev))
+    );
+  }, [currentProxyUrl, isCurrentCached, currentRoute]);
 
   // Audio HTML5 element lifecycle & event listeners
   useEffect(() => {
@@ -864,20 +806,19 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     audio.play().catch(() => setIsPlaying(false));
   }, [resumeAt]);
 
+  // Neighbours by index VALUE, like handleEnded and playTrack: a filtered
+  // playlist has gaps in its indices, and comparing `index + 1` with the
+  // list's length made 下一集 do nothing near its end (audit B7).
   const playNext = useCallback(() => {
     if (!currentTrack || playlist.length === 0) return;
-    const nextIdx = currentTrack.index + 1;
-    if (nextIdx < playlist.length) {
-      playTrack(currentTrack.courseTitle, currentTrack.courseId, playlist, nextIdx);
-    }
+    const next = neighbourTrack(playlist, currentTrack.index, 1);
+    if (next) playTrack(currentTrack.courseTitle, currentTrack.courseId, playlist, next.index);
   }, [currentTrack, playlist, playTrack]);
 
   const playPrev = useCallback(() => {
     if (!currentTrack || playlist.length === 0) return;
-    const prevIdx = currentTrack.index - 1;
-    if (prevIdx >= 0) {
-      playTrack(currentTrack.courseTitle, currentTrack.courseId, playlist, prevIdx);
-    }
+    const prev = neighbourTrack(playlist, currentTrack.index, -1);
+    if (prev) playTrack(currentTrack.courseTitle, currentTrack.courseId, playlist, prev.index);
   }, [currentTrack, playlist, playTrack]);
 
   // The media-session handlers reach the latest relative seek through this

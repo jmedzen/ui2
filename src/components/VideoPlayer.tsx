@@ -2,7 +2,7 @@
 
 import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { useAudio } from '@/context/AudioContext';
-import { getOptimalMediaRoute, fetchCacheStatus, triggerBackgroundServerCache } from '@/lib/speedTester';
+import { getOptimalMediaRoute, fetchCacheStatus, triggerBackgroundServerCache, watchServerCache } from '@/lib/speedTester';
 
 export interface VideoTrackInfo {
   index: number;
@@ -186,53 +186,13 @@ export default function VideoPlayer({
     };
   }, [currentTrackIndex, currentProxyUrl, currentSourceUrl]);
 
-  // Dynamic Cache Status Polling for Current Video
+  // Server-cache status for the current video: a few spaced checks (audit
+  // M1). Videos are usually above the 200 MB cache cap, so the old 3 s poll
+  // ran for the whole lecture. Direct playback needs no check at all.
   useEffect(() => {
-    if (!currentProxyUrl || isServerCached) return;
-
-    let isMounted = true;
-    let interval: ReturnType<typeof setInterval> | null = null;
-    const proxyUrl = currentProxyUrl;
-
-    const stopPolling = () => {
-      if (interval !== null) {
-        clearInterval(interval);
-        interval = null;
-      }
-    };
-
-    const check = async () => {
-      const isCached = await fetchCacheStatus(proxyUrl);
-      if (isCached && isMounted) {
-        setIsServerCached(true);
-        stopPolling();
-      }
-    };
-
-    const startPolling = () => {
-      if (interval !== null) return;
-      interval = setInterval(check, 3000);
-    };
-
-    // Pause polling while the tab is hidden to avoid background request churn.
-    // The visible branch must re-check `isServerCached`: without the guard, simply
-    // hiding and showing the tab restarted a 3-second poll for a file that was
-    // already on disk (AudioContext already guarded this; VideoPlayer did not).
-    const handleVisibility = () => {
-      if (document.hidden) stopPolling();
-      else if (!isServerCached) startPolling();
-    };
-
-    check();
-    startPolling();
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    return () => {
-      isMounted = false;
-      stopPolling();
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [currentProxyUrl, isServerCached]);
+    if (!currentProxyUrl || isServerCached || activeRoute === 'direct') return;
+    return watchServerCache(currentProxyUrl, () => setIsServerCached(true));
+  }, [currentProxyUrl, isServerCached, activeRoute]);
 
   const handleVideoPlay = () => {
     // When video starts playing, pause background audio player if it is currently playing

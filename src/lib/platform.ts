@@ -45,6 +45,12 @@ export interface R2Bucket {
     options?: { httpMetadata?: { contentType?: string } }
   ): Promise<R2ObjectInfo | null>;
   delete(keys: string | string[]): Promise<void>;
+  /** Lists objects (one Class A operation per page of up to 1,000). */
+  list?(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<{
+    objects: Array<R2ObjectInfo & { uploaded?: Date }>;
+    truncated: boolean;
+    cursor?: string;
+  }>;
 }
 
 /** Bindings and vars declared in wrangler.jsonc. */
@@ -62,6 +68,9 @@ export interface WorkersEnv {
   ACCESS_TEAM_DOMAIN?: string;
   /** Audience (AUD) tag of the Access application guarding the admin. */
   ACCESS_AUD?: string;
+  /** Cross-device sync limits (audit S1); see syncCode.ts. */
+  SYNC_MAX_VAULTS?: string;
+  SYNC_MAX_NEW_PER_DAY?: string;
   /** Daily scan + repair schedule (stage 5); see dailySchedule.ts. */
   DAILY_MAINTENANCE?: string;
   DAILY_MAINTENANCE_TIME?: string;

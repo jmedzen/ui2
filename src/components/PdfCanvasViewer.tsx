@@ -13,6 +13,22 @@ interface PdfCanvasViewerProps {
 const RENDER_MARGIN = '1500px 0px';
 /** Cap on device pixel ratio: a 2x canvas is sharp enough and bounds iOS memory. */
 const MAX_DPR = 2;
+/**
+ * Cap on one canvas's backing store (audit M5). iOS WebKit refuses a canvas
+ * above 16.7 M pixels (it renders blank) and kills a tab whose canvases add up
+ * to a few hundred MB. An iPad at 2x zoom and DPR 2 asked for ~24 M pixels, so
+ * the resolution now steps down past this bound: 8 M pixels is 32 MB per page,
+ * still sharper than the screen at every zoom step.
+ */
+export const MAX_CANVAS_PIXELS = 8_000_000;
+
+/** Render scale for a page, lowered so width × height stays within MAX_CANVAS_PIXELS. */
+export function cappedRenderScale(baseWidth: number, baseHeight: number, cssScale: number, dpr: number): number {
+  const wanted = cssScale * dpr;
+  const pixels = baseWidth * wanted * baseHeight * wanted;
+  if (!(pixels > MAX_CANVAS_PIXELS)) return wanted;
+  return wanted * Math.sqrt(MAX_CANVAS_PIXELS / pixels);
+}
 
 function PdfPage({
   doc,
@@ -59,7 +75,7 @@ function PdfPage({
       const base = page.getViewport({ scale: 1 });
       const cssScale = width / base.width;
       const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-      const viewport = page.getViewport({ scale: cssScale * dpr });
+      const viewport = page.getViewport({ scale: cappedRenderScale(base.width, base.height, cssScale, dpr) });
       canvas.width = Math.floor(viewport.width);
       canvas.height = Math.floor(viewport.height);
       canvas.style.width = `${width}px`;
@@ -125,7 +141,6 @@ export default function PdfCanvasViewer({ url, title }: PdfCanvasViewerProps) {
   useEffect(() => {
     let cancelled = false;
     let loading: { destroy: () => Promise<void> } | undefined;
-    let loaded: PDFDocumentProxy | undefined;
 
     (async () => {
       const pdfjs = await import('pdfjs-dist');
@@ -133,11 +148,17 @@ export default function PdfCanvasViewer({ url, title }: PdfCanvasViewerProps) {
         'pdfjs-dist/build/pdf.worker.min.mjs',
         import.meta.url
       ).toString();
+      // Unmounted while the module was loading: the cleanup below already ran
+      // and saw no task, so starting one now would leak a document and its
+      // worker (audit M8).
+      if (cancelled) return;
       const task = pdfjs.getDocument({ url });
       loading = task;
       const pdf = await task.promise;
-      loaded = pdf;
-      if (cancelled) return;
+      if (cancelled) {
+        void task.destroy().catch(() => {});
+        return;
+      }
       const first = await pdf.getPage(1);
       const vp = first.getViewport({ scale: 1 });
       if (cancelled) return;
@@ -149,7 +170,8 @@ export default function PdfCanvasViewer({ url, title }: PdfCanvasViewerProps) {
 
     return () => {
       cancelled = true;
-      void (loaded ? loaded.destroy() : loading?.destroy())?.catch?.(() => {});
+      // pdf.js 6 tears a document down through its loading task.
+      void loading?.destroy().catch(() => {});
     };
   }, [url]);
 

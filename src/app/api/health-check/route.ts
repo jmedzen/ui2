@@ -15,7 +15,7 @@ import { adminActor, authorizeAdmin, optionalAdmin } from '@/lib/adminGate';
 import { appendAdminAudit } from '@/lib/adminAudit';
 import { clientKeyFor } from '@/lib/clientIp';
 import { WORKERS_UNAVAILABLE, isWorkers, workersDb } from '@/lib/platform';
-import { HEAL_TASK as WORKERS_HEAL_TASK, taskStatus } from '@/lib/maintenance/runner';
+import { HEAL_TASK as WORKERS_HEAL_TASK, publicRunRecord, taskStatus } from '@/lib/maintenance/runner';
 import { startWorkersTask } from '@/lib/maintenance/workers';
 import { countWorkersCourses, readCatalogHeader } from '@/lib/workersCatalog';
 
@@ -53,7 +53,7 @@ async function getWorkersStatus(): Promise<NextResponse> {
     lastAutoHeal: typeof header.last_auto_healed_at === 'string' ? header.last_auto_healed_at : 'Never',
     totalCourses,
     totalRepaired: typeof header.total_repaired_courses === 'number' ? header.total_repaired_courses : 0,
-    lastRun: status?.lastRun ?? null,
+    lastRun: publicRunRecord(status?.lastRun ?? null),
     logsRestricted: true
   }, { headers: NO_STORE });
 }

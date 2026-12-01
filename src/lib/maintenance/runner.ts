@@ -1,5 +1,5 @@
 import type { D1Database } from '../platform';
-import { liveFayunNet, type FayunNet, type ListResult, type VerifyResult } from './fayun';
+import { createFayunNet, type FayunNet, type ListResult, type VerifyResult } from './fayun';
 import { verifyAndHealCourse } from './heal';
 import { isObject, nowStamp, pyStr, type Json, type JsonObject } from './py';
 import { MENU_TARGETS, mergeScan, type CategoryFetch } from './scan';
@@ -33,8 +33,13 @@ const LOCK_TTL_S = 30 * 60;
 const LEASE_S = 120;
 /** fayun.org requests per step, under the 50-subrequest limit with room for D1. */
 export const STEP_REQUEST_BUDGET = 35;
-/** Wall-clock budget for issuing new requests within one step. */
-const STEP_WALL_MS = 25_000;
+/**
+ * Wall-clock budget for issuing new requests within one step (audit B4). A
+ * step started from a request runs in waitUntil, which ends 30 s after the
+ * response: new requests stop at 15 s, and every request must end by 27 s.
+ */
+export const STEP_WALL_MS = 15_000;
+export const STEP_HARD_MS = 27_000;
 const LOG_RETENTION_S = 30 * 24 * 60 * 60;
 const SNAPSHOTS_KEPT = 5;
 /** Rows per json_each write, keeping each bound parameter well under D1's limits. */
@@ -182,6 +187,16 @@ export async function stepTask(
   const holder = await lockHolder(db);
   if (!holder) return { ran: false, reason: 'idle' };
 
+  // Audit B2: every finished step pushes the lock's expiry LOCK_TTL_S ahead,
+  // so an expired lock means no step has completed for 30 minutes — each
+  // attempt is being killed by the platform (CPU or time limit), which no
+  // catch block sees. Retrying it forever also kept dailyTick from ever
+  // starting the next day's runs. Give the run up and release the lock.
+  if (holder.expires_at < nowS) {
+    await abandonStalledRun(db, holder.run_id, now);
+    return { ran: false, reason: 'idle' };
+  }
+
   const run = await db
     .prepare(
       `UPDATE task_runs SET lease_until = ?1, steps = steps + 1, updated_at = ?2
@@ -201,8 +216,10 @@ export async function stepTask(
   }
 
   const lines: string[] = [];
-  const ctx: StepContext = { db, net: options.net ?? liveFayunNet, run, now, log: (line) => lines.push(line) };
-  const budget = new Budget(options.budget ?? STEP_REQUEST_BUDGET, Date.now() + STEP_WALL_MS);
+  const stepStart = Date.now();
+  const net = options.net ?? createFayunNet(stepStart + STEP_HARD_MS);
+  const ctx: StepContext = { db, net, run, now, log: (line) => lines.push(line) };
+  const budget = new Budget(options.budget ?? STEP_REQUEST_BUDGET, stepStart + STEP_WALL_MS);
 
   let outcome: { cursor: number; state: JsonObject; finished?: { ok: boolean; extra?: JsonObject } };
   try {
@@ -244,6 +261,30 @@ export async function stepTask(
   }
   await db.batch(statements);
   return { ran: true, runId: run.id, task: run.task, done: Boolean(outcome.finished), cursor: outcome.cursor, total: run.total };
+}
+
+async function abandonStalledRun(db: D1Database, runId: string, now: Date): Promise<void> {
+  const nowS = seconds(now);
+  const run = await db.prepare('SELECT task FROM task_runs WHERE id = ?1').bind(runId).first<{ task: string }>();
+  const record: RunRecord & JsonObject = {
+    id: runId,
+    task: run?.task ?? '',
+    ok: false,
+    finishedAt: now.toISOString(),
+    code: 1,
+    signal: null,
+    error: 'stalled'
+  };
+  await db.batch([
+    db
+      .prepare(
+        "UPDATE task_runs SET status = 'failed', result = ?1, finished_at = ?2, updated_at = ?2, lease_until = 0 WHERE id = ?3 AND status = 'running'"
+      )
+      .bind(JSON.stringify(record), nowS, runId),
+    db.prepare('DELETE FROM task_lock WHERE name = ?1 AND run_id = ?2').bind(LOCK_NAME, runId),
+    db.prepare('DELETE FROM task_staging WHERE run_id = ?1').bind(runId),
+    logStatement(db, runId, now, ['❌ 工作中止：30 分鐘內沒有任何步驟完成（可能超過平台的 CPU 或時間限制），已放棄並釋放鎖定。'])
+  ]);
 }
 
 class Budget {
@@ -527,6 +568,23 @@ export interface TaskStatus {
   isRunning: boolean;
   active: { id: string; task: string; cursor: number; total: number; startedAt: string; stalled: boolean } | null;
   lastRun: RunRecord | null;
+}
+
+/**
+ * The fields of a run record anyone may see (audit S10). A failed run's
+ * record carries the raw error text, which can name D1 or network internals;
+ * the public status endpoints show only the outcome.
+ */
+export function publicRunRecord(record: RunRecord | null): RunRecord | null {
+  if (!record) return null;
+  return {
+    id: record.id,
+    task: record.task,
+    ok: record.ok,
+    finishedAt: record.finishedAt,
+    code: record.code,
+    signal: record.signal
+  };
 }
 
 export async function taskStatus(db: D1Database, now = new Date()): Promise<TaskStatus> {

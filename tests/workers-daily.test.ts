@@ -124,6 +124,23 @@ test('after the scheduled time a tick runs the scan, then the repair, once per d
   assert.strictEqual(runs(sqlite).at(-1)?.actor, 'daily:2026-12-03');
 });
 
+test('B2: a run whose steps keep getting killed is given up, and the day moves on', async () => {
+  const { d1, sqlite } = freshDb();
+  const started = await startTask(d1, SCAN_TASK, 'daily:2026-12-02', at(0));
+  assert.ok(started.ok);
+  // Every step since was killed by the platform: no step finished, so the
+  // lock's expiry (pushed 30 min ahead by each finished step) has passed.
+  sqlite.prepare('UPDATE task_lock SET expires_at = ?').run(Math.floor(at(31).getTime() / 1000) - 60);
+
+  const result = await dailyTick(d1, { config: CONFIG, now: at(31), net: quietNet });
+  assert.strictEqual(result.action === 'start' && result.task, HEAL_TASK, 'the repair starts instead of retrying forever');
+  const all = runs(sqlite);
+  assert.deepStrictEqual([all[0].task, all[0].status], [SCAN_TASK, 'failed']);
+  assert.strictEqual(all[1].task, HEAL_TASK);
+  const failed = sqlite.prepare("SELECT result FROM task_runs WHERE task = 'Scan'").get() as { result: string };
+  assert.strictEqual(JSON.parse(failed.result).error, 'stalled');
+});
+
 test('a manual run holding the lock is finished first, then the daily tasks follow', async () => {
   const { d1, sqlite } = freshDb();
   const manual = await startTask(d1, HEAL_TASK, 'admin@example.org', at(-5));

@@ -146,6 +146,16 @@ async function findRealPdfsForCourse(course: JsonObject, net: FayunNet): Promise
 }
 
 /**
+ * Audit B3: only an answer that proves a link is gone (404/410, the HTML SPA
+ * fallback, no URL at all) counts as invalid. A timeout, a 5xx or a refused
+ * connection says nothing about the file, so the PDF is kept; before, one
+ * slow reply during the nightly run could replace a good handout.
+ */
+export function isDefinitiveFailure(reason: string): boolean {
+  return /^HTTP (404|410)$/.test(reason) || reason === 'Returned HTML SPA fallback page' || reason === 'Empty or invalid URL scheme';
+}
+
+/**
  * Verifies and repairs one course in place.
  * Returns `[modified, notes]` like the Python.
  */
@@ -166,14 +176,18 @@ export async function verifyAndHealCourse(
   if (!Array.isArray(pdfs)) pdfs = [];
 
   const failed: Array<[Json, string]> = [];
+  const inconclusive: string[] = [];
   if (pdfs.length > 0) {
     for (const entry of pdfs) {
       const url = isObject(entry) ? (entry.url ?? null) : null;
       const [ok, reason] = await net.verify(typeof url === 'string' ? url : '');
-      if (!ok) failed.push([url, reason]);
+      if (ok) continue;
+      if (isDefinitiveFailure(reason)) failed.push([url, reason]);
+      else inconclusive.push(reason);
     }
   }
 
+  if (inconclusive.length > 0) notes.push(`PDF check inconclusive (${inconclusive[0]}); kept existing PDFs`);
   if (pdfs.length === 0 || failed.length > 0) {
     if (failed.length > 0) notes.push(`PDF link invalid (${failed[0][1]})`);
     const realPdfs = await findRealPdfsForCourse(course, net);

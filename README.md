@@ -255,7 +255,7 @@ npx wrangler d1 execute ui2 --local --file .wrangler/catalog.sql
 npm run cf:preview   # 建置後在本機 workerd 執行（http://localhost:8787）
 ```
 
-GitHub Actions 的「Deploy Workers preview」流程（手動觸發）會建置、部署、套用 D1 遷移，並在 D1 是空的時候匯入目錄
+GitHub Actions 的「Deploy Workers (manual, optional catalog import)」流程（手動觸發，只能從 main 執行）會建置、套用 D1 遷移、部署到正式網站，並在 D1 是空的時候匯入目錄
 （勾選 `import_catalog` 可強制重新匯入）。需要在儲存庫 Secrets 設定 `CLOUDFLARE_API_TOKEN`（需含 Workers 與 D1 編輯權限）
 與 `CLOUDFLARE_ACCOUNT_ID`。
 

@@ -41,5 +41,25 @@ export async function syncCodeId(code: string): Promise<string> {
     .join('');
 }
 
-/** Largest stored sync payload (JSON text). */
-export const MAX_SYNC_BYTES = 768 * 1024;
+/**
+ * Largest stored sync payload, in UTF-8 bytes of the JSON text (audit S1, B5).
+ *
+ * Counted in bytes, not characters: Chinese notes take three bytes a
+ * character, and D1 refuses a row above 2 MB. Together with SYNC_MAX_VAULTS
+ * this bounds the sync table to about 115 MB, under a quarter of the Free
+ * plan's 500 MB database.
+ */
+export const MAX_SYNC_BYTES = 384 * 1024;
+/** Most vaults kept at once (configurable with the SYNC_MAX_VAULTS var). */
+export const SYNC_MAX_VAULTS = 300;
+/** Most new vaults per Taipei day (SYNC_MAX_NEW_PER_DAY var). */
+export const SYNC_MAX_NEW_PER_DAY = 40;
+/** A vault no device has used for this long is deleted by the daily maintenance. */
+export const SYNC_RETENTION_DAYS = 90;
+/** `last_seen` is refreshed at most this often, to keep pulls free of D1 writes. */
+export const SYNC_SEEN_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** UTF-8 length of a string. */
+export function utf8Length(text: string): number {
+  return new TextEncoder().encode(text).length;
+}

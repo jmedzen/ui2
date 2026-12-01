@@ -1,8 +1,17 @@
 import { NextResponse } from 'next/server';
 
-import { isCrossSiteRequest } from '@/lib/adminAuth';
-import { workersDb } from '@/lib/platform';
-import { MAX_SYNC_BYTES, isValidSyncCode, syncCodeId } from '@/lib/syncCode';
+import { isCrossSiteRequest, readJsonBodyLimited } from '@/lib/adminAuth';
+import { workersDb, workersEnv, type D1Database } from '@/lib/platform';
+import {
+  MAX_SYNC_BYTES,
+  SYNC_MAX_NEW_PER_DAY,
+  SYNC_MAX_VAULTS,
+  SYNC_SEEN_INTERVAL_MS,
+  isValidSyncCode,
+  syncCodeId,
+  utf8Length
+} from '@/lib/syncCode';
+import { taipeiDay } from '@/lib/usageEvents';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,10 +24,16 @@ function reply(status: number, body: Record<string, unknown>): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE });
 }
 
+function positiveInt(raw: string | undefined, fallback: number): number {
+  const n = Number.parseInt((raw ?? '').trim(), 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
 interface VaultRow {
   data: string;
   version: number;
   updated_at: number;
+  last_seen: number;
 }
 
 /** Only `fayun_*` keys with string values, as the backup format. */
@@ -27,6 +42,35 @@ function validData(value: unknown): value is Record<string, string> {
   return Object.entries(value as Record<string, unknown>).every(
     ([k, v]) => k.startsWith('fayun_') && k.length < 80 && typeof v === 'string'
   );
+}
+
+/** Records that a device used the vault, at most once a day (no write on most pulls). */
+async function markSeen(db: D1Database, id: string, row: VaultRow, now: number): Promise<void> {
+  if (now - row.last_seen < SYNC_SEEN_INTERVAL_MS) return;
+  await db.prepare('UPDATE sync_vault SET last_seen = ?1 WHERE id = ?2').bind(now, id).run();
+}
+
+/**
+ * Whether a new vault may be created now (audit S1).
+ *
+ * Anyone can invent a sync code, so creation is the one sync operation an
+ * anonymous caller could repeat to fill the Free plan's 500 MB database. Two
+ * global bounds keep the worst case to sync alone: a total vault count and a
+ * daily creation count. Both cost one small read; a creation adds one write.
+ */
+async function creationAllowed(db: D1Database, now: number): Promise<'ok' | 'full' | 'daily'> {
+  const env = workersEnv();
+  const maxVaults = positiveInt(env?.SYNC_MAX_VAULTS, SYNC_MAX_VAULTS);
+  const maxPerDay = positiveInt(env?.SYNC_MAX_NEW_PER_DAY, SYNC_MAX_NEW_PER_DAY);
+  const today = await db
+    .prepare('SELECT created FROM sync_daily WHERE day = ?1')
+    .bind(taipeiDay(now))
+    .first<{ created: number }>();
+  if ((today?.created ?? 0) >= maxPerDay) return 'daily';
+  // COUNT reads one index entry per vault; bounded by maxVaults itself.
+  const total = await db.prepare('SELECT COUNT(*) AS n FROM sync_vault').first<{ n: number }>();
+  if ((total?.n ?? 0) >= maxVaults) return 'full';
+  return 'ok';
 }
 
 /**
@@ -42,25 +86,46 @@ export async function POST(request: Request): Promise<NextResponse> {
   const db = workersDb();
   if (!db) return reply(503, { error: '同步只在正式網站提供。', code: 'SYNC_UNAVAILABLE' });
 
-  const text = await request.text();
-  if (text.length > MAX_SYNC_BYTES + 1024) return reply(413, { error: '學習紀錄太大，無法同步。' });
-  let body: { op?: unknown; code?: unknown; data?: unknown; version?: unknown };
-  try {
-    body = JSON.parse(text);
-  } catch {
-    return reply(400, { error: 'bad json' });
+  // Streamed with a hard cap: an oversized body is refused before it is
+  // buffered whole (the old `request.text()` read up to 100 MB first).
+  const parsed = await readJsonBodyLimited(request, MAX_SYNC_BYTES * 2 + 1024);
+  if (!parsed.ok) {
+    return parsed.status === 413
+      ? reply(413, { error: '學習紀錄太大，無法同步。', code: 'SYNC_TOO_LARGE' })
+      : reply(400, { error: 'bad json' });
   }
+  const body = (parsed.value && typeof parsed.value === 'object' ? parsed.value : {}) as {
+    op?: unknown;
+    code?: unknown;
+    data?: unknown;
+    version?: unknown;
+  };
   const code = typeof body.code === 'string' ? body.code : '';
   if (!isValidSyncCode(code)) return reply(400, { error: '同步碼格式不正確。', code: 'SYNC_BAD_CODE' });
-  const id = await syncCodeId(code);
 
+  try {
+    return await handle(db, body, await syncCodeId(code));
+  } catch (error) {
+    // A D1 failure (daily quota, size limit) used to surface as a bare 500.
+    console.error('[sync] D1 error:', error);
+    return reply(503, { error: '同步服務暫時無法使用，稍後會再試。', code: 'SYNC_STORE_ERROR' });
+  }
+}
+
+async function handle(
+  db: D1Database,
+  body: { op?: unknown; data?: unknown; version?: unknown },
+  id: string
+): Promise<NextResponse> {
+  const now = Date.now();
   const row = await db
-    .prepare('SELECT data, version, updated_at FROM sync_vault WHERE id = ?')
+    .prepare('SELECT data, version, updated_at, last_seen FROM sync_vault WHERE id = ?')
     .bind(id)
     .first<VaultRow>();
 
   if (body.op === 'pull') {
     if (!row) return reply(200, { exists: false });
+    await markSeen(db, id, row, now);
     return reply(200, { exists: true, data: JSON.parse(row.data), version: row.version, updatedAt: row.updated_at });
   }
 
@@ -72,16 +137,32 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (body.op !== 'push') return reply(400, { error: 'unknown op' });
   if (!validData(body.data)) return reply(400, { error: '同步資料格式不正確。' });
   const json = JSON.stringify(body.data);
-  if (json.length > MAX_SYNC_BYTES) return reply(413, { error: '學習紀錄太大，無法同步。' });
-  const now = Date.now();
+  if (utf8Length(json) > MAX_SYNC_BYTES) {
+    return reply(413, { error: '學習紀錄太大，無法同步。', code: 'SYNC_TOO_LARGE' });
+  }
 
   if (!row) {
+    const allowed = await creationAllowed(db, now);
+    if (allowed !== 'ok') {
+      return reply(503, {
+        error: allowed === 'daily' ? '今天新開的同步已達上限，請明天再試。' : '同步空間已滿，請稍後再試。',
+        code: allowed === 'daily' ? 'SYNC_DAILY_LIMIT' : 'SYNC_FULL'
+      });
+    }
     // A new vault. If another device created it a moment ago, the insert is
     // ignored and the caller is told to pull first.
-    await db
-      .prepare('INSERT INTO sync_vault (id, data, version, created_at, updated_at) VALUES (?, ?, 1, ?, ?) ON CONFLICT(id) DO NOTHING')
-      .bind(id, json, now, now)
-      .run();
+    const inserted = (await db
+      .prepare(
+        'INSERT INTO sync_vault (id, data, version, created_at, updated_at, last_seen) VALUES (?, ?, 1, ?, ?, ?) ON CONFLICT(id) DO NOTHING'
+      )
+      .bind(id, json, now, now, now)
+      .run()) as { meta?: { changes?: number } } | undefined;
+    if (!inserted?.meta || inserted.meta.changes !== 0) {
+      await db
+        .prepare('INSERT INTO sync_daily (day, created) VALUES (?1, 1) ON CONFLICT(day) DO UPDATE SET created = created + 1')
+        .bind(taipeiDay(now))
+        .run();
+    }
     const created = await db.prepare('SELECT version, data FROM sync_vault WHERE id = ?').bind(id).first<{ version: number; data: string }>();
     if (created && created.data === json) return reply(200, { version: created.version });
     return reply(409, { error: 'conflict', code: 'SYNC_CONFLICT' });
@@ -95,8 +176,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     return reply(429, { error: '同步太頻繁，請稍後再試。', code: 'SYNC_TOO_SOON' });
   }
   const result = (await db
-    .prepare('UPDATE sync_vault SET data = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?')
-    .bind(json, now, id, expected)
+    .prepare('UPDATE sync_vault SET data = ?, version = version + 1, updated_at = ?, last_seen = ? WHERE id = ? AND version = ?')
+    .bind(json, now, now, id, expected)
     .run()) as { meta?: { changes?: number } } | undefined;
   if (result?.meta && result.meta.changes === 0) return reply(409, { error: 'conflict', code: 'SYNC_CONFLICT' });
   return reply(200, { version: expected + 1 });

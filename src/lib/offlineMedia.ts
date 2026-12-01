@@ -11,8 +11,10 @@
 import { cleanMediaPath } from './speedTester';
 
 export const MEDIA_CACHE = 'fayun-media-v2';
-/** Same bound as the worker's trim. */
+/** Same bounds as the worker's trim (public/sw.js). */
 const MEDIA_CACHE_MAX_ENTRIES = 60;
+const MEDIA_CACHE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+export const SAVED_HEADER = 'x-offline-saved';
 const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
 
 function hasCaches(): boolean {
@@ -82,10 +84,45 @@ export async function isMediaCached(pathOrUrl: string): Promise<boolean> {
  * Saving, usage and clearing
  * ------------------------------------------------------------------ */
 
+export interface MediaEntry<K> {
+  key: K;
+  bytes: number;
+  saved: boolean;
+}
+
+/**
+ * Which entries to delete so the cache fits the count and byte budgets
+ * (audit M7). Same order as the worker: automatically cached episodes go
+ * first, oldest first; saved ones only when nothing else is left.
+ */
+export function entriesToEvict<K>(
+  entries: readonly MediaEntry<K>[],
+  maxEntries = MEDIA_CACHE_MAX_ENTRIES,
+  maxBytes = MEDIA_CACHE_MAX_BYTES
+): K[] {
+  let count = entries.length;
+  let bytes = entries.reduce((sum, e) => sum + e.bytes, 0);
+  const out: K[] = [];
+  for (const entry of [...entries.filter((e) => !e.saved), ...entries.filter((e) => e.saved)]) {
+    if (count <= maxEntries && bytes <= maxBytes) break;
+    out.push(entry.key);
+    count -= 1;
+    bytes -= entry.bytes;
+  }
+  return out;
+}
+
 async function trim(cache: Cache): Promise<void> {
-  const keys = await cache.keys();
-  if (keys.length <= MEDIA_CACHE_MAX_ENTRIES) return;
-  for (const request of keys.slice(0, keys.length - MEDIA_CACHE_MAX_ENTRIES)) await cache.delete(request);
+  const entries: MediaEntry<Request>[] = [];
+  for (const request of await cache.keys()) {
+    const response = await cache.match(request);
+    entries.push({
+      key: request,
+      bytes: Number(response?.headers.get('content-length')) || 0,
+      saved: Boolean(response?.headers.get(SAVED_HEADER))
+    });
+  }
+  for (const request of entriesToEvict(entries)) await cache.delete(request);
 }
 
 /**
@@ -108,10 +145,16 @@ export async function saveForOffline(
       } else {
         const response = await fetch(url, { credentials: 'same-origin' });
         const size = Number(response.headers.get('content-length'));
-        if (response.status !== 200 || (Number.isFinite(size) && size > MAX_DOWNLOAD_BYTES)) {
+        // Audit M6: a refused download is cancelled; it used to keep running
+        // in the background, and a body without a length was never bounded.
+        if (response.status !== 200 || !(size > 0) || size > MAX_DOWNLOAD_BYTES) {
+          await response.body?.cancel().catch(() => {});
           failed += 1;
         } else {
-          await cache.put(url, response);
+          // Marked as saved on purpose, so the worker's trim keeps it longest (audit M7).
+          const headers = new Headers(response.headers);
+          headers.set(SAVED_HEADER, '1');
+          await cache.put(url, new Response(response.body, { status: 200, headers }));
           ok += 1;
         }
       }

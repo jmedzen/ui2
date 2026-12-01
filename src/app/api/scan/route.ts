@@ -19,7 +19,7 @@ import { describeSchedule, readDailyState } from '@/lib/dailyMaintenance';
 import { WORKERS_UNAVAILABLE, isWorkers, workersDb, workersEnv } from '@/lib/platform';
 import { readDailyConfig } from '@/lib/dailySchedule';
 import { dailyRunState } from '@/lib/maintenance/daily';
-import { SCAN_TASK as WORKERS_SCAN_TASK, taskStatus } from '@/lib/maintenance/runner';
+import { SCAN_TASK as WORKERS_SCAN_TASK, publicRunRecord, taskStatus } from '@/lib/maintenance/runner';
 import { nudgeWorkersTask, startWorkersTask, workersLogText } from '@/lib/maintenance/workers';
 import { countWorkersCourses, readCatalogGeneratedAt } from '@/lib/workersCatalog';
 import { workersCacheStats, workersMediaCache } from '@/lib/workersMediaCache';
@@ -61,7 +61,7 @@ async function getWorkersStatus(request: Request): Promise<NextResponse> {
     if (db) {
       const status = await taskStatus(db);
       isRunning = status.isRunning;
-      lastRun = status.lastRun;
+      lastRun = admin ? status.lastRun : publicRunRecord(status.lastRun);
       dailyMaintenance = await dailyRunState(db, { config: dailyConfig });
       if (admin) {
         recentLogs = await workersLogText(db, status);

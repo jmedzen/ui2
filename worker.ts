@@ -12,6 +12,8 @@ import openNext from './.open-next/worker.js';
 
 import { readDailyConfig } from './src/lib/dailySchedule';
 import { dailyTick } from './src/lib/maintenance/daily';
+import { isActiveDocumentType, upstreamRequestHeaders } from './src/lib/proxyPolicy';
+import { drainFillQueue, mediaCacheFromEnv, reconcileMedia } from './src/lib/workersMediaCache';
 import type { WorkersEnv } from './src/lib/platform';
 
 interface ScheduledController {
@@ -30,6 +32,23 @@ const worker = {
     const config = readDailyConfig({ ...env } as Record<string, string | undefined>);
     const result = await dailyTick(env.DB, { config, now: new Date(controller.scheduledTime) });
     if (result.action !== 'idle' || result.reason === 'busy') console.log('[Cron]', JSON.stringify(result));
+
+    // R2 cache fills queued by cache misses: one file per tick, here rather
+    // than in a request's 30-second waitUntil window (audit M2). An empty
+    // queue costs one indexed D1 read a minute.
+    const cache = mediaCacheFromEnv(env);
+    if (!cache) return;
+    try {
+      // Once a day, with the daily scan: remove R2 objects the index lost (audit M3).
+      if (result.action === 'start' && result.task === 'Scan') {
+        const reconciled = await reconcileMedia(cache);
+        if (reconciled.orphansDeleted > 0) console.log('[Cron] R2 orphans deleted:', reconciled.orphansDeleted);
+      }
+      const fill = await drainFillQueue(cache, { headers: upstreamRequestHeaders(), rejectContentType: isActiveDocumentType });
+      if (fill.action !== 'idle') console.log('[Cron] media fill', JSON.stringify(fill));
+    } catch (error) {
+      console.warn('[Cron] media cache upkeep failed:', error);
+    }
   }
 };
 

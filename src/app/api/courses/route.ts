@@ -47,13 +47,28 @@ async function getFromD1(request: Request): Promise<NextResponse> {
   }
 
   const clientEtag = request.headers.get('if-none-match');
-  if (clientEtag) {
-    const version = await readCatalogVersion(db);
-    if (version && catalogEtag(version) === clientEtag) {
-      return new NextResponse(null, {
-        status: 304,
-        headers: { 'ETag': clientEtag, 'Cache-Control': REVALIDATE }
-      });
+  const version = await readCatalogVersion(db);
+  if (clientEtag && version && catalogEtag(version) === clientEtag) {
+    return new NextResponse(null, {
+      status: 304,
+      headers: { 'ETag': clientEtag, 'Cache-Control': REVALIDATE }
+    });
+  }
+
+  // Audit S4: every full load read all ~684 course rows, so about 7,300 loads
+  // used up the Free plan's 5 million daily D1 row reads and took D1 down for
+  // the whole site until UTC midnight. The assembled catalog is now kept in
+  // this data centre's Cache API under its version, so a load costs one
+  // version-row read plus one cache lookup; a new scan publishes a new version
+  // and therefore a new key.
+  const cache = edgeCache();
+  const cacheKey = version ? `https://catalog.cache.internal/api/courses?v=${encodeURIComponent(version)}` : null;
+  if (cache && cacheKey) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) return catalogResponse(await hit.text(), catalogEtag(version!));
+    } catch {
+      /* A cache failure only costs the D1 read below. */
     }
   }
 
@@ -61,14 +76,36 @@ async function getFromD1(request: Request): Promise<NextResponse> {
   if (!result.ok) {
     return NextResponse.json({ error: 'Database file not found' }, { status: 404 });
   }
-  return new NextResponse(result.catalog.json, {
+  if (cache && cacheKey && catalogEtag(version!) === result.catalog.etag) {
+    try {
+      await cache.put(
+        cacheKey,
+        new Response(result.catalog.json, {
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' }
+        })
+      );
+    } catch {
+      /* Not cached this time; the next load tries again. */
+    }
+  }
+  return catalogResponse(result.catalog.json, result.catalog.etag);
+}
+
+function catalogResponse(json: string, etag: string): NextResponse {
+  return new NextResponse(json, {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'ETag': result.catalog.etag,
+      'ETag': etag,
       'Cache-Control': REVALIDATE
     }
   });
+}
+
+/** workerd's per-data-centre cache (Free plan, custom domain), or null elsewhere. */
+function edgeCache(): Cache | null {
+  const storage = (globalThis as { caches?: CacheStorage & { default?: Cache } }).caches;
+  return storage?.default ?? null;
 }
 
 export async function GET(request: Request) {

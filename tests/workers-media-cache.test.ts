@@ -6,10 +6,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { NextRequest } from 'next/server';
 
 import { GET as getProxy, POST as postProxy } from '@/app/api/proxy/route';
+import { isActiveDocumentType } from '@/lib/proxyPolicy';
 import type { D1Database, D1PreparedStatement, R2Bucket, R2ObjectBody, R2ObjectInfo } from '@/lib/platform';
 import {
   evictMedia,
+  drainFillQueue,
+  enqueueFill,
   fillMedia,
+  reconcileMedia,
   touchMedia,
   workersMediaCache,
   type WorkersMediaCache
@@ -31,6 +35,7 @@ const UPSTREAM = 'https://www.fayun.org/ftpadmin/media/test/audio/lecture-1.m4a'
 
 class MemoryBucket implements R2Bucket {
   objects = new Map<string, { data: Uint8Array; contentType?: string }>();
+  list?: R2Bucket['list'];
 
   async head(key: string): Promise<R2ObjectInfo | null> {
     const o = this.objects.get(key);
@@ -148,8 +153,16 @@ async function asWorkers<T>(
 
 const proxyUrl = (extra = '') => `http://localhost/api/proxy?url=${encodeURIComponent(UPSTREAM)}${extra}`;
 
+/**
+ * Lets background work finish, then runs the cron's fill drain until the
+ * queue is empty, as the every-minute scheduled handler would (audit M2).
+ */
 async function settle(h: Harness): Promise<void> {
   while (h.pending.length) await Promise.all(h.pending.splice(0));
+  for (let i = 0; i < 10; i += 1) {
+    const result = await drainFillQueue(cacheFor(h), { headers: {}, rejectContentType: isActiveDocumentType });
+    if (result.action === 'idle') break;
+  }
 }
 
 function cacheFor(h: Harness, overrides: Partial<WorkersMediaCache> = {}): WorkersMediaCache {
@@ -332,5 +345,64 @@ test('fetchUpstream skips the idle guard on Workers', async () => {
     // response (and its native, length-known body) is returned as is.
     assert.strictEqual(res.headers.get('content-length'), String(AUDIO.length));
     assert.deepStrictEqual(new Uint8Array(await res.arrayBuffer()), AUDIO);
+  });
+});
+
+test('M2: a miss is queued once and the cron fills it; a file that cannot be stored is not retried', async () => {
+  await asWorkers({}, async (h) => {
+    await getProxy(new NextRequest(proxyUrl(), { headers: { range: 'bytes=0-99' } }));
+    await getProxy(new NextRequest(proxyUrl(), { headers: { range: 'bytes=100-199' } }));
+    while (h.pending.length) await Promise.all(h.pending.splice(0));
+    assert.strictEqual((h.db.prepare('SELECT COUNT(*) AS n FROM media_fill').get() as { n: number }).n, 1);
+    assert.strictEqual(h.bucket.objects.size, 0, 'nothing is downloaded inside the request');
+
+    const cache = cacheFor(h, { maxFileBytes: 10 });
+    const opts = { headers: {}, rejectContentType: isActiveDocumentType };
+    const first = await drainFillQueue(cache, opts);
+    assert.strictEqual(first.action === 'skipped' && first.reason, 'too-large');
+    assert.deepStrictEqual(await drainFillQueue(cache, opts), { action: 'idle' }, 'a permanent skip is not retried');
+  });
+});
+
+test('M2: a claim cut off by the platform counts as a failure and is retaken later', async () => {
+  await asWorkers({}, async (h) => {
+    const cache = cacheFor(h);
+    await enqueueFill(cache, 'media/x.m4a', UPSTREAM, 1000);
+    h.db.prepare('UPDATE media_fill SET started_at = 1000').run();
+    const opts = { headers: {}, rejectContentType: isActiveDocumentType };
+    assert.deepStrictEqual(await drainFillQueue(cache, { ...opts, now: 1000 + 60 }), { action: 'idle' }, 'still claimed');
+    const retried = await drainFillQueue(cache, { ...opts, now: 1000 + 16 * 60 });
+    assert.strictEqual(retried.action, 'filled');
+  });
+});
+
+test('M3: a failed index write removes the object, and reconcile deletes unindexed objects', async () => {
+  await asWorkers({}, async (h) => {
+    const broken = cacheFor(h, {
+      db: {
+        prepare: () => ({
+          bind() {
+            return this;
+          },
+          first: async () => null,
+          all: async () => ({ results: [] }),
+          run: async () => {
+            throw new Error('D1 quota exceeded');
+          }
+        }),
+        batch: async () => []
+      } as never
+    });
+    await assert.rejects(fillMedia(broken, 'media/k.m4a', UPSTREAM, fillOptions), /quota/);
+    assert.strictEqual(h.bucket.objects.size, 0);
+
+    h.bucket.objects.set('media/orphan.m4a', { data: new Uint8Array(3) });
+    h.bucket.list = async () => ({
+      objects: [...h.bucket.objects.keys()].map((key) => ({ key, size: 3, uploaded: new Date(0) })),
+      truncated: false
+    });
+    const result = await reconcileMedia(cacheFor(h));
+    assert.strictEqual(result.orphansDeleted, 1);
+    assert.strictEqual(h.bucket.objects.size, 0);
   });
 });
