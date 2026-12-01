@@ -182,6 +182,16 @@ export async function stepTask(
   const holder = await lockHolder(db);
   if (!holder) return { ran: false, reason: 'idle' };
 
+  // Audit B2: every finished step pushes the lock's expiry LOCK_TTL_S ahead,
+  // so an expired lock means no step has completed for 30 minutes — each
+  // attempt is being killed by the platform (CPU or time limit), which no
+  // catch block sees. Retrying it forever also kept dailyTick from ever
+  // starting the next day's runs. Give the run up and release the lock.
+  if (holder.expires_at < nowS) {
+    await abandonStalledRun(db, holder.run_id, now);
+    return { ran: false, reason: 'idle' };
+  }
+
   const run = await db
     .prepare(
       `UPDATE task_runs SET lease_until = ?1, steps = steps + 1, updated_at = ?2
@@ -244,6 +254,30 @@ export async function stepTask(
   }
   await db.batch(statements);
   return { ran: true, runId: run.id, task: run.task, done: Boolean(outcome.finished), cursor: outcome.cursor, total: run.total };
+}
+
+async function abandonStalledRun(db: D1Database, runId: string, now: Date): Promise<void> {
+  const nowS = seconds(now);
+  const run = await db.prepare('SELECT task FROM task_runs WHERE id = ?1').bind(runId).first<{ task: string }>();
+  const record: RunRecord & JsonObject = {
+    id: runId,
+    task: run?.task ?? '',
+    ok: false,
+    finishedAt: now.toISOString(),
+    code: 1,
+    signal: null,
+    error: 'stalled'
+  };
+  await db.batch([
+    db
+      .prepare(
+        "UPDATE task_runs SET status = 'failed', result = ?1, finished_at = ?2, updated_at = ?2, lease_until = 0 WHERE id = ?3 AND status = 'running'"
+      )
+      .bind(JSON.stringify(record), nowS, runId),
+    db.prepare('DELETE FROM task_lock WHERE name = ?1 AND run_id = ?2').bind(LOCK_NAME, runId),
+    db.prepare('DELETE FROM task_staging WHERE run_id = ?1').bind(runId),
+    logStatement(db, runId, now, ['❌ 工作中止：30 分鐘內沒有任何步驟完成（可能超過平台的 CPU 或時間限制），已放棄並釋放鎖定。'])
+  ]);
 }
 
 class Budget {
