@@ -300,13 +300,15 @@ test('Daily pick card content', async (t) => {
 test('Daily picks are wired into the home page', async (t) => {
   const home = fs.readFileSync(path.join(process.cwd(), 'src', 'components', 'HomePortal.tsx'), 'utf-8');
 
-  await t.test('the section sits between the divisions and the core recommendations', () => {
-    const divisions = home.indexOf('主要學習法種類');
+  await t.test('the home page reads top to bottom: search, 最近更新, categories, daily picks', () => {
+    const search = home.indexOf('className="home-search"');
+    const updates = home.indexOf('<RecentUpdates');
+    const divisions = home.indexOf('經論分類與核心講記');
     const daily = home.indexOf('今日隨機推薦');
-    const featured = home.indexOf('核心經典講記推薦');
-    assert.ok(divisions > 0 && daily > 0 && featured > 0, 'all three sections must exist');
-    assert.ok(divisions < daily, 'daily picks must come after the study categories');
-    assert.ok(daily < featured, 'daily picks must come before the core recommendations');
+    assert.ok(search > 0 && updates > 0 && divisions > 0 && daily > 0, 'all sections must exist');
+    assert.ok(search < updates && updates < divisions && divisions < daily, 'sections in reading order');
+    // The 核心經典講記推薦 cards repeated the category chips and were removed.
+    assert.strictEqual(home.indexOf('核心經典講記推薦'), -1);
   });
 
   await t.test('the section is not rendered before hydration', () => {

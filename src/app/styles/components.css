@@ -5448,3 +5448,159 @@ button.download-btn-sm {
   margin-left: 6px;
   white-space: nowrap;
 }
+
+/* ------------------------------------------------------------------ *
+ * Home: collection counts inside the hero, and 最近更新
+ * ------------------------------------------------------------------ */
+
+.home-hero-stats {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 22px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--border-color);
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+}
+
+.home-hero-stats strong {
+  font-family: var(--font-serif);
+  font-size: calc(17px * var(--font-scale));
+  color: var(--text-primary);
+  margin-right: 2px;
+}
+
+.section-header-row {
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.section-header-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.home-updates-scanned {
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.home-updates-empty {
+  background: var(--bg-card);
+  border: 1px dashed var(--border-color);
+  border-radius: 12px;
+  padding: 18px 20px;
+  font-size: calc(14px * var(--font-scale));
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.home-updates-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.home-update-item {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 20px;
+}
+
+.home-update-item + .home-update-item {
+  border-top: 1px solid var(--border-color);
+}
+
+.home-update-date {
+  font-variant-numeric: tabular-nums;
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-muted);
+  padding-top: 3px;
+}
+
+.home-update-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.home-update-kind {
+  font-size: calc(11px * var(--font-scale));
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid currentColor;
+  color: var(--gold-accent);
+  flex-shrink: 0;
+}
+
+.home-update-kind.kind-episodes {
+  color: var(--jade-accent);
+}
+
+.home-update-kind.kind-video {
+  color: var(--purple-accent);
+}
+
+.home-update-name {
+  font-family: var(--font-serif);
+  font-size: calc(16px * var(--font-scale));
+  font-weight: 700;
+  color: var(--text-primary);
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+}
+
+button.home-update-name {
+  cursor: pointer;
+}
+
+button.home-update-name:hover {
+  color: var(--gold-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-update-meta {
+  margin-top: 4px;
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+}
+
+.home-update-summary {
+  margin-top: 6px;
+  font-size: calc(14px * var(--font-scale));
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.home-updates-more {
+  margin-top: 12px;
+}
+
+@media (max-width: 960px) {
+  .home-update-item {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 14px 16px;
+  }
+
+  .home-hero-stats {
+    gap: 6px 14px;
+  }
+}

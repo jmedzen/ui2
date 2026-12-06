@@ -22,9 +22,13 @@ import { trackEvent } from '@/lib/usageStats';
 import type { FavoriteRecord } from '@/lib/playbackStore';
 import MyLearning from './MyLearning';
 import LearningPaths from './LearningPaths';
+import RecentUpdates from './RecentUpdates';
+import type { CatalogNews } from '@/lib/recentUpdates';
 
 /** How many matches the home page search lists before pointing to the tree. */
 const HOME_SEARCH_LIMIT = 8;
+
+const EMPTY_NEWS: CatalogNews = { scannedAt: '', updates: [] };
 
 interface HomePortalProps {
   courses: CourseItem[];
@@ -38,6 +42,8 @@ interface HomePortalProps {
   nextCourseFor?: (courseId: number) => CourseItem | null;
   /** Opens a course and starts its first episode. */
   onStartCourse?: (course: CourseItem) => void;
+  /** 「最近更新」 from the catalog header. */
+  catalogNews?: CatalogNews;
 }
 
 function formatResumeClock(seconds: number): string {
@@ -56,7 +62,8 @@ export default function HomePortal({
   onResume,
   favorites = [],
   nextCourseFor,
-  onStartCourse
+  onStartCourse,
+  catalogNews = EMPTY_NEWS
 }: HomePortalProps) {
   // Find flagship courses.
   //
@@ -346,41 +353,6 @@ export default function HomePortal({
         </section>
       )}
 
-      {/* Every course in progress and the favourites. */}
-      {hasCatalog && (
-        <MyLearning
-          courses={courses}
-          favorites={favorites}
-          excludeCourseId={resumeCourse?.id ?? null}
-          onSelectCourse={onSelectCourse}
-          onResume={onResume}
-          nextCourseFor={nextCourseFor}
-          onStartCourse={onStartCourse}
-        />
-      )}
-
-      {/* Suggested study paths (從這裡開始), or progress along the chosen one. */}
-      {hasCatalog && (
-        <LearningPaths courses={courses} onSelectCourse={onSelectCourse} onStartCourse={onStartCourse} />
-      )}
-
-      {/* 今日法語: one short teaching a day from 法語珠璣. */}
-      {dailySaying && (
-        <section className="daily-saying-card" aria-label="今日法語">
-          <span className="daily-saying-label">🪷 今日法語</span>
-          <p className="daily-saying-text">「{sayingText(dailySaying.name)}」</p>
-          <div className="daily-saying-actions">
-            <button
-              type="button"
-              className="home-action-btn secondary"
-              onClick={() => (onStartCourse ? onStartCourse(dailySaying) : onSelectCourse(dailySaying))}
-            >
-              ▶ 聽這則法語
-            </button>
-          </div>
-        </section>
-      )}
-
       {/* Hero Welcome Banner */}
       {hasCatalog && (
       <section className="home-hero-card">
@@ -492,53 +464,62 @@ export default function HomePortal({
             </button>
           )}
         </div>
+        {/* Collection size, one quiet line (the four stat cards took a whole row). */}
+        <ul className="home-hero-stats" aria-label="典藏數量">
+          <li><strong>{totalCourses}</strong> 門課程</li>
+          <li><strong>{totalAudioCourses}</strong> 門有原音</li>
+          <li><strong>{totalVideoCourses}</strong> 部有影音</li>
+          <li><strong>{totalPdfCourses}</strong> 部有講義</li>
+        </ul>
       </section>
       )}
 
-      {/* Realtime Archive Stats Grid */}
+      {/* 最近更新: what the daily scan of fayun.org found, with dates and summaries. */}
       {hasCatalog && (
-      <section className="home-stats-grid">
-        <div className="home-stat-card">
-          <span className="stat-icon">📚</span>
-          <div className="stat-data">
-            <span className="stat-number">{totalCourses}</span>
-            <span className="stat-label">門完整講記課程</span>
-          </div>
-        </div>
+        <RecentUpdates news={catalogNews} courses={courses} onSelectCourse={onSelectCourse} />
+      )}
 
-        <div className="home-stat-card">
-          <span className="stat-icon">🎙️</span>
-          <div className="stat-data">
-            {/* A real count: "100%" was a slogan, and 161 courses have no audio. */}
-            <span className="stat-number">{totalAudioCourses}</span>
-            <span className="stat-label">門長老原音錄音</span>
+      {/* 今日法語: one short teaching a day from 法語珠璣. */}
+      {dailySaying && (
+        <section className="daily-saying-card" aria-label="今日法語">
+          <span className="daily-saying-label">🪷 今日法語</span>
+          <p className="daily-saying-text">「{sayingText(dailySaying.name)}」</p>
+          <div className="daily-saying-actions">
+            <button
+              type="button"
+              className="home-action-btn secondary"
+              onClick={() => (onStartCourse ? onStartCourse(dailySaying) : onSelectCourse(dailySaying))}
+            >
+              ▶ 聽這則法語
+            </button>
           </div>
-        </div>
+        </section>
+      )}
 
-        <div className="home-stat-card">
-          <span className="stat-icon">🎥</span>
-          <div className="stat-data">
-            <span className="stat-number">{totalVideoCourses}</span>
-            <span className="stat-label">部隨身影音開示</span>
-          </div>
-        </div>
+      {/* Every course in progress and the favourites. */}
+      {hasCatalog && (
+        <MyLearning
+          courses={courses}
+          favorites={favorites}
+          excludeCourseId={resumeCourse?.id ?? null}
+          onSelectCourse={onSelectCourse}
+          onResume={onResume}
+          nextCourseFor={nextCourseFor}
+          onStartCourse={onStartCourse}
+        />
+      )}
 
-        <div className="home-stat-card">
-          <span className="stat-icon">📄</span>
-          <div className="stat-data">
-            <span className="stat-number">{totalPdfCourses}</span>
-            <span className="stat-label">部手稿筆記與講義</span>
-          </div>
-        </div>
-      </section>
+      {/* Suggested study paths (從這裡開始), or progress along the chosen one. */}
+      {hasCatalog && (
+        <LearningPaths courses={courses} onSelectCourse={onSelectCourse} onStartCourse={onStartCourse} />
       )}
 
       {/* Main study categories */}
       {hasCatalog && (
       <section className="home-divisions-section">
         <div className="section-header">
-          <h2 className="section-title">🗂️ 主要學習法種類</h2>
-          <span className="section-subtitle">點選代表經典立即進入深入修學</span>
+          <h2 className="section-title">🗂️ 經論分類與核心講記</h2>
+          <span className="section-subtitle">點選代表經典，直接進入研讀</span>
         </div>
 
         <div className="home-divisions-grid">
@@ -620,8 +601,10 @@ export default function HomePortal({
       </section>
       )}
 
-      {/* Today's Rotating Picks — between the study categories and the core
-          recommendations, matching the featured card layout. */}
+
+      {/* Today's Rotating Picks. The separate core-recommendation cards were
+          removed in the 2026-12 home clean-up: they repeated the chips of the
+          study categories above. */}
       {hasCatalog && dailyPicks.length > 0 && (
         <section className="home-daily-section">
           <div className="section-header">
@@ -688,67 +671,6 @@ export default function HomePortal({
         </section>
       )}
 
-      {/* Featured Scripture Cards */}
-      {hasCatalog && (
-      <section className="home-featured-section">
-        <div className="section-header">
-          <h2 className="section-title">🌟 核心經典講記推薦</h2>
-          <span className="section-subtitle">點擊卡片即可開始收聽音訊、觀看講記或研讀講義</span>
-        </div>
-
-        <div className="featured-grid">
-          {featuredCourses.map(({ course, tag, desc, icon }) => (
-            <div
-              key={course.id}
-              className="featured-course-card"
-              onClick={() => onSelectCourse(course)}
-              role="button"
-              tabIndex={0}
-              title={`進入研讀《${course.name}》`}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelectCourse(course);
-                }
-              }}
-            >
-              <div className="featured-card-top">
-                <span className="featured-icon">{icon}</span>
-                <span className="featured-tag">{tag}</span>
-              </div>
-
-              <h3 className="featured-title">{course.name}</h3>
-
-              <p className="featured-desc">{desc}</p>
-
-              <div className="featured-meta-row">
-                <span className="featured-meta-item">📍 {course.location || '法雲寺禪學院'}</span>
-                {/* Append the unit only when the catalog value does not already
-                    carry it: 10 rows store "1997年" or "摘自2000年《…》", which
-                    previously rendered as "1997年 年". */}
-                {course.time && (
-                  <span className="featured-meta-item">
-                    🗓️ {/年/.test(String(course.time)) ? course.time : `${course.time} 年`}
-                  </span>
-                )}
-                {course.total_episodes > 0 && (
-                  <span className="featured-meta-item">🎧 {course.total_episodes} 講</span>
-                )}
-              </div>
-
-              <div className="featured-footer">
-                <div className="featured-badges">
-                  {course.total_episodes > 0 && <span className="media-badge audio">🎙️ 音訊</span>}
-                  {course.video_path && <span className="media-badge video">🎥 影音</span>}
-                  {course.pdfs && course.pdfs.length > 0 && <span className="media-badge pdf">📚 講義</span>}
-                </div>
-                <span className="featured-enter-btn">開始研讀 ➜</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-      )}
 
       {/* Zen Footer Copyright Disclaimer */}
       <footer className="home-footer-disclaimer">

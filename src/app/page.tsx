@@ -34,6 +34,7 @@ import { useServiceWorker } from '@/lib/useServiceWorker';
 import { useOverlayHistory, isOverlayHistoryEntry } from '@/lib/useOverlayHistory';
 import { trackDailyVisit, trackEvent } from '@/lib/usageStats';
 import { useAutoSync } from '@/lib/useAutoSync';
+import { parseCatalogNews, sameCatalogNews, type CatalogNews } from '@/lib/recentUpdates';
 
 const THEME_STORAGE_KEY = 'fayun_theme';
 const FONT_SIZE_PX_STORAGE_KEY = 'fayun_font_size_px';
@@ -131,6 +132,8 @@ interface MainLayoutProps {
   onStartCourse: (course: CourseItem) => void;
   /** The last episode of a course ended with nothing left in its list. */
   onCourseEnded: (courseId: number) => void;
+  /** 「最近更新」 and the last scan time, from the catalog header. */
+  catalogNews: CatalogNews;
 }
 
 /** Placement of a course in its series, for the course header. */
@@ -172,7 +175,8 @@ function MainLayout({
   onFocusEpisodeConsumed,
   seriesIndex,
   onStartCourse,
-  onCourseEnded
+  onCourseEnded,
+  catalogNews
 }: MainLayoutProps) {
   const { currentTrack, isExpanded, isVideoPlaying, setOnCourseEnded } = useAudio();
   useEffect(() => {
@@ -255,6 +259,7 @@ function MainLayout({
             favorites={favorites}
             nextCourseFor={(id) => nextInSeries(seriesIndex, id)}
             onStartCourse={onStartCourse}
+            catalogNews={catalogNews}
           />
         )}
       </div>
@@ -286,6 +291,7 @@ export default function Home() {
   );
 
   const [courses, setCourses] = useState<CourseItem[]>(initialCourses);
+  const [catalogNews, setCatalogNews] = useState<CatalogNews>(() => parseCatalogNews(initialDb));
   // Tracks whether the catalog has ever been populated, without making
   // `fetchCourses` depend on `courses`. Reading `courses.length` from the
   // callback closure made the callback's identity change whenever `setCourses`
@@ -583,6 +589,10 @@ export default function Home() {
         );
       };
       const courseList = rawList.filter(isCourseRow);
+      setCatalogNews((prev) => {
+        const next = parseCatalogNews(data);
+        return sameCatalogNews(prev, next) ? prev : next;
+      });
       if (rawList.length > 0 && courseList.length === 0) {
         setError('伺服器回傳的課程資料格式不正確');
       } else if (courseList.length > 0) {
@@ -920,6 +930,7 @@ export default function Home() {
           seriesIndex={seriesIndex}
           onStartCourse={handleStartCourse}
           onCourseEnded={handleCourseEnded}
+          catalogNews={catalogNews}
         />
 
         {/* Settings Modal Panel */}
