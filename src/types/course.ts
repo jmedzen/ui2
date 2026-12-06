@@ -59,4 +59,6 @@ export interface TreeNode {
   children?: TreeNode[];
   course?: CourseItem;
   count?: number;
+  /** Branch nodes: the directory page this branch opens (see catalogDirectory). */
+  dir?: { main: string; sub?: string; topic?: string };
 }

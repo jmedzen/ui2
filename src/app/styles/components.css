@@ -5448,3 +5448,234 @@ button.download-btn-sm {
   margin-left: 6px;
   white-space: nowrap;
 }
+
+/* ===== Directory page (/dir/…): every course in one branch of the tree ===== */
+.dir-page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 28px 32px 48px;
+}
+
+.dir-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+  font-size: calc(13px * var(--font-scale));
+}
+
+.dir-crumb {
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: inherit;
+  cursor: pointer;
+}
+
+button.dir-crumb:hover {
+  background: var(--bg-hover);
+  color: var(--gold-accent);
+}
+
+.dir-crumb.current {
+  color: var(--text-primary);
+  font-weight: 600;
+  cursor: default;
+}
+
+.dir-crumb-sep {
+  color: var(--text-muted);
+}
+
+.dir-title {
+  font-family: var(--font-serif);
+  font-size: calc(28px * var(--font-scale));
+  color: var(--text-primary);
+  margin: 0 0 6px;
+  outline: none;
+}
+
+.dir-summary {
+  color: var(--text-secondary);
+  font-size: calc(14px * var(--font-scale));
+  margin: 0 0 18px;
+  line-height: 1.7;
+}
+
+.dir-children {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.dir-child-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: calc(13px * var(--font-scale));
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.dir-child-chip:hover {
+  border-color: var(--gold-accent);
+  background: var(--bg-hover);
+}
+
+.dir-child-count {
+  min-width: 26px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  font-size: calc(11px * var(--font-scale));
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dir-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.dir-filters .filter-pill {
+  flex: 0 0 auto;
+  padding: 6px 14px;
+}
+
+.dir-filters .filter-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dir-empty {
+  color: var(--text-muted);
+}
+
+.dir-group {
+  margin-bottom: 26px;
+}
+
+.dir-group-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border-color);
+  font-size: calc(17px * var(--font-scale));
+}
+
+.dir-group-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-serif);
+  font-size: inherit;
+  font-weight: 700;
+  color: var(--gold-accent);
+  cursor: pointer;
+  text-align: left;
+}
+
+.dir-group-link:hover {
+  text-decoration: underline;
+}
+
+.dir-group-count {
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.dir-course-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.dir-course-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dir-course-row:hover,
+.dir-course-row:focus-visible {
+  border-color: var(--gold-accent);
+  background: var(--bg-hover);
+}
+
+.dir-course-icon {
+  flex-shrink: 0;
+}
+
+.dir-course-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dir-course-name {
+  font-size: calc(15px * var(--font-scale));
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.dir-course-meta {
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+}
+
+.dir-course-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+@media (max-width: 960px) {
+  .dir-page {
+    padding: 18px 16px 40px;
+  }
+
+  .dir-title {
+    font-size: calc(22px * var(--font-scale));
+  }
+
+  .dir-course-row {
+    flex-wrap: wrap;
+  }
+
+  .dir-course-badges {
+    width: 100%;
+    justify-content: flex-start;
+    padding-left: 28px;
+  }
+}
