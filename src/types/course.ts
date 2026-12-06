@@ -42,7 +42,26 @@ export interface CourseDatabase {
   total_courses?: number;
   last_auto_healed_at?: string;
   total_repaired_courses?: number;
+  /** 「最近更新」: what recent scans of fayun.org found (lib/maintenance/updates.ts). */
+  recent_updates?: CatalogUpdate[];
   courses: CourseItem[];
+}
+
+/** One 「最近更新」 entry; see lib/maintenance/updates.ts. */
+export interface CatalogUpdate {
+  at: string;
+  kind: 'new' | 'episodes' | 'video';
+  course_id: number;
+  name: string;
+  category: string;
+  topic: string;
+  location: string;
+  time: string;
+  total: number;
+  added?: number;
+  audio: boolean;
+  video: boolean;
+  comment?: string;
 }
 
 export interface RemoteFile {
