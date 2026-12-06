@@ -10,6 +10,7 @@ import {
   getRecentCoursesServerSnapshot,
   subscribeRecentCourses
 } from '@/lib/recentCourses';
+import type { DirKey, DirMediaFilter } from '@/lib/catalogDirectory';
 
 /**
  * How many recently-visited courses are remembered and displayed.
@@ -27,9 +28,16 @@ interface TreeNavProps {
   onGoHome?: () => void;
   favorites: FavoriteRecord[];
   onToggleFavorite: (course: CourseItem) => void;
+  /** Opens the page listing every course in a branch (the count pill). */
+  /**
+   * Opens the page listing every course in a branch (the count pill). The
+   * sidebar's media filter goes along, so the page starts with the same
+   * courses the pill counted.
+   */
+  onOpenDirectory?: (dir: DirKey, filter: DirMediaFilter) => void;
 }
 
-type MediaFilterType = 'all' | 'audio' | 'video' | 'pdf';
+type MediaFilterType = DirMediaFilter;
 
 export default function TreeNav({
   courses,
@@ -39,7 +47,8 @@ export default function TreeNav({
   onOpenSettings,
   onGoHome,
   favorites,
-  onToggleFavorite
+  onToggleFavorite,
+  onOpenDirectory
 }: TreeNavProps) {
   const { currentTrack } = useAudio();
   const [searchQuery, setSearchQuery] = useState('');
@@ -160,7 +169,8 @@ export default function TreeNav({
           label: course.main_menu_title,
           type: 'menu',
           children: [],
-          count: 0
+          count: 0,
+          dir: { main: course.main_menu }
         };
         mainMap.set(course.main_menu, mainNode);
         rootNodes.push(mainNode);
@@ -176,7 +186,8 @@ export default function TreeNav({
           label: course.sub_menu_title,
           type: 'submenu',
           children: [],
-          count: 0
+          count: 0,
+          dir: { main: course.main_menu, sub: course.sub_menu }
         };
         subMap.set(subKey, subNode);
         mainNode.children?.push(subNode);
@@ -193,7 +204,8 @@ export default function TreeNav({
           label: topicLabel,
           type: 'topic',
           children: [],
-          count: 0
+          count: 0,
+          dir: { main: course.main_menu, sub: course.sub_menu, topic: course.topic || '' }
         };
         topicMap.set(topicKey, topicNode);
         subNode.children?.push(topicNode);
@@ -302,21 +314,39 @@ export default function TreeNav({
 
       return (
         <li key={node.id} className="tree-branch-item">
-          <button
-            type="button"
-            className={`tree-branch-header ${node.type}`}
-            style={{ paddingLeft: `${depth * 14 + 12}px` }}
-            onClick={() => hasChildren && toggleNode(node.id)}
-            aria-expanded={hasChildren ? isExpanded : undefined}
-          >
-            <span className={`arrow-icon ${isExpanded ? 'open' : ''}`} aria-hidden="true">
-              {hasChildren ? '▶' : '•'}
-            </span>
-            <span className="branch-label">{node.label}</span>
-            {node.count !== undefined && (
-              <span className="branch-count" aria-label={`${node.count} 門課程`}>({node.count})</span>
+          {/* The header toggles the branch; the count pill beside it opens the
+              branch's own page. Two sibling buttons, since a button cannot
+              hold another. */}
+          <div className={`tree-branch-row ${node.type}`}>
+            <button
+              type="button"
+              className={`tree-branch-header ${node.type}`}
+              style={{ paddingLeft: `${depth * 14 + 12}px` }}
+              onClick={() => hasChildren && toggleNode(node.id)}
+              aria-expanded={hasChildren ? isExpanded : undefined}
+            >
+              <span className={`arrow-icon ${isExpanded ? 'open' : ''}`} aria-hidden="true">
+                {hasChildren ? '▶' : '•'}
+              </span>
+              <span className="branch-label">{node.label}</span>
+              {node.count !== undefined && !(onOpenDirectory && node.dir) && (
+                <span className="branch-count" aria-label={`${node.count} 門課程`}>({node.count})</span>
+              )}
+            </button>
+            {node.count !== undefined && onOpenDirectory && node.dir && (
+              <button
+                type="button"
+                className="branch-count-pill"
+                title={`查看「${node.label}」全部 ${node.count} 門課程`}
+                aria-label={`查看「${node.label}」全部 ${node.count} 門課程`}
+                onClick={() => node.dir && onOpenDirectory(node.dir, mediaFilter)}
+              >
+                {/* The folder marks the pill as the way into the 目錄總覽 page. */}
+                <span className="branch-count-icon" aria-hidden="true">🗂️</span>
+                {node.count}
+              </button>
             )}
-          </button>
+          </div>
           {hasChildren && isExpanded && (
             <ul className="tree-sub-list">{renderTreeNodes(node.children!, depth + 1)}</ul>
           )}

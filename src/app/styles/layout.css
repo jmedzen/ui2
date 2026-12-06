@@ -518,6 +518,70 @@
   margin-left: auto;
 }
 
+/* Branch row: the toggle header plus the count pill that opens the branch's
+   directory page. */
+.tree-branch-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tree-branch-row > .tree-branch-header {
+  flex: 1;
+  min-width: 0;
+}
+
+.tree-branch-row.menu {
+  border-bottom: 1px dashed var(--border-color);
+  margin-top: 6px;
+}
+
+.tree-branch-row.menu > .tree-branch-header {
+  border-bottom: none;
+  margin-top: 0;
+}
+
+.branch-count-pill {
+  flex-shrink: 0;
+  min-width: 34px;
+  min-height: 24px;
+  padding: 2px 9px;
+  margin-right: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  font-size: calc(11px * var(--font-scale));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.branch-count-icon {
+  font-size: calc(11px * var(--font-scale));
+  line-height: 1;
+}
+
+.branch-count-pill:hover,
+.branch-count-pill:focus-visible {
+  background: var(--gold-accent);
+  border-color: var(--gold-accent);
+  color: var(--on-gold);
+}
+
+/* Touch screens: a bigger target for the pill. */
+@media (pointer: coarse) {
+  .branch-count-pill {
+    min-height: 32px;
+    min-width: 40px;
+  }
+}
+
 /* Tree Leaf Item (Course) */
 .tree-leaf-item {
   margin: 2px 0;

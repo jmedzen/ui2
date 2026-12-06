@@ -7,6 +7,14 @@ import TreeNav from '@/components/TreeNav';
 import CourseDetail, { type AutoPlayRequest, type SeriesPlacement } from '@/components/CourseDetail';
 import { buildSeriesIndex, nextInSeries, type SeriesIndex } from '@/lib/courseSeries';
 import HomePortal from '@/components/HomePortal';
+import DirectoryView from '@/components/DirectoryView';
+import {
+  buildDirectoryListing,
+  buildDirPath,
+  parseDirPath,
+  type DirKey,
+  type DirMediaFilter
+} from '@/lib/catalogDirectory';
 import GlobalAudioPlayer from '@/components/GlobalAudioPlayer';
 import { reservesAudioBarSpace } from '@/lib/audioBarVisibility';
 import SettingsModal from '@/components/SettingsModal';
@@ -134,6 +142,14 @@ interface MainLayoutProps {
   onCourseEnded: (courseId: number) => void;
   /** 「最近更新」 and the last scan time, from the catalog header. */
   catalogNews: CatalogNews;
+  /** The directory page on screen (no course open), if any. */
+  selectedDir: SelectedDir | null;
+  onOpenDirectory: (dir: DirKey, filter: DirMediaFilter) => void;
+}
+
+interface SelectedDir {
+  key: DirKey;
+  filter: DirMediaFilter;
 }
 
 /** Placement of a course in its series, for the course header. */
@@ -176,7 +192,9 @@ function MainLayout({
   seriesIndex,
   onStartCourse,
   onCourseEnded,
-  catalogNews
+  catalogNews,
+  selectedDir,
+  onOpenDirectory
 }: MainLayoutProps) {
   const { currentTrack, isExpanded, isVideoPlaying, setOnCourseEnded } = useAudio();
   useEffect(() => {
@@ -207,6 +225,7 @@ function MainLayout({
           onGoHome={onGoHome}
           favorites={favorites}
           onToggleFavorite={onToggleFavorite}
+          onOpenDirectory={onOpenDirectory}
         />
       </div>
 
@@ -249,6 +268,16 @@ function MainLayout({
             series={seriesPlacementFor(seriesIndex, selectedCourse.id)}
             onOpenCourse={handleSelectCourse}
             onStartCourse={onStartCourse}
+          />
+        ) : selectedDir ? (
+          <DirectoryView
+            key={`${buildDirPath(selectedDir.key)}|${selectedDir.filter}`}
+            courses={courses}
+            dirKey={selectedDir.key}
+            initialFilter={selectedDir.filter}
+            onSelectCourse={handleSelectCourse}
+            onOpenDirectory={onOpenDirectory}
+            onGoHome={onGoHome}
           />
         ) : (
           <HomePortal
@@ -299,6 +328,8 @@ export default function Home() {
   // 1-2 fetches while the row count was stable, but looped while it alternated).
   const hasCoursesRef = useRef<boolean>(initialCourses.length > 0);
   const [selectedCourse, setSelectedCourse] = useState<CourseItem | null>(null);
+  /** A directory page (/dir/…), shown when no course is open. */
+  const [selectedDir, setSelectedDir] = useState<SelectedDir | null>(null);
   // The bundled catalog is available synchronously, so the view starts loaded.
   // Keep the loading flag meaningful for the refresh path instead of hardcoding
   // `false` at the end of fetchCourses (which made the loading UI unreachable).
@@ -482,6 +513,12 @@ export default function Home() {
       // and returning readers never saw the home page.
       const fromUrl = currentCatalogLocation();
       const targetId = fromUrl.courseId;
+      const dirFromUrl = parseDirPath(window.location.pathname);
+      if (dirFromUrl) {
+        // Same external-system case as the course below: a /dir/… link.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSelectedDir({ key: dirFromUrl, filter: 'all' });
+      }
 
       if (targetId && !isNaN(targetId)) {
         const restoredCourse = initialCourses.find((c) => c.id === targetId);
@@ -496,7 +533,6 @@ export default function Home() {
           // this is React's documented "subscribe to an external system" case
           // rather than a render-phase cascade. `initialCourses` is memoised, so
           // this runs exactly once.
-          // eslint-disable-next-line react-hooks/set-state-in-effect
           setSelectedCourse(restoredCourse);
           if (fromUrl.episode !== null) setFocusEpisode(fromUrl.episode);
         }
@@ -537,6 +573,10 @@ export default function Home() {
 
     const handlePopState = () => {
       const location = currentCatalogLocation();
+      const dir = parseDirPath(window.location.pathname);
+      setSelectedDir((prev) =>
+        dir ? (prev && buildDirPath(prev.key) === buildDirPath(dir) ? prev : { key: dir, filter: 'all' }) : null
+      );
       if (location.courseId === null) {
         setSelectedCourse(null);
         return;
@@ -658,6 +698,7 @@ export default function Home() {
    */
   const openCourse = (course: CourseItem) => {
     setSelectedCourse(course);
+    setSelectedDir(null);
     setIsMobileSidebarOpen(false);
     pushRecentCourse(course.id);
     pushCatalogUrl(course.id);
@@ -675,6 +716,31 @@ export default function Home() {
 
   const handleSelectCourse = (course: CourseItem) => {
     openCourse(course);
+  };
+
+  /**
+   * Opens a directory page: every course in one branch of the tree. Pushed
+   * onto history like a course, so Back from a course returns to the list.
+   */
+  const handleOpenDirectory = (key: DirKey, filter: DirMediaFilter) => {
+    setSelectedCourse(null);
+    setSelectedDir({ key, filter });
+    setIsMobileSidebarOpen(false);
+    setIsZenMode(false);
+    if (typeof window === 'undefined') return;
+    const next = buildDirPath(key);
+    if (window.location.pathname !== next) {
+      if (isOverlayHistoryEntry()) {
+        window.history.replaceState({ courseId: null }, '', next);
+      } else {
+        window.history.pushState({ courseId: null }, '', next);
+      }
+    }
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0 });
+      document.querySelector('.main-content-wrapper')?.scrollTo({ top: 0 });
+      document.getElementById('course-title')?.focus({ preventScroll: true });
+    });
   };
 
   /**
@@ -768,14 +834,20 @@ export default function Home() {
    */
   const baseTitleRef = useRef<string | null>(null);
   const desiredTitleRef = useRef<string | null>(null);
+  const dirTitle = useMemo(
+    () => (selectedDir ? buildDirectoryListing(courses, selectedDir.key)?.title ?? null : null),
+    [courses, selectedDir]
+  );
   useEffect(() => {
     if (baseTitleRef.current === null) baseTitleRef.current = document.title;
     const desired = selectedCourse
       ? `${selectedCourse.name} | 玅境法軒`
-      : baseTitleRef.current;
+      : dirTitle
+        ? `${dirTitle} | 玅境法軒`
+        : baseTitleRef.current;
     desiredTitleRef.current = desired;
     if (document.title !== desired) document.title = desired;
-  }, [selectedCourse]);
+  }, [selectedCourse, dirTitle]);
 
   useEffect(() => {
     const observer = new MutationObserver(() => {
@@ -829,6 +901,7 @@ export default function Home() {
 
   const handleGoHome = useCallback(() => {
     setSelectedCourse(null);
+    setSelectedDir(null);
     setIsMobileSidebarOpen(false);
     setIsZenMode(false);
     if (typeof window !== 'undefined' && window.location.pathname !== '/') {
@@ -931,6 +1004,8 @@ export default function Home() {
           onStartCourse={handleStartCourse}
           onCourseEnded={handleCourseEnded}
           catalogNews={catalogNews}
+          selectedDir={selectedDir}
+          onOpenDirectory={handleOpenDirectory}
         />
 
         {/* Settings Modal Panel */}
