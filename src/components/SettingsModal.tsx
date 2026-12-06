@@ -658,7 +658,7 @@ export default function SettingsModal({
                 <h4 className="settings-section-title">🎨 視覺主題</h4>
                 <p className="settings-section-desc">三款淺色、三款深色，皆依長時間閱讀與聆聽調校，文字對比符合 WCAG AA</p>
 
-                {/* Each swatch carries `data-theme-preview`, so its colours come
+                {/* Each tile carries `data-theme-preview`, so its colours come
                     from that theme's own palette, not the active one. */}
                 <button
                   type="button"
@@ -696,12 +696,11 @@ export default function SettingsModal({
                             title={`套用「${meta.name}」主題：${meta.desc}`}
                             aria-pressed={active}
                           >
-                            {/* A plain colour pattern: page, ink and the two accents. */}
-                            <span className="theme-swatch" data-theme-preview={preference} aria-hidden="true">
-                              <i style={{ background: 'var(--bg-main)' }} />
-                              <i style={{ background: 'var(--text-primary)' }} />
-                              <i style={{ background: 'var(--gold-accent)' }} />
-                              <i style={{ background: 'var(--jade-accent)' }} />
+                            {/* A small tile in the theme's own page colour, with "Aa" in
+                                its ink and a dot of its accent: what reading looks like. */}
+                            <span className="theme-tile" data-theme-preview={preference} aria-hidden="true">
+                              <span className="theme-tile-aa">Aa</span>
+                              <span className="theme-tile-dot" />
                             </span>
                             <span className="theme-name">{meta.name}</span>
                             {active && <span className="theme-check" aria-hidden="true">✓</span>}

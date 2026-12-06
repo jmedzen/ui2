@@ -2122,7 +2122,7 @@
 
 /* Theme picker
  *
- * Only the colour swatches carry `data-theme-preview` (see themes.css), so
+ * Only the colour tiles carry `data-theme-preview` (see themes.css), so
  * they show each theme's own palette while the buttons around them stay in
  * the active theme. */
 .theme-system-btn {
@@ -2226,21 +2226,37 @@
   box-shadow: 0 0 0 1px var(--gold-accent);
 }
 
-/* Colour pattern: four equal blocks (page, ink, accent, second accent). The
- * span carries `data-theme-preview`, so the variables are that theme's own. */
-.theme-swatch {
-  display: flex;
-  width: 100%;
-  max-width: 96px;
-  height: 24px;
-  border-radius: 6px;
-  overflow: hidden;
+/* Tile: the theme's page colour with "Aa" in its ink and a dot of its
+ * accent. The tile carries `data-theme-preview`, so the variables are that
+ * theme's own, while the button around it stays in the active theme. */
+.theme-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 52px;
+  border-radius: 10px;
+  background: var(--bg-main);
   border: 1px solid var(--border-color);
+  box-shadow: inset 0 0 0 1px var(--shadow-color);
 }
 
-.theme-swatch > i {
-  display: block;
-  flex: 1;
+.theme-tile-aa {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+.theme-tile-dot {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold-accent);
 }
 
 .theme-name {
