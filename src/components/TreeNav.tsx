@@ -341,6 +341,8 @@ export default function TreeNav({
                 aria-label={`查看「${node.label}」全部 ${node.count} 門課程`}
                 onClick={() => node.dir && onOpenDirectory(node.dir, mediaFilter)}
               >
+                {/* The folder marks the pill as the way into the 目錄總覽 page. */}
+                <span className="branch-count-icon" aria-hidden="true">🗂️</span>
                 {node.count}
               </button>
             )}
