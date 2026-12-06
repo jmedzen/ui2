@@ -3,6 +3,7 @@ import { createFayunNet, type FayunNet, type ListResult, type VerifyResult } fro
 import { verifyAndHealCourse } from './heal';
 import { isObject, nowStamp, pyStr, type Json, type JsonObject } from './py';
 import { MENU_TARGETS, mergeScan, type CategoryFetch } from './scan';
+import { collectRecentUpdates } from './updates';
 
 /**
  * Batch runner for scan and repair on the Workers build (migration stage 4).
@@ -348,6 +349,11 @@ async function scanStep(ctx: StepContext, budget: Budget) {
   if (!merged.db) return { cursor, state, finished: { ok: false, extra: { result: merged.result as unknown as Json } } };
 
   const finalCourses = merged.db.courses as JsonObject[];
+  // 「最近更新」 for the home page, kept in the header this publish writes anyway.
+  const recent = collectRecentUpdates(existingDb.courses as JsonObject[], finalCourses, nowStamp(now), header.recent_updates);
+  merged.db.recent_updates = recent as unknown as Json;
+  const found = recent.filter((u) => u.at === nowStamp(now)).length;
+  if (found > 0) ctx.log(`🆕 最近更新：本次掃描發現 ${found} 項新影音。`);
   const before = new Map(rows.results.map((r) => [r.id, r]));
   const upserts: Array<{ id: number; p: number; d: string }> = [];
   const keep = new Set<number>();

@@ -204,9 +204,12 @@ test('a batched scan publishes what mergeScan produces, in catalog order', async
   const steps = await runToEnd(d1, scriptedNet());
   assert.strictEqual(steps, 2, 'one step fetches, one merges');
 
-  const published = await catalogOf(d1);
+  const { recent_updates: recent, ...published } = await catalogOf(d1);
   assert.deepStrictEqual({ ...published, generated_at: 'X' }, expected.db);
   assert.deepStrictEqual(Object.keys(published), Object.keys(CATALOG));
+  // 「最近更新」 lists what the scan found that the catalog lacked.
+  assert.ok(Array.isArray(recent) && recent.length > 0, 'the scan records its new courses');
+  assert.strictEqual((recent as JsonObject[]).filter((u) => u.kind === 'new').length, (expected.result as { new: number }).new);
   const status = await taskStatus(d1);
   assert.strictEqual(status.lastRun?.ok, true);
 });
