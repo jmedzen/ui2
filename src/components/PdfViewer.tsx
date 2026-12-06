@@ -30,6 +30,20 @@ interface PdfViewerProps {
 
 /** Whether handouts follow the audio; on unless the reader turned it off. */
 const FOLLOW_KEY = 'fayun_pdf_follow';
+/**
+ * 'on' when the reader prefers the browser's own PDF viewer (desktop only):
+ * it can search and select text, but its controls differ per browser and
+ * desktop Safari shows almost none.
+ */
+const NATIVE_KEY = 'fayun_pdf_native';
+
+function readNative(): boolean {
+  try {
+    return window.localStorage.getItem(NATIVE_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
 
 function readFollow(): boolean {
   try {
@@ -42,8 +56,12 @@ function readFollow(): boolean {
 export default function PdfViewer({ pdfs, courseTitle, followIndex = null, followEpisode = null }: PdfViewerProps) {
   const [selectedPdfIndex, setSelectedPdfIndex] = useState<number>(0);
   const [follow, setFollow] = useState<boolean>(true);
+  const [preferNative, setPreferNative] = useState<boolean>(false);
   useEffect(() => {
-    const timer = setTimeout(() => setFollow(readFollow()), 0);
+    const timer = setTimeout(() => {
+      setFollow(readFollow());
+      setPreferNative(readNative());
+    }, 0);
     return () => clearTimeout(timer);
   }, []);
   // Switch to the playing episode's handout when it changes (adjusting state
@@ -56,6 +74,8 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   // iOS/iPadOS cannot show more than page 1 of a PDF inside an iframe.
   const inlineSupported = useSyncExternalStore(subscribeNothing, readCanInline, () => true);
+  // The reader reads its zoom and page from storage, so it is drawn only in the browser.
+  const isClient = useSyncExternalStore(subscribeNothing, () => true, () => false);
 
   // Reset the selection when the course changes, but only *clamp* it when the
   // document list is refreshed in the background. Keying the reset on the
@@ -124,6 +144,14 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
   }
 
   const activePdf = pdfs[selectedPdfIndex] || pdfs[0];
+  const useNative = inlineSupported && preferNative;
+  const toggleNative = () => {
+    const next = !preferNative;
+    setPreferNative(next);
+    try {
+      window.localStorage.setItem(NATIVE_KEY, next ? 'on' : 'off');
+    } catch {}
+  };
   const proxyUrl = `/api/proxy?url=${encodeURIComponent(activePdf.url)}`;
 
   return (
@@ -166,6 +194,16 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
         </div>
 
         <div className="pdf-actions">
+          {inlineSupported && (
+            <button
+              type="button"
+              onClick={toggleNative}
+              className="pdf-btn-secondary"
+              title={useNative ? '改回本站閱讀器（頁碼、縮放、整頁、夜讀）' : '改用瀏覽器內建的 PDF 檢視器（可搜尋、選取文字）'}
+            >
+              {useNative ? '📖 閱讀器' : '🧭 瀏覽器'}
+            </button>
+          )}
           <a
             href={proxyUrl}
             target="_blank"
@@ -173,7 +211,7 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
             className="pdf-btn-secondary"
             title="新分頁開啟 PDF"
           >
-            ↗️ 新分頁開啟
+            ↗️ 新分頁
           </a>
           <a
             href={proxyUrl}
@@ -181,7 +219,7 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
             className="pdf-btn-primary"
             title="下載 PDF"
           >
-            ⬇️ 下載 PDF
+            ⬇️ 下載
           </a>
           <button
             onClick={() => setIsFullscreen(!isFullscreen)}
@@ -193,7 +231,7 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
         </div>
       </div>
 
-      {inlineSupported ? (
+      {useNative ? (
         <div className="pdf-frame-container">
           <iframe
             src={`${proxyUrl}#toolbar=1&navpanes=1`}
@@ -203,10 +241,14 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
           />
         </div>
       ) : (
-        // iOS/iPadOS cannot show more than page 1 of a PDF in an iframe, so draw
-        // every page with pdf.js instead.
-        <div className="pdf-frame-container">
-          <PdfCanvasViewer key={proxyUrl} url={proxyUrl} title={activePdf.filename || courseTitle} />
+        // pdf.js with this site's own toolbar, the same on every device (iOS
+        // cannot show more than page 1 of a PDF in an iframe at all).
+        <div className="pdf-frame-container pdf-frame-canvas">
+          {isClient ? (
+            <PdfCanvasViewer key={proxyUrl} url={proxyUrl} title={activePdf.filename || courseTitle} />
+          ) : (
+            <div className="pdf-canvas-status">PDF 載入中…</div>
+          )}
         </div>
       )}
     </div>

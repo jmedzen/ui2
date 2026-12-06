@@ -1572,10 +1572,13 @@
   z-index: 2000;
   border-radius: 0;
   padding: 16px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   background: var(--bg-card);
 }
 
 .pdf-toolbar, .pdf-header-bar {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1589,7 +1592,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1;
+  /* Wraps the action buttons to their own row in a narrow pane instead of
+     squeezing the handout menu under them. */
+  flex: 1 1 280px;
   min-width: 0;
   flex-wrap: wrap;
 }
@@ -1614,8 +1619,10 @@
   border-radius: 6px;
   font-size: calc(14px * var(--font-scale));
   outline: none;
-  flex: 1;
+  flex: 1 1 160px;
+  min-width: 0;
   max-width: 400px;
+  text-overflow: ellipsis;
   cursor: pointer;
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -1675,6 +1682,7 @@
 
 .pdf-frame-container {
   flex: 1;
+  min-height: 0;
   width: 100%;
   height: 100%;
   overflow: auto;
@@ -1688,12 +1696,42 @@
   display: block;
 }
 
+/* 講義閱讀器 (pdf.js): toolbar above, pages scroll below. */
+.pdf-frame-container.pdf-frame-canvas {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pdf-canvas-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+}
+
+.pdf-canvas-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  background: var(--bg-hover);
+  border-radius: 8px;
+  outline: none;
+  /* Pinch is handled by the reader; one-finger pan stays native. */
+  touch-action: pan-x pan-y;
+}
+
 .pdf-canvas-viewer {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 4px 0 12px;
+  padding: 6px 0 12px;
+  will-change: auto;
 }
 
 .pdf-canvas-page {
@@ -1719,36 +1757,146 @@
   font-size: calc(13px * var(--font-scale));
 }
 
-.pdf-canvas-count {
-  color: var(--text-secondary);
-  font-size: calc(12px * var(--font-scale));
-}
-
-/* 講義閱讀: page, zoom and 夜讀 */
 .pdf-canvas-toolbar {
-  position: sticky;
-  top: 0;
-  left: 0;
-  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--bg-card);
-  box-shadow: 0 1px 4px var(--shadow-color);
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
 }
 
-.pdf-canvas-zoom {
-  min-width: 3.5em;
-  text-align: center;
-  font-size: calc(12px * var(--font-scale));
-  color: var(--text-secondary);
+.pdf-tool-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.pdf-canvas-toolbar .pdf-btn-icon.active {
-  background: var(--gold-glow);
+.pdf-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  font-size: calc(13px * var(--font-scale));
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pdf-tool-btn:hover:not(:disabled) {
+  border-color: var(--gold-accent);
   color: var(--gold-accent);
+}
+
+.pdf-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pdf-tool-btn.active {
+  background: var(--gold-glow);
+  border-color: var(--gold-accent);
+  color: var(--gold-accent);
+}
+
+.pdf-tool-icon {
+  flex: none;
+}
+
+.pdf-page-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: calc(13px * var(--font-scale));
+  white-space: nowrap;
+}
+
+.pdf-page-input {
+  width: 3.4em;
+  height: 34px;
+  text-align: center;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: calc(14px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf-page-input:focus,
+.pdf-zoom-select:focus {
+  outline: 2px solid var(--gold-accent);
+  outline-offset: 1px;
+}
+
+.pdf-zoom-select {
+  height: 34px;
+  min-width: 6.5em;
+  padding: 0 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: calc(13px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+}
+
+/* Touch screens: bigger targets, and 16px text so iOS Safari does not zoom
+   the whole page when the page box or the zoom menu gets focus. */
+@media (pointer: coarse) {
+  .pdf-tool-btn {
+    min-width: 40px;
+    height: 40px;
+  }
+  .pdf-page-input,
+  .pdf-zoom-select {
+    height: 40px;
+    font-size: 16px;
+  }
+}
+
+/* Phones: icons only for the fit buttons, and controls tight enough that the
+   toolbar takes two rows, leaving the screen to the page. */
+@media (max-width: 520px) {
+  .pdf-tool-btn.labeled .pdf-tool-label {
+    display: none;
+  }
+  .pdf-canvas-toolbar {
+    gap: 6px 8px;
+  }
+  .pdf-tool-group {
+    gap: 3px;
+  }
+  .pdf-tool-btn {
+    min-width: 36px;
+    padding: 0 6px;
+  }
+  .pdf-page-input {
+    width: 2.8em;
+  }
+  .pdf-zoom-select {
+    min-width: 0;
+    width: 5.6em;
+    padding: 0 4px;
+  }
+  .pdf-header-bar .pdf-count {
+    display: none;
+  }
+  /* Two rows: pages + rotate/夜讀, then zoom + fit. */
+  .pdf-tool-pages { order: 1; }
+  .pdf-tool-extra { order: 2; }
+  .pdf-tool-zoom { order: 3; }
+  .pdf-tool-fit { order: 4; }
 }
 
 /* Zoomed pages are wider than the pane: start at the left so nothing is cut off. */
@@ -1756,6 +1904,8 @@
   align-items: flex-start;
   width: max-content;
   min-width: 100%;
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 .pdf-canvas-viewer.inverted .pdf-canvas-page {
@@ -2487,14 +2637,22 @@
   }
 
   .pdf-viewer-card {
-    height: 520px;
+    /* Tall enough for the reader toolbar plus a readable page. */
+    height: 78vh;
+    height: 78dvh;
+    min-height: 520px;
     padding: 10px;
+    gap: 10px;
   }
 
   .pdf-toolbar, .pdf-header-bar {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
+  }
+
+  .pdf-select-wrapper, .pdf-selector {
+    flex: none;
   }
 
   .pdf-select, .pdf-dropdown {
