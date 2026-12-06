@@ -2122,9 +2122,9 @@
 
 /* Theme picker
  *
- * Cards carry `data-theme-preview`, which applies that theme's variables to
- * the card itself (see themes.css), so every rule below that reads a theme
- * variable is drawn in the card's own palette, not the active one. */
+ * Only the colour swatches carry `data-theme-preview` (see themes.css), so
+ * they show each theme's own palette while the buttons around them stay in
+ * the active theme. */
 .theme-system-btn {
   display: flex;
   align-items: center;
@@ -2206,103 +2206,41 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   gap: 6px;
-  padding: 8px 8px 10px;
+  padding: 10px 8px 8px;
   border-radius: 12px;
   border: 1px solid var(--border-color);
-  background: var(--bg-main);
-  background-image: var(--bg-wash, none);
+  background: var(--bg-card);
   color: var(--text-primary);
-  text-align: left;
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .theme-option-btn:hover {
   border-color: var(--gold-accent);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px var(--shadow-color);
 }
 
 .theme-option-btn.active {
   border-color: var(--gold-accent);
-  box-shadow: 0 0 0 1px var(--gold-accent), 0 6px 18px var(--shadow-color);
+  box-shadow: 0 0 0 1px var(--gold-accent);
 }
 
-.theme-preview {
-  position: relative;
+/* Colour pattern: four equal blocks (page, ink, accent, second accent). The
+ * span carries `data-theme-preview`, so the variables are that theme's own. */
+.theme-swatch {
   display: flex;
-  gap: 4px;
-  height: 54px;
-  padding: 5px;
-  border-radius: 8px;
-  background: var(--bg-main);
-  border: 1px solid var(--border-color);
+  width: 100%;
+  max-width: 96px;
+  height: 24px;
+  border-radius: 6px;
   overflow: hidden;
+  border: 1px solid var(--border-color);
 }
 
-.theme-preview-side {
-  width: 26%;
-  border-radius: 4px;
-  background: var(--bg-sidebar);
-}
-
-.theme-preview-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px;
-  border-radius: 4px;
-  background: var(--bg-card);
-  box-shadow: 0 1px 3px var(--shadow-color);
-}
-
-.theme-preview-line {
-  height: 3px;
-  width: 70%;
-  border-radius: 2px;
-  background: var(--text-muted);
-  opacity: 0.6;
-}
-
-.theme-preview-line.strong {
-  width: 85%;
-  height: 4px;
-  background: var(--text-primary);
-  opacity: 0.85;
-}
-
-.theme-preview-pill {
-  margin-top: auto;
-  width: 40%;
-  height: 7px;
-  border-radius: 4px;
-  background: var(--gold-accent);
-}
-
-.theme-preview-swatches {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  display: flex;
-  gap: 3px;
-}
-
-.theme-preview-swatches > i {
+.theme-swatch > i {
   display: block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.theme-option-text {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 0 2px;
-  flex-wrap: wrap;
+  flex: 1;
 }
 
 .theme-name {
@@ -2311,13 +2249,6 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   color: var(--text-primary);
-}
-
-.theme-latin {
-  font-size: calc(10.5px * var(--font-scale));
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
 }
 
 .theme-desc {
@@ -2329,8 +2260,8 @@
 
 .theme-check {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 4px;
+  right: 4px;
   display: grid;
   place-items: center;
   width: 18px;
@@ -2708,20 +2639,9 @@
     gap: 8px;
   }
 
-  .theme-desc,
-  .theme-preview-pill {
-    display: none;
-  }
-
-  .theme-latin {
-    white-space: nowrap;
-    font-size: calc(9.5px * var(--font-scale));
-    letter-spacing: 0.04em;
-  }
-
   .theme-check {
-    top: 6px;
-    right: 6px;
+    top: 3px;
+    right: 3px;
     width: 16px;
     height: 16px;
     font-size: 10px;

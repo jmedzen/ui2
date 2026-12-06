@@ -658,8 +658,8 @@ export default function SettingsModal({
                 <h4 className="settings-section-title">🎨 視覺主題</h4>
                 <p className="settings-section-desc">三款淺色、三款深色，皆依長時間閱讀與聆聽調校，文字對比符合 WCAG AA</p>
 
-                {/* Each card carries `data-theme-preview`, so it is painted in
-                    its own palette: the reader sees the theme before choosing it. */}
+                {/* Each swatch carries `data-theme-preview`, so its colours come
+                    from that theme's own palette, not the active one. */}
                 <button
                   type="button"
                   className={`theme-system-btn ${theme === 'system' ? 'active' : ''}`}
@@ -691,30 +691,19 @@ export default function SettingsModal({
                           <button
                             key={preference}
                             type="button"
-                            data-theme-preview={preference}
                             className={`theme-option-btn ${active ? 'active' : ''}`}
                             onClick={() => onSelectTheme(preference)}
                             title={`套用「${meta.name}」主題：${meta.desc}`}
                             aria-pressed={active}
                           >
-                            <span className="theme-preview" aria-hidden="true">
-                              <span className="theme-preview-side" />
-                              <span className="theme-preview-main">
-                                <span className="theme-preview-line strong" />
-                                <span className="theme-preview-line" />
-                                <span className="theme-preview-pill" />
-                              </span>
-                              <span className="theme-preview-swatches">
-                                <i style={{ background: 'var(--gold-accent)' }} />
-                                <i style={{ background: 'var(--jade-accent)' }} />
-                                <i style={{ background: 'var(--purple-accent)' }} />
-                              </span>
+                            {/* A plain colour pattern: page, ink and the two accents. */}
+                            <span className="theme-swatch" data-theme-preview={preference} aria-hidden="true">
+                              <i style={{ background: 'var(--bg-main)' }} />
+                              <i style={{ background: 'var(--text-primary)' }} />
+                              <i style={{ background: 'var(--gold-accent)' }} />
+                              <i style={{ background: 'var(--jade-accent)' }} />
                             </span>
-                            <span className="theme-option-text">
-                              <span className="theme-name">{meta.name}</span>
-                              <span className="theme-latin">{meta.latin}</span>
-                            </span>
-                            <span className="theme-desc">{meta.desc}</span>
+                            <span className="theme-name">{meta.name}</span>
                             {active && <span className="theme-check" aria-hidden="true">✓</span>}
                           </button>
                         );
