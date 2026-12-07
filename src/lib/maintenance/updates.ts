@@ -127,10 +127,33 @@ export function collectRecentUpdates(
   }
 
   const earlier = Array.isArray(previous) ? (previous as unknown[]).filter(isUpdate) : [];
+  const current = new Map<string, JsonObject>();
+  for (const c of after) current.set(`${text(c.id)}\u0000${text(c.name)}`, c);
   // A later finding for the same course and kind on the same day replaces the earlier one.
   const sameDay = new Set(found.map((u) => `${u.course_id}:${u.kind}:${u.at.slice(0, 10)}`));
   const kept = earlier.filter(
-    (u) => !sameDay.has(`${u.course_id}:${u.kind}:${u.at.slice(0, 10)}`) && !(daysBetween(u.at, at) > RECENT_UPDATES_DAYS)
+    (u) =>
+      !sameDay.has(`${u.course_id}:${u.kind}:${u.at.slice(0, 10)}`) &&
+      !(daysBetween(u.at, at) > RECENT_UPDATES_DAYS) &&
+      !isStale(u, current.get(`${u.course_id}\u0000${u.name}`))
   );
-  return [...found, ...kept].slice(0, RECENT_UPDATES_MAX);
+  // Something already listed is not news again: a count or a video that came
+  // and went (upstream and the repair pass disagreeing) would otherwise be
+  // reported every time it comes back.
+  const listed = new Set(kept.map(sameFinding));
+  const fresh = found.filter((u) => !listed.has(sameFinding(u)));
+  return [...fresh, ...kept].slice(0, RECENT_UPDATES_MAX);
+}
+
+/** Identity of a finding across scans: the course, the kind, and for episodes the new total. */
+function sameFinding(u: CatalogUpdate): string {
+  return `${u.course_id}:${u.kind}${u.kind === 'episodes' ? `:${u.total}` : ''}`;
+}
+
+/**
+ * An episodes entry whose course now has fewer episodes than the entry claims
+ * was undone (the repair pass recounted the audio files): it is dropped.
+ */
+function isStale(u: CatalogUpdate, course: JsonObject | undefined): boolean {
+  return u.kind === 'episodes' && course !== undefined && count(course.total_episodes) < u.total;
 }
