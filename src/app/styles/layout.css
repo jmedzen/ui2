@@ -65,10 +65,14 @@
 }
 
 /* Sidebar & Tree Directory */
+/* Width set by dragging the edge handle (--sidebar-width, from storage);
+   capped at 60% of the window so the content pane stays usable. The mobile
+   drawer rules override all three. */
 .sidebar-wrapper {
-  width: 380px;
-  min-width: 340px;
-  max-width: 420px;
+  width: min(var(--sidebar-width, 380px), 60vw);
+  min-width: 260px;
+  max-width: 640px;
+  flex-shrink: 0;
   height: 100%;
   border-right: 1px solid var(--border-color);
   background-color: var(--bg-sidebar);
@@ -690,3 +694,89 @@
 }
 
 /* Global Loading & Error States */
+/* Sidebar resize handle: a zero-width flex item on the sidebar's right edge.
+   The hit area is 12px wide; the visible bar grows from the 1px border to a
+   6px accent bar with a grip on hover, focus and while dragging. */
+.sidebar-resizer {
+  position: relative;
+  flex: 0 0 0;
+  width: 0;
+  z-index: 60;
+  outline: none;
+}
+
+.sidebar-resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -6px;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-resizer-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: transparent;
+  pointer-events: none;
+  transition: left 0.15s ease, width 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sidebar-resizer-line::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 0;
+  border-radius: 2px;
+  background: var(--bg-sidebar);
+  transform: translate(-50%, -50%);
+  transition: height 0.15s ease;
+}
+
+.sidebar-resizer:hover .sidebar-resizer-line,
+.sidebar-resizer:focus-visible .sidebar-resizer-line,
+.sidebar-resizer.is-dragging .sidebar-resizer-line {
+  left: -3px;
+  width: 6px;
+  background: var(--gold-accent);
+  box-shadow: 0 0 8px var(--gold-glow);
+}
+
+.sidebar-resizer:hover .sidebar-resizer-line::after,
+.sidebar-resizer:focus-visible .sidebar-resizer-line::after,
+.sidebar-resizer.is-dragging .sidebar-resizer-line::after {
+  height: 40px;
+  opacity: 0.85;
+}
+
+/* Wider hit area once hovered or dragging, so the grab is forgiving. */
+.sidebar-resizer:hover::before,
+.sidebar-resizer.is-dragging::before {
+  left: -10px;
+  width: 20px;
+}
+
+body.sidebar-resizing,
+body.sidebar-resizing * {
+  cursor: col-resize !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+.layout-wrapper.zen-focus-mode .sidebar-resizer,
+.app-root.is-mobile-screen .sidebar-resizer {
+  display: none;
+}
+
+@media (max-width: 960px), screen and (max-device-width: 960px) {
+  .sidebar-resizer {
+    display: none;
+  }
+}

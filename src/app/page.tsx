@@ -37,6 +37,8 @@ import {
 } from '@/lib/playbackStore';
 import { buildCoursePath, currentCatalogLocation } from '@/lib/catalogUrl';
 import { createStringStore } from '@/lib/stringStore';
+import SidebarResizer from '@/components/SidebarResizer';
+import { SIDEBAR_WIDTH_KEY, DEFAULT_SIDEBAR_WIDTH, parseSidebarWidth, clampSidebarWidth } from '@/lib/sidebarWidth';
 import { pushRecentCourse } from '@/lib/recentCourses';
 import { useServiceWorker } from '@/lib/useServiceWorker';
 import { useOverlayHistory, isOverlayHistoryEntry } from '@/lib/useOverlayHistory';
@@ -80,6 +82,14 @@ const fontSizeStore = createStringStore<number>({
   },
   serialize: (value) =>
     String(Math.min(MAX_FONT_SIZE_PX, Math.max(MIN_FONT_SIZE_PX, Math.round(value))))
+});
+
+/** Desktop sidebar width chosen by dragging its right edge. */
+const sidebarWidthStore = createStringStore<number>({
+  key: SIDEBAR_WIDTH_KEY,
+  fallback: DEFAULT_SIDEBAR_WIDTH,
+  parse: parseSidebarWidth,
+  serialize: (value) => String(clampSidebarWidth(value))
 });
 
 /**
@@ -204,12 +214,23 @@ function MainLayout({
   // A playing video hides the bar, so the space kept for it is released too.
   const hasExpandedPlayer = reservesAudioBarSpace(Boolean(currentTrack), isExpanded, isVideoPlaying);
 
+  const sidebarWidth = useSyncExternalStore(
+    sidebarWidthStore.subscribe,
+    sidebarWidthStore.getSnapshot,
+    sidebarWidthStore.getServerSnapshot
+  );
+  const sidebarRef = useRef<HTMLDivElement | null>(null);
+
   return (
-    <div className={`layout-wrapper ${hasExpandedPlayer ? 'player-expanded' : 'player-collapsed'} ${isZenMode ? 'zen-focus-mode' : ''} ${isMobileViewport ? 'is-mobile-screen' : ''}`}>
+    <div
+      className={`layout-wrapper ${hasExpandedPlayer ? 'player-expanded' : 'player-collapsed'} ${isZenMode ? 'zen-focus-mode' : ''} ${isMobileViewport ? 'is-mobile-screen' : ''}`}
+      style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
+    >
       {/* Left Sidebar Tree Navigation */}
       {/* On phones the closed drawer sits off screen: `inert` keeps Tab and
           screen readers out of it. When it opens, focus moves into it. */}
       <div
+        ref={sidebarRef}
         className={`sidebar-wrapper ${isMobileSidebarOpen ? 'mobile-open' : ''}`}
         id="course-drawer"
         tabIndex={-1}
@@ -228,6 +249,15 @@ function MainLayout({
           onOpenDirectory={onOpenDirectory}
         />
       </div>
+
+      {/* Desktop only: drag the sidebar's right edge to resize it. */}
+      {!isMobileViewport && !isZenMode && (
+        <SidebarResizer
+          width={sidebarWidth}
+          onChange={sidebarWidthStore.set}
+          getSidebar={() => sidebarRef.current}
+        />
+      )}
 
       {/* Mobile Backdrop Overlay */}
       {isMobileSidebarOpen && (
