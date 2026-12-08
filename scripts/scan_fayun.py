@@ -158,6 +158,11 @@ def _is_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _without_upstream_total(course):
+    """A course without the bookkeeping field, so adding it is not logged as an upstream change."""
+    return {k: v for k, v in course.items() if k != "upstream_total"}
+
+
 def coerce_int(value):
     """
     Best-effort int coercion for upstream numerics.
@@ -324,6 +329,7 @@ def run_scan(allow_empty=False):
                     if "video_path" in PATH_OVERRIDES[c_id]:
                         video_p = PATH_OVERRIDES[c_id]["video_path"]
 
+                api_total = coerce_int(item.get("total"))
                 if existing:
                     # Preserve repaired/corrected paths from the existing database.
                     #
@@ -350,11 +356,16 @@ def run_scan(allow_empty=False):
                     # correction. Both sides are coerced: the API returns a string
                     # total for some rows, and max() then raised TypeError and the
                     # whole row was skipped.
-                    api_total = coerce_int(item.get("total"))
+                    #
+                    # The API figure only counts when it grows past what the API
+                    # reported last time (upstream_total): comparing it with the
+                    # stored count undid the healer's audio recount every night.
+                    # A row without the field compares with the stored count, as before.
                     stored_total = coerce_int(existing.get("total_episodes"))
-                    total_episodes = max(stored_total, api_total)
+                    baseline = coerce_int(existing["upstream_total"]) if "upstream_total" in existing else stored_total
+                    total_episodes = max(stored_total, api_total) if api_total > baseline else stored_total
                 else:
-                    total_episodes = coerce_int(item.get("total"))
+                    total_episodes = api_total
 
                 audio_p = normalize_media_path(audio_p)
                 video_p = normalize_media_path(video_p)
@@ -372,6 +383,7 @@ def run_scan(allow_empty=False):
                     "location": item.get("location") or (existing.get("location") if existing else "美國法雲寺禪學院"),
                     "time": item.get("time") or (existing.get("time") if existing else ""),
                     "total_episodes": total_episodes,
+                    "upstream_total": api_total,
                     "audio_path": audio_p,
                     "video_path": video_p,
                     "lecture_path": lecture_p,
@@ -383,7 +395,7 @@ def run_scan(allow_empty=False):
                 if not existing:
                     new_items_count += 1
                     log_message(f"🆕 [新增媒體] ID: {c_id} | 完整名稱: '{c_name}' | 分類: {main_title} ➔ {sub_title} ➔ {topic_title} | 音訊路徑: {course_obj.get('audio_path')} | 影音路徑: {course_obj.get('video_path')} | 講義路徑: {course_obj.get('lecture_path')}")
-                elif existing != course_obj:
+                elif _without_upstream_total(existing) != _without_upstream_total(course_obj):
                     updated_items_count += 1
                     log_message(f"🔄 [更新同步] ID: {c_id} | 完整名稱: '{c_name}' | 分類: {main_title} ➔ {sub_title} ➔ {topic_title} | 音訊路徑: {course_obj.get('audio_path')} | 集數: {course_obj.get('total_episodes')}")
 

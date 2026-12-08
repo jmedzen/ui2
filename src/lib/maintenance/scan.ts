@@ -111,6 +111,13 @@ function normalizeId(raw: unknown): number | string {
   return text;
 }
 
+/** A course without the bookkeeping field, so adding it is not logged as an upstream change. */
+function withoutUpstreamTotal(course: JsonObject): JsonObject {
+  const rest = { ...course };
+  delete rest.upstream_total;
+  return rest;
+}
+
 /** Python `str(x)` for an already-normalised id or a stored one. */
 const idKey = (id: unknown) => pyStr(id);
 
@@ -204,6 +211,7 @@ export function mergeScan(
           if ('video_path' in override) videoP = override.video_path;
         }
 
+        const upstreamTotal = coerceInt(item.total);
         let totalEpisodes: number;
         if (existing) {
           const ov = override ?? {};
@@ -213,9 +221,18 @@ export function mergeScan(
             videoP = existing.video_path;
           }
           if (truthy(existing.pdfs)) cPdfs = existing.pdfs!;
-          totalEpisodes = Math.max(coerceInt(existing.total_episodes), coerceInt(item.total));
+          // Upstream's `total` is only trusted when it grows past the figure
+          // it reported last time (`upstream_total`). Comparing it with the
+          // stored count instead undid every downward correction by the
+          // repair pass (audio recount) each night, and the home page's
+          // 「最近更新」 reported the same "new episode" every day.
+          // A row from before this field existed compares with the stored
+          // count, as before.
+          const stored = coerceInt(existing.total_episodes);
+          const baseline = 'upstream_total' in existing ? coerceInt(existing.upstream_total) : stored;
+          totalEpisodes = upstreamTotal > baseline ? Math.max(stored, upstreamTotal) : stored;
         } else {
-          totalEpisodes = coerceInt(item.total);
+          totalEpisodes = upstreamTotal;
         }
 
         const courseObj: JsonObject = {
@@ -230,6 +247,7 @@ export function mergeScan(
           location: or(item.location, existing ? (existing.location ?? null) : '美國法雲寺禪學院'),
           time: or(item.time, existing ? (existing.time ?? null) : ''),
           total_episodes: totalEpisodes,
+          upstream_total: upstreamTotal,
           audio_path: normalizeMediaPath(audioP),
           video_path: normalizeMediaPath(videoP),
           lecture_path: normalizeMediaPath(lectureP),
@@ -243,7 +261,7 @@ export function mergeScan(
           log(
             `🆕 [新增媒體] ID: ${pyStr(cId)} | 完整名稱: '${pyStr(cName)}' | 分類: ${pyStr(mainTitle)} ➔ ${pyStr(subTitle)} ➔ ${pyStr(topicTitle)} | 音訊路徑: ${pyStr(courseObj.audio_path)} | 影音路徑: ${pyStr(courseObj.video_path)} | 講義路徑: ${pyStr(courseObj.lecture_path)}`
           );
-        } else if (!pyEqual(existing, courseObj)) {
+        } else if (!pyEqual(withoutUpstreamTotal(existing), withoutUpstreamTotal(courseObj))) {
           updatedCount += 1;
           log(
             `🔄 [更新同步] ID: ${pyStr(cId)} | 完整名稱: '${pyStr(cName)}' | 分類: ${pyStr(mainTitle)} ➔ ${pyStr(subTitle)} ➔ ${pyStr(topicTitle)} | 音訊路徑: ${pyStr(courseObj.audio_path)} | 集數: ${courseObj.total_episodes}`

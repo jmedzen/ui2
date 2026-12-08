@@ -70,3 +70,40 @@ test('the home page reads and summarizes the header list', () => {
   assert.match(summarizeUpdate(more, null), /^新增 2 講，目前共 6 講。/);
   assert.deepStrictEqual(parseCatalogNews(null), { scannedAt: '', updates: [] });
 });
+
+test('a finding already listed is not reported again, and one the repair pass undid is dropped', () => {
+  // 2026-12-07 and -08 on the live site: upstream says 2 episodes, the audio folder holds 1.
+  const day1 = collectRecentUpdates([course(23, '學禪者應具五法', { total_episodes: 1 })], [course(23, '學禪者應具五法', { total_episodes: 2 })], '2026-12-07 04:01:12', []);
+  assert.strictEqual(day1.length, 1);
+  const day2 = collectRecentUpdates([course(23, '學禪者應具五法', { total_episodes: 1 })], [course(23, '學禪者應具五法', { total_episodes: 2 })], '2026-12-08 04:01:12', day1);
+  assert.deepStrictEqual(day2.map((u) => u.at), ['2026-12-07 04:01:12'], 'the same total is not news twice');
+  const fixed = collectRecentUpdates([course(23, '學禪者應具五法', { total_episodes: 1 })], [course(23, '學禪者應具五法', { total_episodes: 1 })], '2026-12-09 04:01:12', [...day1, ...day1]);
+  assert.deepStrictEqual(fixed, [], 'entries claiming more episodes than the course has are dropped');
+
+  const vid = collectRecentUpdates([course(2, '乙')], [course(2, '乙', { video_path: '/v' })], '2026-12-07 04:00:00', []);
+  assert.deepStrictEqual(collectRecentUpdates([course(2, '乙')], [course(2, '乙', { video_path: '/v' })], '2026-12-08 04:00:00', vid), vid);
+});
+
+test('the scan no longer undoes the repair pass\'s episode recount every night', async () => {
+  const { MENU_TARGETS, mergeScan } = await import('@/lib/maintenance/scan');
+  const [main, sub] = MENU_TARGETS[0];
+  const row = (extra: JsonObject): JsonObject => ({
+    id: 23, name: '學禪者應具五法', main_menu: main, sub_menu: sub, topic: 'chan', total_episodes: 1,
+    audio_path: '/media/a/audio', video_path: null, pdfs: [], ...extra
+  });
+  const fetchedWith = (total: number) =>
+    MENU_TARGETS.map((_, i) => (i === 0 ? { items: [{ id: 23, name: '學禪者應具五法', topic: 'chan', total }] } : { items: [] }));
+  const scan = (existing: JsonObject, total: number) =>
+    (mergeScan({ courses: [existing] }, fetchedWith(total), { now: 'NOW', log: () => {} }).db!.courses as JsonObject[])[0];
+
+  // A row from before `upstream_total` existed compares with the stored count, as before.
+  const first = scan(row({}), 2);
+  assert.strictEqual(first.total_episodes, 2);
+  assert.strictEqual(first.upstream_total, 2);
+  // The repair pass recounts 1 audio file; the next night's scan keeps that.
+  assert.strictEqual(scan({ ...first, total_episodes: 1 }, 2).total_episodes, 1);
+  // Upstream unchanged: the stored (recounted) figure stands.
+  assert.strictEqual(scan(row({ upstream_total: 2 }), 2).total_episodes, 1);
+  // Upstream really grows: it is taken.
+  assert.strictEqual(scan(row({ upstream_total: 2 }), 3).total_episodes, 3);
+});
