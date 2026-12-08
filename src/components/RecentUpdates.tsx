@@ -41,13 +41,10 @@ export default function RecentUpdates({ news, courses, onSelectCourse }: RecentU
   return (
     <section className="home-updates-section" aria-labelledby="home-updates-title">
       <div className="section-header section-header-row">
-        <div>
-          <h2 className="section-title" id="home-updates-title">
-            🆕 最近更新
-          </h2>
-          <span className="section-subtitle">每天 04:00（台北時間）比對法雲資訊網，新上架的影音會列在這裡</span>
-        </div>
-        {news.scannedAt && <span className="home-updates-scanned">最近比對：{scanLabel(news.scannedAt)}</span>}
+        <h2 className="section-title" id="home-updates-title">
+          🆕 最近更新
+        </h2>
+        {news.scannedAt && <span className="home-updates-scanned">最近刷新：{scanLabel(news.scannedAt)}</span>}
       </div>
 
       {rows.length === 0 ? (
