@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { Readable, Transform } from 'stream';
 import { fetchUpstream } from './upstream';
+import { mediaCacheFileName, mediaCacheKey } from './proxyTarget';
 
 /** The value we already warned about, so a rejected setting is logged once, not per request. */
 let warnedIgnoredCacheDir: string | null = null;
@@ -156,7 +157,7 @@ export function getCacheStats(): CacheStats {
 }
 
 export function getCacheKey(targetUrlOrPath: string): string {
-  return crypto.createHash('md5').update(targetUrlOrPath).digest('hex');
+  return mediaCacheKey(targetUrlOrPath);
 }
 
 /**
@@ -169,10 +170,8 @@ export function getCacheKey(targetUrlOrPath: string): string {
 const CACHE_FILENAME_RE = /^[0-9a-f]{32}\.[a-zA-Z0-9]+$/;
 
 export function getCacheFilePath(targetUrlOrPath: string, ext: string): string {
-  const hash = getCacheKey(targetUrlOrPath);
-  const rawExt = (ext || '').split('?')[0].replace(/^\./, '');
-  const cleanExt = rawExt && /^[a-zA-Z0-9]+$/.test(rawExt) ? `.${rawExt}` : '.media';
-  return path.join(ensureCacheDir(), `${hash}${cleanExt}`);
+  // Shared with the Worker's fast path, which names R2 keys the same way.
+  return path.join(ensureCacheDir(), mediaCacheFileName(targetUrlOrPath, ext));
 }
 
 export function isCached(filePath: string): boolean {

@@ -86,3 +86,77 @@ export async function readCatalogGeneratedAt(db: D1Database | null = workersDb()
   const header = await readCatalogHeader(db);
   return typeof header.generated_at === 'string' ? header.generated_at : null;
 }
+
+const CATALOG_REVALIDATE = 'no-cache, must-revalidate';
+
+interface CatalogCache {
+  match(request: string): Promise<Response | undefined>;
+  put(request: string, response: Response): Promise<void>;
+}
+
+function catalogResponse(body: BodyInit, etag: string): Response {
+  return new Response(body, {
+    status: 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ETag: etag, 'Cache-Control': CATALOG_REVALIDATE }
+  });
+}
+
+function jsonError(error: string, status: number): Response {
+  return new Response(JSON.stringify({ error }), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+/**
+ * GET /api/courses on the Workers build. Called by the Worker's fast path
+ * (before OpenNext) and by the Next route as a fallback.
+ *
+ * The version row is read first so a revalidation that still matches answers
+ * 304 without loading 684 rows.
+ *
+ * Audit S4: every full load read all ~684 course rows, so about 7,300 loads
+ * used up the Free plan's 5 million daily D1 row reads. The assembled catalog
+ * is kept in this data centre's Cache API under its version, so a load costs
+ * one version-row read plus one cache lookup; a new scan publishes a new
+ * version and therefore a new key.
+ *
+ * CPU (Free plan, 10 ms): a cache hit hands the cached body (~900 KB) to the
+ * response as is, so it is piped natively and never copied through JavaScript.
+ */
+export async function serveCatalog(request: Request, db: D1Database, cache: CatalogCache | null): Promise<Response> {
+  const clientEtag = request.headers.get('if-none-match');
+  const version = await readCatalogVersion(db);
+  if (clientEtag && version && catalogEtag(version) === clientEtag) {
+    return new Response(null, { status: 304, headers: { ETag: clientEtag, 'Cache-Control': CATALOG_REVALIDATE } });
+  }
+
+  const cacheKey = version ? `https://catalog.cache.internal/api/courses?v=${encodeURIComponent(version)}` : null;
+  if (cache && cacheKey) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit?.body) return catalogResponse(hit.body, catalogEtag(version!));
+    } catch {
+      /* A cache failure only costs the D1 read below. */
+    }
+  }
+
+  const result = await readWorkersCatalog(db);
+  if (!result.ok) return jsonError('Database file not found', 404);
+  if (cache && cacheKey && catalogEtag(version!) === result.catalog.etag) {
+    try {
+      await cache.put(
+        cacheKey,
+        new Response(result.catalog.json, {
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' }
+        })
+      );
+    } catch {
+      /* Not cached this time; the next load tries again. */
+    }
+  }
+  return catalogResponse(result.catalog.json, result.catalog.etag);
+}
+
+/** workerd's per-data-centre cache (Free plan, custom domain), or null elsewhere. */
+export function defaultEdgeCache(): CatalogCache | null {
+  const storage = (globalThis as { caches?: { default?: CatalogCache } }).caches;
+  return storage?.default ?? null;
+}

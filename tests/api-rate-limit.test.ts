@@ -93,7 +93,9 @@ test('S4: a failing cache never fails the request', async () => {
 test('S4: the Worker entry applies the limit before the app', () => {
   const src = fs.readFileSync('worker.ts', 'utf-8');
   assert.match(src, /const limited = await apiRateLimit\(request\);/);
-  assert.match(src, /return limited \?\? openNextFetch\(request, \.\.\.rest\);/);
+  // The limit answers first; the fast paths and OpenNext only run after it.
+  assert.match(src, /if \(limited\) return limited;/);
+  assert.ok(src.indexOf('if (limited) return limited;') < src.indexOf('workersFastPath(request'));
 });
 
 test('S4: sync also stops at 40 an hour per IP, even when spread out', async () => {

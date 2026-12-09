@@ -237,6 +237,20 @@ if (tabCourseId !== course.id) {
 `/api/list-files` 對遠端目錄查詢做伺服器端 LRU 快取，重複造訪課程可 0ms 回應。
 這是三個 hook 的資料來源。
 
+### Workers 快速路徑（免費方案 CPU 10 ms）
+
+在 Cloudflare Workers 上，經過 OpenNext 的回應會被逐塊從 Next 的 Node 式回應
+複製到 JavaScript 的 ReadableStream，CPU 隨檔案大小增加。所以 `worker.ts` 在
+OpenNext 之前先交給 `src/lib/workersFastPath.ts` 處理三條熱門路徑：
+
+- `GET /api/proxy`（播放、`status`、`probe`）：R2 物件或上游回應原封不動交給
+  `new Response(body)`，由 workerd 原生串流，不經 JavaScript。
+- `GET /api/courses`：版本列 + Cache API；命中時把快取本體直接回傳。
+- `POST /api/list-files`：改用資料中心共用的 Cache API（取代每個 isolate 自己的 LRU）。
+
+驗證、標頭與快取鍵共用 `src/lib/proxyTarget.ts`、`workersCatalog.serveCatalog`，
+與 Next 路由一致；Next 路由仍保留作為後備與 Docker 版。其他路徑一律回傳 null，照舊交給 OpenNext。
+
 ### 任務與鎖
 
 掃描與修復是長時間任務，`lib/serverTasks.ts`（1,027 行）以 `data/logs/scan.lock`

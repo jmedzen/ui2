@@ -15,6 +15,7 @@ import { readDailyConfig } from './src/lib/dailySchedule';
 import { dailyTick } from './src/lib/maintenance/daily';
 import { isActiveDocumentType, upstreamRequestHeaders } from './src/lib/proxyPolicy';
 import { drainFillQueue, mediaCacheFromEnv, reconcileMedia } from './src/lib/workersMediaCache';
+import { workersFastPath, type FastPathContext } from './src/lib/workersFastPath';
 import type { WorkersEnv } from './src/lib/platform';
 
 interface ScheduledController {
@@ -25,10 +26,15 @@ interface ScheduledController {
 const openNextFetch = (openNext as { fetch: (request: Request, ...rest: unknown[]) => Promise<Response> }).fetch;
 
 const worker = {
-  /** Per-IP limit on /api/* before the app runs (audit S4; see apiRateLimit.ts). */
-  async fetch(request: Request, ...rest: unknown[]): Promise<Response> {
+  /** Per-IP limit on /api/* before the app runs (audit S4; see apiRateLimit.ts), then the fast paths. */
+  async fetch(request: Request, env: WorkersEnv, ctx: FastPathContext, ...rest: unknown[]): Promise<Response> {
     const limited = await apiRateLimit(request);
-    return limited ?? openNextFetch(request, ...rest);
+    if (limited) return limited;
+    // Media, catalog and directory listings skip OpenNext, which would copy
+    // every byte through JavaScript against the Free plan's 10 ms CPU budget
+    // (src/lib/workersFastPath.ts). Anything else returns null and goes on.
+    const fast = await workersFastPath(request, env, ctx);
+    return fast ?? openNextFetch(request, env, ctx, ...rest);
   },
 
   async scheduled(controller: ScheduledController, env: WorkersEnv): Promise<void> {
