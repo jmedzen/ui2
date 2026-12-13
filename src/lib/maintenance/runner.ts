@@ -1,5 +1,6 @@
 import type { D1Database } from '../platform';
 import { createFayunNet, type FayunNet, type ListResult, type VerifyResult } from './fayun';
+import { assignMcpIds, readCatalogSource, type CatalogSource } from './fayunMcp';
 import { verifyAndHealCourse } from './heal';
 import { isObject, nowStamp, pyStr, type Json, type JsonObject } from './py';
 import { MENU_TARGETS, mergeScan, type CategoryFetch } from './scan';
@@ -308,6 +309,14 @@ async function scanStep(ctx: StepContext, budget: Budget) {
   const state = JSON.parse(run.state) as JsonObject;
   let cursor = run.cursor;
 
+  // The catalog source is fixed when the run starts, so a switch in the admin
+  // panel never mixes the two within one run.
+  if (state.source !== 'crawler' && state.source !== 'mcp') {
+    state.source = await readCatalogSource(db);
+    ctx.log(`📡 目錄來源：${state.source === 'mcp' ? 'fayun.org MCP（browse_by_section）' : '爬蟲（dbaccess.php）'}`);
+  }
+  const source = state.source as CatalogSource;
+
   // Phase 1: one request per category.
   const writes = [];
   while (cursor < MENU_TARGETS.length) {
@@ -319,7 +328,7 @@ async function scanStep(ctx: StepContext, budget: Budget) {
     const [main, sub] = MENU_TARGETS[cursor];
     let outcome: CategoryFetch;
     try {
-      outcome = { items: await net.categoryMedia(main, sub) };
+      outcome = { items: await net.categoryMedia(main, sub, source) };
     } catch (error) {
       outcome = { error: error instanceof Error ? error.message : String(error) };
     }
@@ -344,6 +353,22 @@ async function scanStep(ctx: StepContext, budget: Budget) {
   const rows = await db.prepare('SELECT id, position, data FROM courses ORDER BY position').all<{ id: number; position: number; data: string }>();
   const existingDb: JsonObject = { ...header, courses: rows.results.map((r) => JSON.parse(r.data) as Json) };
   ctx.log(`ℹ️ 已載入課程資料庫（來源：d1，共 ${rows.results.length} 筆）`);
+
+  // MCP rows carry no IDs: take them from the catalog rows they describe.
+  // Unmatched rows (courses new upstream) are left for the crawler.
+  if (source === 'mcp') {
+    const existing = (existingDb.courses as Json[]).filter(isObject);
+    const unmatched: string[] = [];
+    for (const outcome of fetched) {
+      if (!('items' in outcome)) continue;
+      const assigned = assignMcpIds(outcome.items, existing);
+      outcome.items = assigned.items;
+      unmatched.push(...assigned.unmatched);
+    }
+    if (unmatched.length > 0) {
+      ctx.log(`⚠️ MCP 沒有課程 ID，${unmatched.length} 門無法對應到現有課程，本次略過（新課程請改用爬蟲同步）：${unmatched.slice(0, 10).join('、')}${unmatched.length > 10 ? '…' : ''}`);
+    }
+  }
 
   const merged = mergeScan(existingDb, fetched, { now: nowStamp(now), log: ctx.log });
   if (!merged.db) return { cursor, state, finished: { ok: false, extra: { result: merged.result as unknown as Json } } };

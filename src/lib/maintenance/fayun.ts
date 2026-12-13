@@ -1,3 +1,4 @@
+import { mcpBrowse, parseMcpMedia, type CatalogSource } from './fayunMcp';
 import { type Json } from './py';
 
 /**
@@ -19,7 +20,8 @@ export type ListResult = Json[] | { [key: string]: Json } | null | Json;
 export type VerifyResult = [boolean, string];
 
 export interface FayunNet {
-  categoryMedia(mainMenu: string, subMenu: string): Promise<Json>;
+  /** One category's courses; `source` 'mcp' asks fayun.org's MCP server instead of dbaccess.php. */
+  categoryMedia(mainMenu: string, subMenu: string, source?: CatalogSource): Promise<Json>;
   list(src: string): Promise<ListResult>;
   verify(url: string): Promise<VerifyResult>;
 }
@@ -126,6 +128,12 @@ async function categoryMedia(mainMenu: string, subMenu: string, t: Clamp = same)
   return [];
 }
 
+/** The same rows from the MCP server: no IDs (see fayunMcp.ts, assignMcpIds). */
+async function mcpCategoryMedia(mainMenu: string, subMenu: string, t: Clamp = same): Promise<Json> {
+  const { text } = await mcpBrowse(mainMenu, subMenu, t(30_000));
+  return parseMcpMedia(text, mainMenu, subMenu);
+}
+
 /** query_remote_list. */
 async function list(src: string, t: Clamp = same): Promise<ListResult> {
   if (!src) return null;
@@ -173,7 +181,7 @@ export const liveFayunNet: FayunNet = createFayunNet();
 export function createFayunNet(hardDeadline = Infinity, minMs = 1_000): FayunNet {
   const t: Clamp = (ms) => Math.max(minMs, Math.min(ms, hardDeadline - Date.now()));
   return {
-    categoryMedia: (main, sub) => categoryMedia(main, sub, t),
+    categoryMedia: (main, sub, source) => (source === 'mcp' ? mcpCategoryMedia(main, sub, t) : categoryMedia(main, sub, t)),
     list: (src) => list(src, t),
     verify: (url) => verify(url, t)
   };
