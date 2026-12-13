@@ -10,6 +10,7 @@ import {
 import SiteUrlPanel from './SiteUrlPanel';
 import LearningDataPanel from './LearningDataPanel';
 import UsageStatsPanel from './UsageStatsPanel';
+import CatalogSourcePanel from './CatalogSourcePanel';
 import SyncPanel from './SyncPanel';
 import packageInfo from '../../package.json';
 
@@ -900,6 +901,7 @@ export default function SettingsModal({
                       onNotice={setLocalNotice}
                     />
                     <UsageStatsPanel fetcher={adminFetchJson} />
+                    <CatalogSourcePanel fetcher={adminFetchJson} onNotice={setLocalNotice} />
                   </>
                 ) : (
                   <div className="admin-login-form">
