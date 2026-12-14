@@ -298,6 +298,9 @@ function MainLayout({
             series={seriesPlacementFor(seriesIndex, selectedCourse.id)}
             onOpenCourse={handleSelectCourse}
             onStartCourse={onStartCourse}
+            courses={courses}
+            catalogNews={catalogNews}
+            onOpenDirectory={onOpenDirectory}
           />
         ) : selectedDir ? (
           <DirectoryView

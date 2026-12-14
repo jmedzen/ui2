@@ -3697,35 +3697,6 @@
   transform: translateX(4px);
 }
 
-/* Home Footer Disclaimer */
-.home-footer-disclaimer {
-  text-align: center;
-  padding: 28px 20px 10px;
-  border-top: 1px solid var(--border-color);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.footer-zen-divider {
-  /* Decorative divider glyph, not text. */
-  font-size: 14px;
-  color: var(--gold-accent);
-  letter-spacing: 4px;
-  opacity: 0.8;
-}
-
-.footer-line {
-  font-size: calc(12px * var(--font-scale));
-  color: var(--text-secondary);
-  line-height: 1.6;
-}
-
-.footer-subline {
-  font-size: calc(11px * var(--font-scale));
-  color: var(--text-muted);
-}
-
 /* Responsive Overrides for Home Portal */
 @media (max-width: 960px) {
   .home-portal-pane {

@@ -34,6 +34,9 @@ import PdfViewer from './PdfViewer';
 import ListErrorState from './ListErrorState';
 import AudioTab from './AudioTab';
 import NotesTab from './NotesTab';
+import CourseFooter from './CourseFooter';
+import type { DirKey, DirMediaFilter } from '@/lib/catalogDirectory';
+import type { CatalogNews } from '@/lib/recentUpdates';
 import { getNotesServerSnapshot, getNotesSnapshot, subscribeNotes } from '@/lib/studyNotes';
 
 interface CourseDetailProps {
@@ -68,6 +71,12 @@ interface CourseDetailProps {
   onOpenCourse?: (course: CourseItem) => void;
   /** Opens another course and starts its first episode. */
   onStartCourse?: (course: CourseItem) => void;
+  /** The whole catalog, for the footer's related courses and categories. */
+  courses?: readonly CourseItem[];
+  /** 「最近更新」 for the footer. */
+  catalogNews?: CatalogNews | null;
+  /** Opens a directory page (footer links). */
+  onOpenDirectory?: (dir: DirKey, filter: DirMediaFilter) => void;
 }
 
 /**
@@ -166,7 +175,10 @@ export default function CourseDetail({
   onFocusEpisodeConsumed,
   series,
   onOpenCourse,
-  onStartCourse
+  onStartCourse,
+  courses,
+  catalogNews,
+  onOpenDirectory
 }: CourseDetailProps) {
   const { currentTrack, isPlaying, playTrack, togglePlay, seekTo, recordCompleted } = useAudio();
 
@@ -1366,6 +1378,34 @@ export default function CourseDetail({
           )}
         </div>
       </div>
+
+      {/* Footer: the next step, related lectures and ways to keep studying. */}
+      {!isZenMode && courses && courses.length > 0 && (
+        <CourseFooter
+          course={course}
+          courses={courses}
+          series={series ?? null}
+          summary={!isLoadingAudio && !audioError && courseSummary.total > 0 ? courseSummary : null}
+          noteCount={noteCount}
+          catalogNews={catalogNews ?? null}
+          isFavorite={Boolean(isFavorite)}
+          onToggleFavorite={onToggleFavorite}
+          onContinue={() => {
+            if (courseSummary.next) startEpisode(courseSummary.next.index, courseSummary.next.position);
+          }}
+          onReview={() => startEpisode(audioTracks[0]?.index ?? 0, 0)}
+          onOpenNotes={() => {
+            handleTabClick('notes');
+            requestAnimationFrame(() =>
+              document.querySelector('.content-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            );
+          }}
+          onOpenCourse={onOpenCourse}
+          onStartCourse={onStartCourse}
+          onOpenDirectory={onOpenDirectory}
+          onGoHome={onGoHome}
+        />
+      )}
     </div>
   );
 }
