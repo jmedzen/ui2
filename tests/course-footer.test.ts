@@ -76,3 +76,20 @@ test('course footer uses no server data (no fetch, no D1)', () => {
   assert.ok(!/\bfetch\(|\/api\//.test(src), 'the footer must be built from data already in the browser');
   assert.ok(!/from '@\/lib\/site'/.test(src), 'client code must not import node:fs via lib/site');
 });
+
+test('related sites: the three sister sites, opened safely in a new tab', async () => {
+  const { RELATED_SITES } = await import('../src/lib/relatedSites');
+  assert.deepStrictEqual(
+    RELATED_SITES.map((s) => [s.name, s.url]),
+    [
+      ['大覺精舍', 'https://www.mahabodhi.co'],
+      ['大覺藏集', 'https://mbt.mahabodhi.co'],
+      ['行動聽課', 'https://miuking.mahabodhi.co']
+    ]
+  );
+  const src = fs.readFileSync(path.join(process.cwd(), 'src/components/SiteColophon.tsx'), 'utf-8');
+  assert.match(src, /target="_blank" rel="noopener noreferrer"/);
+  for (const file of ['src/components/CourseFooter.tsx', 'src/components/HomePortal.tsx']) {
+    assert.match(fs.readFileSync(path.join(process.cwd(), file), 'utf-8'), /<SiteColophon/, `${file} shows the site footer`);
+  }
+});

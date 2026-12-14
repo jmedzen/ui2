@@ -21,7 +21,7 @@ import {
   topicLabelOf
 } from '@/lib/courseFooter';
 import { KIND_LABEL, liveCourseFor, updateDate, type CatalogNews } from '@/lib/recentUpdates';
-import { SITE_NAME, SITE_SUBTITLE } from '@/lib/siteName';
+import SiteColophon from './SiteColophon';
 import { trackEvent } from '@/lib/usageStats';
 import type { SeriesPlacement } from './CourseDetail';
 import packageInfo from '../../package.json';
@@ -58,15 +58,6 @@ function inPlace(handler: (() => void) | undefined) {
     e.preventDefault();
     handler();
   };
-}
-
-function scrollToTop() {
-  const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const behavior: ScrollBehavior = smooth ? 'smooth' : 'auto';
-  window.scrollTo({ top: 0, behavior });
-  document.querySelector('.main-content-wrapper')?.scrollTo({ top: 0, behavior });
-  // Focus the title so keyboard and screen-reader users land at the top too.
-  window.setTimeout(() => document.getElementById('course-title')?.focus({ preventScroll: true }), smooth ? 400 : 0);
 }
 
 /** Thin ring with the course's listened share in the middle. */
@@ -457,31 +448,28 @@ export default function CourseFooter({
       </div>
 
       {/* 4. Colophon */}
-      <div className="cf-colophon">
-        <button type="button" className="cf-top" onClick={scrollToTop}>
-          <span aria-hidden="true">↑</span> 回到頂端
-        </button>
-        <div className="cf-brand">
-          <span className="cf-brand-name">{SITE_NAME}</span>
-          <span className="cf-brand-sub">{SITE_SUBTITLE}</span>
-        </div>
-        <nav className="cf-links" aria-label="網站">
-          {onGoHome && (
-            <a href={HOME_PATH} onClick={inPlace(onGoHome)}>
-              首頁
+      <SiteColophon
+        topFocusId="course-title"
+        links={
+          <>
+            {onGoHome && (
+              <a href={HOME_PATH} onClick={inPlace(onGoHome)}>
+                首頁
+              </a>
+            )}
+            <a href={buildDirPath(topicDir)} onClick={inPlace(openDir(topicDir))}>
+              本課分類
             </a>
-          )}
-          <a href={buildDirPath(topicDir)} onClick={inPlace(openDir(topicDir))}>
-            本課分類
-          </a>
-          <a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer">
-            法雲資訊網 ↗
-          </a>
-        </nav>
-        <p className="cf-fine">
+            <a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer">
+              法雲資訊網 ↗
+            </a>
+          </>
+        }
+      >
+        <p className="sc-fine">
           典藏 {courses.length} 部講記 · 講記著作權屬法雲資訊網及相關著作權人 · v{packageInfo.version}
         </p>
-      </div>
+      </SiteColophon>
     </footer>
   );
 }

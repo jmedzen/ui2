@@ -24,6 +24,8 @@ import MyLearning from './MyLearning';
 import LearningPaths from './LearningPaths';
 import RecentUpdates from './RecentUpdates';
 import type { CatalogNews } from '@/lib/recentUpdates';
+import SiteColophon from './SiteColophon';
+import packageInfo from '../../package.json';
 
 /** How many matches the home page search lists before pointing to the tree. */
 const HOME_SEARCH_LIMIT = 8;
@@ -672,16 +674,14 @@ export default function HomePortal({
       )}
 
 
-      {/* Zen Footer Copyright Disclaimer */}
-      <footer className="home-footer-disclaimer">
-        <div className="footer-zen-divider">🌸 ☸ 🌸</div>
-        <p className="footer-line">
-          本站所收錄之所有經論講述錄音、MP3 音訊、影音講記檔及 PDF 筆記講義，
-          其智慧財產權與著作權<strong>全權屬於 法雲資訊網 (<a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer" className="copyright-link">fayun.org</a>) 及相關著作權人所有</strong>。
-        </p>
-        <p className="footer-subline">
-          純為非營利弘法與十方學修無償流通 · 願正法久住 · 普利人天
-        </p>
+      {/* Site footer: sister sites and the copyright notice. */}
+      <footer className="home-site-footer">
+        <SiteColophon ornament>
+          <p className="sc-fine">
+            本站所收錄之經論講述錄音、影音講記及 PDF 講義，其智慧財產權與著作權均屬法雲資訊網（<a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer" className="copyright-link">fayun.org</a>）及相關著作權人所有。
+          </p>
+          <p className="sc-fine">純為非營利弘法與十方學修無償流通 · 願正法久住 · 普利人天 · v{packageInfo.version}</p>
+        </SiteColophon>
       </footer>
     </div>
   );

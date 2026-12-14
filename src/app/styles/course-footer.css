@@ -561,17 +561,22 @@ a.cf-list-link:focus-visible .cf-list-name {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 4. Colophon ────────────────────────────────────────────────────── */
-.cf-colophon {
+/* ── 4. Colophon (components/SiteColophon.tsx, also the home page) ──── */
+.site-colophon {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   padding: 10px 0 18px;
   text-align: center;
 }
 
-.cf-top {
+.site-colophon > .cf-ornament {
+  align-self: stretch;
+  margin-bottom: 4px;
+}
+
+.sc-top {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -588,14 +593,14 @@ a.cf-list-link:focus-visible .cf-list-name {
   transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
-.cf-top:hover,
-.cf-top:focus-visible {
+.sc-top:hover,
+.sc-top:focus-visible {
   color: var(--gold-accent);
   border-color: var(--gold-accent);
   transform: translateY(-2px);
 }
 
-.cf-brand {
+.sc-brand {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -603,7 +608,7 @@ a.cf-list-link:focus-visible .cf-list-name {
   margin-top: 6px;
 }
 
-.cf-brand-name {
+.sc-brand-name {
   font-family: var(--font-serif);
   font-size: calc(22px * var(--font-scale));
   font-weight: 700;
@@ -612,20 +617,110 @@ a.cf-list-link:focus-visible .cf-list-name {
   color: var(--text-primary);
 }
 
-.cf-brand-sub {
+.sc-brand-sub {
   font-size: calc(12.5px * var(--font-scale));
   letter-spacing: 0.24em;
   color: var(--text-muted);
 }
 
-.cf-links {
+/* Sister sites: three quiet tiles in a hairline frame. */
+.sc-sites {
+  width: 100%;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.sc-sites-label {
+  font-size: calc(11px * var(--font-scale));
+  font-weight: 600;
+  letter-spacing: 0.4em;
+  margin-right: -0.4em;
+  color: var(--gold-accent);
+}
+
+.sc-sites ul {
+  list-style: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-card) 70%, transparent);
+  overflow: hidden;
+}
+
+.sc-sites li + li {
+  border-left: 1px solid var(--border-color);
+}
+
+.sc-sites a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 14px 10px 13px;
+  min-height: 44px;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.sc-site-name {
+  font-family: var(--font-serif);
+  font-size: calc(15px * var(--font-scale));
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-primary);
+  transition: color 0.2s ease;
+}
+
+.sc-site-arrow {
+  font-family: var(--font-sans);
+  font-size: 0.7em;
+  font-weight: 600;
+  margin-left: 3px;
+  color: var(--text-muted);
+  transition: color 0.2s ease, transform 0.2s ease;
+  display: inline-block;
+}
+
+.sc-site-host {
+  font-size: calc(11.5px * var(--font-scale));
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-sites a:hover,
+.sc-sites a:focus-visible {
+  background: var(--gold-glow);
+}
+
+.sc-sites a:hover .sc-site-name,
+.sc-sites a:focus-visible .sc-site-name,
+.sc-sites a:hover .sc-site-arrow,
+.sc-sites a:focus-visible .sc-site-arrow {
+  color: var(--gold-accent);
+}
+
+.sc-sites a:hover .sc-site-arrow {
+  transform: translate(1px, -1px);
+}
+
+.sc-links {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 4px 0;
 }
 
-.cf-links a {
+.sc-links a {
   font-size: calc(13px * var(--font-scale));
   color: var(--text-secondary);
   text-decoration: none;
@@ -633,25 +728,35 @@ a.cf-list-link:focus-visible .cf-list-name {
   transition: color 0.2s ease;
 }
 
-.cf-links a + a {
+.sc-links a + a {
   border-left: 1px solid var(--border-color);
 }
 
-.cf-links a:hover,
-.cf-links a:focus-visible {
+.sc-links a:hover,
+.sc-links a:focus-visible {
   color: var(--gold-accent);
 }
 
-.cf-fine {
+.sc-fine {
   font-size: calc(11.5px * var(--font-scale));
   line-height: 1.8;
   color: var(--text-muted);
-  max-width: 560px;
+  max-width: 600px;
+}
+
+.sc-fine + .sc-fine {
+  margin-top: -10px;
+}
+
+.home-site-footer {
+  margin-top: 12px;
 }
 
 /* ── Focus ring for every link and button in the footer ─────────────── */
 .course-footer a:focus-visible,
-.course-footer button:focus-visible {
+.course-footer button:focus-visible,
+.site-colophon a:focus-visible,
+.site-colophon button:focus-visible {
   outline: 2px solid var(--gold-accent);
   outline-offset: 3px;
   border-radius: 6px;
@@ -662,7 +767,7 @@ a.cf-list-link:focus-visible .cf-list-name {
 }
 
 .course-footer .cf-btn:focus-visible,
-.course-footer .cf-top:focus-visible {
+.site-colophon .sc-top:focus-visible {
   border-radius: 999px;
 }
 
@@ -762,12 +867,41 @@ a.cf-list-link:focus-visible .cf-list-name {
     align-items: center;
   }
 
-  .cf-brand-name {
+  .sc-brand-name {
     font-size: calc(20px * var(--font-scale));
+  }
+
+  /* Phone: one row per site, name left and address right. */
+  .sc-sites ul {
+    grid-template-columns: 1fr;
+  }
+
+  .sc-sites li + li {
+    border-left: none;
+    border-top: 1px solid var(--border-color);
+  }
+
+  .sc-sites a {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 13px 18px;
+  }
+
+  .sc-site-name {
+    font-size: calc(15px * var(--font-scale));
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+
+  .sc-site-host {
+    font-size: calc(12px * var(--font-scale));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .site-colophon *,
   .course-footer *,
   .course-footer *::before,
   .course-footer *::after {
