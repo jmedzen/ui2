@@ -1,0 +1,776 @@
+/* ------------------------------------------------------------------ *
+ * Course page footer (components/CourseFooter.tsx)
+ *
+ * A quiet colophon in the manner of a printed sutra's last page: a hairline
+ * with a seal, the one next step, related lectures, three columns of ways to
+ * keep studying, and the site's name. Only theme variables are used, so all
+ * six themes (and the contrast test) cover it without extra rules.
+ * ------------------------------------------------------------------ */
+
+.course-footer {
+  --cf-radius: 16px;
+  --cf-hair: color-mix(in srgb, var(--border-color) 85%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin-top: 12px;
+  padding-bottom: 8px;
+  color: var(--text-secondary);
+}
+
+/* ── Ornament: hairline · seal · hairline ───────────────────────────── */
+.cf-ornament {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 4px 0;
+}
+
+.cf-ornament-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-color) 30%, var(--gold-accent) 100%);
+  opacity: 0.7;
+}
+
+.cf-ornament-line:last-child {
+  background: linear-gradient(270deg, transparent, var(--border-color) 30%, var(--gold-accent) 100%);
+}
+
+.cf-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--gold-accent);
+  border-radius: 6px;
+  color: var(--gold-accent);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-4deg);
+  box-shadow: inset 0 0 0 2px var(--bg-main), inset 0 0 0 3px color-mix(in srgb, var(--gold-accent) 35%, transparent);
+}
+
+/* ── Shared type ────────────────────────────────────────────────────── */
+.cf-eyebrow {
+  display: block;
+  font-size: calc(11.5px * var(--font-scale));
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  color: var(--gold-accent);
+  margin-bottom: 6px;
+}
+
+.cf-title,
+.cf-col-title,
+.cf-next-title {
+  font-family: var(--font-serif);
+  color: var(--text-primary);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
+.cf-title {
+  font-size: calc(21px * var(--font-scale));
+}
+
+.cf-col-title {
+  font-size: calc(16px * var(--font-scale));
+  margin-bottom: 14px;
+}
+
+.cf-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.cf-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(13.5px * var(--font-scale));
+  font-weight: 600;
+  color: var(--gold-accent);
+  text-decoration: none;
+  padding: 6px 2px;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s ease, gap 0.2s ease;
+}
+
+.cf-more:hover,
+.cf-more:focus-visible {
+  border-bottom-color: var(--gold-accent);
+  gap: 10px;
+}
+
+.cf-more.small {
+  margin-top: 12px;
+  font-size: calc(13px * var(--font-scale));
+}
+
+.cf-empty {
+  font-size: calc(13.5px * var(--font-scale));
+  line-height: 1.8;
+  color: var(--text-muted);
+}
+
+/* ── 1. The next step ───────────────────────────────────────────────── */
+.cf-next {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px 26px;
+  padding: 26px 30px;
+  border-radius: var(--cf-radius);
+  border: 1px solid var(--border-color);
+  background:
+    radial-gradient(120% 140% at 0% 0%, var(--gold-glow), transparent 55%),
+    linear-gradient(180deg, var(--bg-card), color-mix(in srgb, var(--bg-card) 70%, var(--bg-main)));
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--text-primary) 4%, transparent) inset, 0 10px 30px var(--shadow-color);
+  overflow: hidden;
+}
+
+/* A thin gold rule on the leading edge. */
+.cf-next::before {
+  content: '';
+  position: absolute;
+  inset: 22px auto 22px 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--gold-accent);
+  opacity: 0.85;
+}
+
+.cf-next-text {
+  min-width: 0;
+  grid-column: 2;
+}
+
+.cf-next > .cf-ring + .cf-next-text,
+.cf-next > .cf-next-text:first-child {
+  grid-column: auto;
+}
+
+.cf-next > .cf-next-text:first-child {
+  grid-column: 1 / 3;
+}
+
+.cf-next-title {
+  font-size: calc(23px * var(--font-scale));
+  overflow-wrap: anywhere;
+}
+
+.cf-next-detail {
+  margin-top: 4px;
+  font-size: calc(13.5px * var(--font-scale));
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+
+.cf-next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.cf-ring {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex: none;
+}
+
+.cf-ring svg {
+  transform: rotate(-90deg);
+}
+
+.cf-ring circle {
+  fill: none;
+  stroke-width: 3;
+}
+
+.cf-ring-track {
+  stroke: var(--bg-active);
+}
+
+.cf-ring-value {
+  stroke: var(--gold-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.cf-ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-ring-label small {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-left: 1px;
+}
+
+.cf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: calc(13.5px * var(--font-scale));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cf-btn-primary {
+  border: 1px solid var(--gold-accent);
+  background: var(--gold-accent);
+  color: var(--on-gold);
+  box-shadow: 0 4px 14px var(--gold-glow);
+}
+
+.cf-btn-primary:hover,
+.cf-btn-primary:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px var(--gold-glow);
+  filter: brightness(1.06);
+}
+
+.cf-btn-ghost {
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.cf-btn-ghost:hover,
+.cf-btn-ghost:focus-visible {
+  border-color: var(--gold-accent);
+  color: var(--gold-accent);
+  background: var(--gold-glow);
+}
+
+.cf-btn-ghost.is-on {
+  color: var(--gold-accent);
+  border-color: color-mix(in srgb, var(--gold-accent) 50%, var(--border-color));
+}
+
+/* Series: 上一部 / 下一部 as two quiet links under the card. */
+.cf-series {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--cf-hair);
+}
+
+.cf-series-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-decoration: none;
+  padding: 4px 0;
+}
+
+.cf-series-link.next {
+  text-align: right;
+  grid-column: 2;
+}
+
+.cf-series-dir {
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.cf-series-name {
+  font-family: var(--font-serif);
+  font-size: calc(14.5px * var(--font-scale));
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.cf-series-link:hover .cf-series-name,
+.cf-series-link:focus-visible .cf-series-name {
+  color: var(--gold-accent);
+}
+
+/* ── 2. Related lectures ────────────────────────────────────────────── */
+.cf-cards {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cf-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 18px 20px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  text-decoration: none;
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.cf-card::after {
+  content: '';
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 0;
+  height: 2px;
+  background: var(--gold-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.cf-card:hover,
+.cf-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--gold-accent) 45%, var(--border-color));
+  box-shadow: 0 12px 28px var(--shadow-color);
+}
+
+.cf-card:hover::after,
+.cf-card:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.cf-card-name {
+  font-family: var(--font-serif);
+  font-size: calc(16px * var(--font-scale));
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cf-card-meta {
+  font-size: calc(12px * var(--font-scale));
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cf-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.cf-card-count {
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-chip {
+  font-size: calc(11px * var(--font-scale));
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+}
+
+.cf-chip-影音 {
+  color: var(--purple-accent);
+  border-color: color-mix(in srgb, var(--purple-accent) 40%, var(--border-color));
+}
+
+.cf-chip-講義 {
+  color: var(--jade-accent);
+  border-color: color-mix(in srgb, var(--jade-accent) 40%, var(--border-color));
+}
+
+/* ── 3. Three columns ───────────────────────────────────────────────── */
+.cf-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--cf-hair);
+  border-bottom: 1px solid var(--cf-hair);
+}
+
+.cf-col {
+  padding: 26px 28px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cf-col + .cf-col {
+  border-left: 1px solid var(--cf-hair);
+}
+
+.cf-col:first-child {
+  padding-left: 4px;
+}
+
+.cf-col:last-child {
+  padding-right: 4px;
+}
+
+.cf-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.cf-list li + li {
+  border-top: 1px dashed var(--cf-hair);
+}
+
+.cf-list-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 0;
+  text-decoration: none;
+}
+
+.cf-list-name {
+  font-size: calc(14px * var(--font-scale));
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+a.cf-list-link:hover .cf-list-name,
+a.cf-list-link:focus-visible .cf-list-name {
+  color: var(--gold-accent);
+}
+
+.cf-list-meta {
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-mini-bar {
+  grid-column: 1 / -1;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--bg-active);
+  overflow: hidden;
+}
+
+.cf-mini-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--jade-accent);
+  border-radius: inherit;
+}
+
+.cf-cats {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.cf-cat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  font-family: var(--font-serif);
+  font-size: calc(15px * var(--font-scale));
+  color: var(--text-primary);
+  text-decoration: none;
+  border-bottom: 1px dashed var(--cf-hair);
+  transition: color 0.2s ease, padding 0.2s ease;
+}
+
+.cf-cats li:last-child .cf-cat {
+  border-bottom: none;
+}
+
+.cf-cat:hover,
+.cf-cat:focus-visible {
+  color: var(--gold-accent);
+  padding-left: 6px;
+}
+
+.cf-cat.is-current {
+  color: var(--gold-accent);
+}
+
+.cf-cat.is-current::before {
+  content: '●';
+  font-size: 7px;
+  margin-right: -4px;
+  align-self: center;
+  order: -1;
+}
+
+.cf-cat > span:first-child {
+  flex: 1;
+}
+
+.cf-cat-count {
+  font-family: var(--font-sans);
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 4. Colophon ────────────────────────────────────────────────────── */
+.cf-colophon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0 18px;
+  text-align: center;
+}
+
+.cf-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: calc(12.5px * var(--font-scale));
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.cf-top:hover,
+.cf-top:focus-visible {
+  color: var(--gold-accent);
+  border-color: var(--gold-accent);
+  transform: translateY(-2px);
+}
+
+.cf-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.cf-brand-name {
+  font-family: var(--font-serif);
+  font-size: calc(22px * var(--font-scale));
+  font-weight: 700;
+  letter-spacing: 0.5em;
+  margin-right: -0.5em; /* balance the trailing letter-spacing */
+  color: var(--text-primary);
+}
+
+.cf-brand-sub {
+  font-size: calc(12.5px * var(--font-scale));
+  letter-spacing: 0.24em;
+  color: var(--text-muted);
+}
+
+.cf-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 0;
+}
+
+.cf-links a {
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 6px 14px;
+  transition: color 0.2s ease;
+}
+
+.cf-links a + a {
+  border-left: 1px solid var(--border-color);
+}
+
+.cf-links a:hover,
+.cf-links a:focus-visible {
+  color: var(--gold-accent);
+}
+
+.cf-fine {
+  font-size: calc(11.5px * var(--font-scale));
+  line-height: 1.8;
+  color: var(--text-muted);
+  max-width: 560px;
+}
+
+/* ── Focus ring for every link and button in the footer ─────────────── */
+.course-footer a:focus-visible,
+.course-footer button:focus-visible {
+  outline: 2px solid var(--gold-accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.course-footer .cf-card:focus-visible {
+  border-radius: 14px;
+}
+
+.course-footer .cf-btn:focus-visible,
+.course-footer .cf-top:focus-visible {
+  border-radius: 999px;
+}
+
+/* ── Tablet ─────────────────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .cf-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ── Phone ──────────────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  .course-footer {
+    gap: 24px;
+  }
+
+  .cf-next {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 22px 20px 20px 22px;
+    gap: 16px 16px;
+  }
+
+  .cf-next > .cf-next-text:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .cf-next-title {
+    font-size: calc(20px * var(--font-scale));
+  }
+
+  .cf-next-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .cf-next-actions .cf-btn-primary {
+    flex: 1 1 100%;
+    justify-content: center;
+    min-height: 46px;
+    font-size: calc(15px * var(--font-scale));
+  }
+
+  .cf-next-actions .cf-btn-ghost {
+    flex: 1 1 0;
+    justify-content: center;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .cf-ring,
+  .cf-ring svg {
+    width: 56px;
+    height: 56px;
+  }
+
+  /* Related lectures: a swipeable shelf instead of a tall list. */
+  .cf-cards {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 2px;
+    padding: 2px 2px 12px;
+    margin: 0 -2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .cf-cards::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cf-cards > li {
+    flex: 0 0 78%;
+    max-width: 300px;
+    scroll-snap-align: start;
+  }
+
+  .cf-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .cf-col,
+  .cf-col:first-child,
+  .cf-col:last-child {
+    padding: 22px 2px;
+  }
+
+  .cf-col + .cf-col {
+    border-left: none;
+    border-top: 1px solid var(--cf-hair);
+  }
+
+  .cf-list-link,
+  .cf-cat {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .cf-brand-name {
+    font-size: calc(20px * var(--font-scale));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-footer *,
+  .course-footer *::before,
+  .course-footer *::after {
+    transition: none !important;
+  }
+}
