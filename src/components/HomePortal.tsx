@@ -364,7 +364,7 @@ export default function HomePortal({
           <input
             type="search"
             className="home-search-input"
-            placeholder={`搜尋 ${totalCourses} 門課程：經論名稱、地點、年份…`}
+            placeholder="搜尋經論、地點、年份…"
             aria-label="搜尋課程"
             value={homeQuery}
             onChange={(e) => {

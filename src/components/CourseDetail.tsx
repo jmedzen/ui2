@@ -398,7 +398,7 @@ export default function CourseDetail({
     // write here, which would be a second path to the same key.
     if (tab === 'study' && activeTab !== 'study') trackEvent('pdf_follow');
     setActiveTab(tab);
-    revealTabContent();
+    revealTabContent(tab);
   };
 
   /**
@@ -408,14 +408,27 @@ export default function CourseDetail({
    * or still sat low on the first screen (an iPhone SE shows them at the
    * bottom edge, with the content below the fold).
    */
-  const revealTabContent = () => {
+  const revealTabContent = (tab?: ActiveTab) => {
     if (typeof window === 'undefined' || !window.matchMedia(COMPACT_QUERY).matches) return;
+    const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     requestAnimationFrame(() => {
+      // 講義 and 影音: the reader or the video itself goes right under the
+      // sticky tabs. Their header rows used to leave about 90 px of the
+      // handout, and the video below the fold, on the first screen.
+      if (tab === 'pdf' || tab === 'study' || tab === 'split' || tab === 'video') {
+        const media = document.querySelector<HTMLElement>(
+          tab === 'video' ? '.content-card .video-player-card' : '.content-card .pdf-viewer-card'
+        );
+        if (media) {
+          media.scrollIntoView({ block: 'start', behavior });
+          return;
+        }
+      }
       const card = document.querySelector<HTMLElement>('.content-card');
       if (!card) return;
       const top = card.getBoundingClientRect().top;
       if (top < 0 || top > window.innerHeight * 0.45) {
-        card.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        card.scrollIntoView({ block: 'start', behavior });
       }
     });
   };
@@ -624,6 +637,14 @@ export default function CourseDetail({
     [playingEpisode, pdfTracks, audioTracks.length]
   );
   const followEpisode = playingEpisode ? playingEpisode.index + 1 : null;
+
+  /**
+   * The episode in the player, when it is from this course: the progress card
+   * and the footer speak about it (「正在聽第 2 集」) instead of the stored
+   * summary, which only learns of an episode after 15 s of listening and
+   * otherwise kept saying 「尚未開始」 while episode 2 was playing.
+   */
+  const nowPlaying = playingEpisode ? { index: playingEpisode.index, playing: isPlaying } : null;
 
   // Remember how many episodes this course really has, so the home page can
   // show 「12 / 40」 for it without discovering the list again.
@@ -1010,13 +1031,15 @@ export default function CourseDetail({
           <div className="course-progress-card" role="group" aria-label="本課程學習進度">
             <div className="course-progress-info">
               <span className="course-progress-count">
-                {courseSummary.allDone
+                {nowPlaying
+                  ? `${nowPlaying.playing ? '正在聽' : '暫停於'}第 ${nowPlaying.index + 1} 集・已聽完 ${courseSummary.finished} / ${courseSummary.total} 集`
+                  : courseSummary.allDone
                   ? `✓ 全部 ${courseSummary.total} 集已聽完`
                   : courseSummary.untouched
                     ? `共 ${courseSummary.total} 集，尚未開始`
                     : `已聽完 ${courseSummary.finished} / ${courseSummary.total} 集`}
               </span>
-              {!courseSummary.untouched && (
+              {(!courseSummary.untouched || nowPlaying) && (
                 <span className="course-progress-percent">{courseSummary.percent}%</span>
               )}
               <div
@@ -1031,7 +1054,17 @@ export default function CourseDetail({
               </div>
             </div>
             <div className="course-progress-actions">
-              {courseSummary.next ? (
+              {nowPlaying ? (
+                <button
+                  type="button"
+                  className="home-action-btn primary"
+                  onClick={togglePlay}
+                  aria-label={nowPlaying.playing ? `暫停第 ${nowPlaying.index + 1} 集` : `繼續播放第 ${nowPlaying.index + 1} 集`}
+                >
+                  <Icon name={nowPlaying.playing ? 'pause' : 'play'} size={1} />
+                  {nowPlaying.playing ? '暫停' : `繼續第 ${nowPlaying.index + 1} 集`}
+                </button>
+              ) : courseSummary.next ? (
                 <button
                   type="button"
                   className="home-action-btn primary"
@@ -1426,10 +1459,10 @@ export default function CourseDetail({
           courses={courses}
           series={series ?? null}
           summary={!isLoadingAudio && !audioError && courseSummary.total > 0 ? courseSummary : null}
+          nowPlaying={nowPlaying}
+          onTogglePlay={togglePlay}
           noteCount={noteCount}
           catalogNews={catalogNews ?? null}
-          isFavorite={Boolean(isFavorite)}
-          onToggleFavorite={onToggleFavorite}
           onContinue={() => {
             if (courseSummary.next) startEpisode(courseSummary.next.index, courseSummary.next.position);
           }}

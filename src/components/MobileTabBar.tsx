@@ -5,7 +5,7 @@ import Icon from './Icon';
 
 interface MobileTabBarProps {
   /** Which tab reflects where the reader is. */
-  current: 'home' | 'drawer' | 'settings' | null;
+  current: 'home' | 'drawer' | 'search' | 'settings' | null;
   onHome: () => void;
   onDrawer: () => void;
   onSearch: () => void;
@@ -57,7 +57,7 @@ export default function MobileTabBar({
         'aria-expanded': isDrawerOpen,
         'aria-controls': 'course-drawer'
       })}
-      {item('search', 'search', '搜尋', onSearch, false)}
+      {item('search', 'search', '搜尋', onSearch, current === 'search')}
       {item('settings', 'settings', '設定', onSettings, current === 'settings')}
     </nav>
   );

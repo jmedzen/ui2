@@ -668,6 +668,10 @@ export default function SettingsModal({
         />
 
         <div className="settings-modal-header">
+          {/* One section for readers: a plain title, not a lone tab. */}
+          {!(isAdminAuthenticated || activeTab === 'logs') ? (
+            <h2 className="settings-modal-title">設定</h2>
+          ) : (
           <div className="settings-modal-tabs">
             <button
               className={`settings-tab-btn ${activeTab === 'preferences' ? 'active' : ''}`}
@@ -687,6 +691,7 @@ export default function SettingsModal({
               </button>
             )}
           </div>
+          )}
 
           <div className="modal-header-actions">
             {/* The pixel width means nothing to readers; admins resizing the

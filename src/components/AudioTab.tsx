@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Icon from './Icon';
+import { cleanEpisodeName } from '../lib/episodeName';
 
 import type { AudioTrackInfo } from '@/lib/courseMedia';
 import { isEpisodeFinished, type EpisodeProgress } from '@/lib/playbackStore';
@@ -194,7 +195,7 @@ export default function AudioTab({
                   {track.volume && (
                     <span className="track-volume-pill">{track.volume}</span>
                   )}
-                  <span className="episode-name">{track.filename}</span>
+                  <span className="episode-name" title={track.filename}>{cleanEpisodeName(track.filename)}</span>
                   {offlineSet && offlineSet.size > 0 && isSavedOffline(track.proxyUrl, offlineSet) && (
                     <span className="episode-offline" title="已存在這台裝置，沒有網路也能聽">
                       可離線
@@ -231,14 +232,14 @@ export default function AudioTab({
                       className="now-playing-label"
                       aria-label={isPlaying ? `暫停第 ${track.index + 1} 集` : `繼續播放第 ${track.index + 1} 集`}
                     >
-                      <Icon name={isPlaying ? 'pause' : 'play'} size={1} /> {isPlaying ? '播放中' : '已暫停'}
+                      <Icon name={isPlaying ? 'pause' : 'play'} size={1} /> <span className="episode-btn-label">{isPlaying ? '播放中' : '已暫停'}</span>
                     </button>
                   ) : (
                     <button
                       className="play-track-btn"
                       aria-label={`播放第 ${track.index + 1} 集：${track.filename}`}
                     >
-                      <Icon name="play" size={1} /> 播放
+                      <Icon name="play" size={1} /> <span className="episode-btn-label">播放</span>
                     </button>
                   )}
                   <a
@@ -251,7 +252,7 @@ export default function AudioTab({
                     title="下載 MP3/M4A 音訊"
                     aria-label={`下載第 ${track.index + 1} 集：${track.filename}`}
                   >
-                    <Icon name="download" size={1} /> 下載
+                    <Icon name="download" size={1} /> <span className="episode-btn-label">下載</span>
                   </a>
                 </div>
               </li>

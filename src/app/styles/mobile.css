@@ -642,3 +642,298 @@
     background: var(--bg-card);
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * v3.0.1 UI/UX recheck (2026-12-17)
+ * ------------------------------------------------------------------ */
+
+/* Search results: title, then year · place · episodes on a second line. */
+.tree-leaf-btn.with-meta {
+  align-items: flex-start;
+}
+
+.leaf-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.leaf-text .leaf-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.leaf-meta {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* Settings for readers: one section, a title instead of a lone tab. */
+.settings-modal-title {
+  font-size: var(--text-headline);
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+/* Desktop player: 「播放中」 stays on one line. */
+.status-text {
+  white-space: nowrap;
+}
+
+/* Words beside the Now Playing sheet's tool icons (phones only). */
+.sheet-label {
+  display: none;
+}
+
+/* Video card: the site's accent, not a second red one; speed and download
+ * now sit under the video. */
+.video-player-card {
+  border-color: var(--border-color);
+  box-shadow: none;
+}
+
+.video-player-card .speed-btn.active {
+  background: var(--gold-accent);
+  color: var(--on-gold);
+  border-color: var(--gold-accent);
+}
+
+.video-player-card .download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.video-player-card .video-header-actions {
+  justify-content: space-between;
+}
+
+@media (max-width: 960px) {
+  .app-root {
+    /* Height of the course tabs that stick under the top bar. */
+    --course-tabs-h: 76px;
+  }
+
+  /* Episode rows: the name gets the width; 播放 / 下載 become 44 pt icons
+   * (the row itself plays, and each has its own spoken label). */
+  .play-track-btn .episode-btn-label,
+  .download-track-link .episode-btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .play-track-btn,
+  .download-track-link {
+    min-width: 44px;
+    padding-left: 0;
+    padding-right: 0;
+    justify-content: center;
+  }
+
+  .episode-actions {
+    gap: 4px;
+  }
+
+  .episode-info .episode-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* 講義 / 影音: the reader or the video lands right under the sticky tabs. */
+  .content-card .pdf-viewer-card,
+  .content-card .video-player-card {
+    scroll-margin-top: calc(var(--nav-h) + var(--course-tabs-h));
+  }
+
+  .pdf-viewer-card:not(.fullscreen-mode) {
+    height: calc(100dvh - var(--nav-h) - var(--course-tabs-h) - var(--tabbar-h) - var(--player-space) - 8px);
+  }
+
+  /* One row: the handout picker and three icon buttons. */
+  .pdf-header-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .pdf-header-bar .pdf-selector {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .pdf-header-bar .pdf-dropdown {
+    flex: 1 1 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .pdf-header-bar .pdf-follow-toggle {
+    font-size: var(--text-footnote);
+  }
+
+  .pdf-header-bar .pdf-actions {
+    width: auto;
+    flex: none;
+    gap: 4px;
+    align-self: flex-start;
+  }
+
+  .pdf-btn-text {
+    display: none;
+  }
+
+  .pdf-header-bar .pdf-actions > * {
+    min-width: 44px;
+    padding-left: 0;
+    padding-right: 0;
+    justify-content: center;
+  }
+
+  /* Header facts wrap instead of being cut off at the right edge. */
+  .course-meta-tags {
+    flex-wrap: wrap;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+    padding-right: 0;
+  }
+
+  /* Drawer count pills: the number, not a 44 px disc over the row lines. */
+  .sidebar .branch-count-pill {
+    background: transparent;
+    border-color: transparent;
+    border-radius: 10px;
+    box-shadow: none;
+  }
+
+  /* Now Playing sheet: tools as labelled rows in two columns. */
+  .global-player-bar.tools-open .global-player-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .global-player-bar.tools-open .speed-control,
+  .global-player-bar.tools-open .global-player-tools .toggle-btn {
+    grid-column: 1 / -1;
+  }
+
+  .global-player-bar.tools-open .player-extra-controls,
+  .global-player-bar.tools-open .sleep-timer-widget {
+    display: contents;
+  }
+
+  .global-player-bar.tools-open .player-tool-btn,
+  .global-player-bar.tools-open .download-btn-sm,
+  .global-player-bar.tools-open .volume-widget {
+    width: 100%;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 0 14px;
+  }
+
+  .global-player-bar.tools-open .sheet-label {
+    display: inline;
+    font-size: var(--text-subhead);
+    color: var(--text-primary);
+  }
+
+  .global-player-bar.tools-open .volume-widget.mute-only {
+    padding: 0;
+  }
+
+  .global-player-bar.tools-open .global-player-tools .toggle-btn {
+    justify-content: center;
+  }
+}
+
+/* Where the tab bar shows, it holds 首頁 and 設定: the drawer drops its own
+ * brand row, 設定 button and copyright line and gives the room to the tree. */
+@media (max-width: 960px) and (min-height: 501px) {
+  .sidebar-wrapper .sidebar-header,
+  .sidebar-wrapper .sidebar-footer {
+    display: none;
+  }
+
+  .sidebar-wrapper .search-section {
+    padding-top: max(16px, env(safe-area-inset-top));
+  }
+
+  /* Opened from 搜尋, or while a search is typed: search and results only. */
+  .sidebar-wrapper.drawer-search .recent-study-section,
+  .sidebar-wrapper.drawer-search .tree-actions .action-btn,
+  .sidebar-wrapper .sidebar.is-searching .tree-actions .action-btn {
+    display: none;
+  }
+
+  .sidebar-wrapper.drawer-search .sidebar:not(.is-searching) .tree-container {
+    display: none;
+  }
+}
+
+.drawer-search-hint {
+  display: none;
+}
+
+@media (max-width: 960px) and (min-height: 501px) {
+  .sidebar-wrapper.drawer-search .drawer-search-hint {
+    display: block;
+    margin: 8px 16px;
+    font-size: var(--text-footnote);
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+}
+
+.cf-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+@media (max-width: 960px) {
+  /* Seven speeds in one row under the video. */
+  .video-player-card .speed-buttons {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .video-player-card .speed-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .video-player-card .video-header-actions .download-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Wide windows: the whole video fits above the player bar. */
+@media (min-width: 961px) {
+  .video-player-card .video-frame-container {
+    width: min(100%, max(480px, calc((100dvh - 480px) * 16 / 9)));
+    margin: 0 auto;
+  }
+}

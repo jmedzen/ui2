@@ -42,6 +42,15 @@ export function usePdfTracks(course: CourseItem, reloadToken: number): PdfTracks
   setTracks(initialPdfs);
 
   const potentialPaths: string[] = [];
+  /**
+   * A course folder's own listing already names its sub-folders
+   * ({ video: [...], bilu: [...] }) and their files, so 「bilu / pdf /
+   * beizhu」 are only asked for one by one when that listing did not come
+   * back as such an object. Probing them every time cost two or three extra
+   * Workers requests per course page, most answered 400 (no such folder).
+   */
+  const subdirProbes = new Map<string, string[]>();
+  const listedFolders = new Set<string>();
   // `lecture_path` is declared on CourseItem and present on 603 rows.
   // A `pdf_path` cast used to be pushed here too, but the field exists on
   // zero rows and is not part of the type, so it was always a dead branch.
@@ -59,9 +68,7 @@ export function usePdfTracks(course: CourseItem, reloadToken: number): PdfTracks
     potentialPaths.push(course.audio_path);
     const parentDir = course.audio_path.replace(/\/audio\/?$/, '');
     if (parentDir && parentDir !== course.audio_path) {
-      potentialPaths.push(`${parentDir}/bilu`);
-      potentialPaths.push(`${parentDir}/pdf`);
-      potentialPaths.push(`${parentDir}/beizhu`);
+      subdirProbes.set(parentDir, [`${parentDir}/bilu`, `${parentDir}/pdf`, `${parentDir}/beizhu`]);
       potentialPaths.push(parentDir);
     }
   }
@@ -70,9 +77,7 @@ export function usePdfTracks(course: CourseItem, reloadToken: number): PdfTracks
     potentialPaths.push(course.video_path);
     const parentDir = course.video_path.replace(/\/video\/?$/, '');
     if (parentDir && parentDir !== course.video_path) {
-      potentialPaths.push(`${parentDir}/bilu`);
-      potentialPaths.push(`${parentDir}/pdf`);
-      potentialPaths.push(`${parentDir}/beizhu`);
+      subdirProbes.set(parentDir, [`${parentDir}/bilu`, `${parentDir}/pdf`, `${parentDir}/beizhu`]);
       potentialPaths.push(parentDir);
     }
   }
@@ -84,97 +89,104 @@ export function usePdfTracks(course: CourseItem, reloadToken: number): PdfTracks
   const seenPdfKeys = new Set<string>();
 
   try {
-    const results = await Promise.allSettled(
-      uniquePaths.map(async (dirPath) => {
-        const res = await fetch('/api/list-files', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ src: dirPath }),
-          signal: controller.signal
+    const probe = async (dirPath: string) => {
+      const res = await fetch('/api/list-files', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ src: dirPath }),
+        signal: controller.signal
+      });
+      if (!res.ok) return [];
+      const rawData = await res.json();
+      const listData = Array.isArray(rawData) ? rawData : (rawData && typeof rawData === 'object' ? (rawData.data || rawData) : []);
+      const pdfFilenames: { name: string; displayName?: string; folder: string }[] = [];
+
+      if (Array.isArray(listData)) {
+        listData.forEach((item: FileEntry) => {
+          const fname = extractFilename(item);
+          if (fname.toLowerCase().endsWith('.pdf')) {
+            pdfFilenames.push({ name: fname, folder: dirPath });
+          }
         });
-        if (!res.ok) return [];
-        const rawData = await res.json();
-        const listData = Array.isArray(rawData) ? rawData : (rawData && typeof rawData === 'object' ? (rawData.data || rawData) : []);
-        const pdfFilenames: { name: string; displayName?: string; folder: string }[] = [];
+      } else if (listData && typeof listData === 'object') {
+        listedFolders.add(dirPath);
+        // The upstream returns a single-folder object whose keys are the
+        // sub-directories, e.g. { video: [...], bilu: [...] }. Some
+        // responses instead use volume names as keys, each holding its own
+        // { video, bilu } object.
+        //
+        // `bilu` / `pdf` / `beizhu` must NOT be treated as volume names:
+        // doing so matched the same files twice (once as "volume" `bilu`,
+        // once as the media key) and produced duplicate dropdown entries
+        // with different URLs for one file.
+        const MEDIA_KEYS = ['bilu', 'pdf', 'beizhu'];
+        const isMediaKeyObject = (v: unknown): boolean =>
+          !!v && typeof v === 'object' && !Array.isArray(v) &&
+          Object.keys(v as Record<string, unknown>).length > 0 &&
+          Object.keys(v as Record<string, unknown>).every((k) => MEDIA_KEYS.includes(k));
 
-        if (Array.isArray(listData)) {
-          listData.forEach((item: FileEntry) => {
-            const fname = extractFilename(item);
-            if (fname.toLowerCase().endsWith('.pdf')) {
-              pdfFilenames.push({ name: fname, folder: dirPath });
-            }
-          });
-        } else if (listData && typeof listData === 'object') {
-          // The upstream returns a single-folder object whose keys are the
-          // sub-directories, e.g. { video: [...], bilu: [...] }. Some
-          // responses instead use volume names as keys, each holding its own
-          // { video, bilu } object.
-          //
-          // `bilu` / `pdf` / `beizhu` must NOT be treated as volume names:
-          // doing so matched the same files twice (once as "volume" `bilu`,
-          // once as the media key) and produced duplicate dropdown entries
-          // with different URLs for one file.
-          const MEDIA_KEYS = ['bilu', 'pdf', 'beizhu'];
-          const isMediaKeyObject = (v: unknown): boolean =>
-            !!v && typeof v === 'object' && !Array.isArray(v) &&
-            Object.keys(v as Record<string, unknown>).length > 0 &&
-            Object.keys(v as Record<string, unknown>).every((k) => MEDIA_KEYS.includes(k));
+        const allKeys = Object.keys(listData);
+        const mediaKeyNames = allKeys.filter((k) => MEDIA_KEYS.includes(k));
+        const volumeKeys = allKeys.filter((k) => !MEDIA_KEYS.includes(k));
 
-          const allKeys = Object.keys(listData);
-          const mediaKeyNames = allKeys.filter((k) => MEDIA_KEYS.includes(k));
-          const volumeKeys = allKeys.filter((k) => !MEDIA_KEYS.includes(k));
+        // Case 1: multi-volume structure. Only treat a key as a volume
+        // when it looks like one (an object that is not a media-key bag).
+        sortVolumes(volumeKeys).forEach((vol) => {
+          const val = listData[vol];
+          if (val && typeof val === 'object' && !isMediaKeyObject(val)) {
+            const pdfList = Array.isArray(val)
+              ? val
+              : (Array.isArray(val.bilu) ? val.bilu : (Array.isArray(val.pdf) ? val.pdf : []));
+            pdfList.forEach((item: FileEntry) => {
+              const fname = extractFilename(item);
+              if (fname.toLowerCase().endsWith('.pdf')) {
+                pdfFilenames.push({
+                  name: fname,
+                  displayName: `[${vol}] ${fname}`,
+                  folder: `${dirPath}/${vol}/bilu`
+                });
+              }
+            });
+          }
+        });
 
-          // Case 1: multi-volume structure. Only treat a key as a volume
-          // when it looks like one (an object that is not a media-key bag).
-          sortVolumes(volumeKeys).forEach((vol) => {
-            const val = listData[vol];
-            if (val && typeof val === 'object' && !isMediaKeyObject(val)) {
-              const pdfList = Array.isArray(val)
-                ? val
-                : (Array.isArray(val.bilu) ? val.bilu : (Array.isArray(val.pdf) ? val.pdf : []));
-              pdfList.forEach((item: FileEntry) => {
+        // Case 2: media keys of this folder. Only when the response is not
+        // a volume-keyed object, so the two cases never both fire.
+        if (mediaKeyNames.length > 0 && volumeKeys.every((k) => !isMediaKeyObject(listData[k]))) {
+          mediaKeyNames.forEach((key) => {
+            const val = listData[key];
+            if (Array.isArray(val)) {
+              val.forEach((item: FileEntry) => {
                 const fname = extractFilename(item);
                 if (fname.toLowerCase().endsWith('.pdf')) {
-                  pdfFilenames.push({
-                    name: fname,
-                    displayName: `[${vol}] ${fname}`,
-                    folder: `${dirPath}/${vol}/bilu`
+                  pdfFilenames.push({ name: fname, folder: `${dirPath}/${key}` });
+                }
+              });
+            } else if (val && typeof val === 'object') {
+              Object.entries(val).forEach(([subKey, subVal]) => {
+                if (Array.isArray(subVal)) {
+                  subVal.forEach((item: FileEntry) => {
+                    const fname = extractFilename(item);
+                    if (fname.toLowerCase().endsWith('.pdf')) {
+                      pdfFilenames.push({ name: fname, folder: `${dirPath}/${key}/${subKey}` });
+                    }
                   });
                 }
               });
             }
           });
-
-          // Case 2: media keys of this folder. Only when the response is not
-          // a volume-keyed object, so the two cases never both fire.
-          if (mediaKeyNames.length > 0 && volumeKeys.every((k) => !isMediaKeyObject(listData[k]))) {
-            mediaKeyNames.forEach((key) => {
-              const val = listData[key];
-              if (Array.isArray(val)) {
-                val.forEach((item: FileEntry) => {
-                  const fname = extractFilename(item);
-                  if (fname.toLowerCase().endsWith('.pdf')) {
-                    pdfFilenames.push({ name: fname, folder: `${dirPath}/${key}` });
-                  }
-                });
-              } else if (val && typeof val === 'object') {
-                Object.entries(val).forEach(([subKey, subVal]) => {
-                  if (Array.isArray(subVal)) {
-                    subVal.forEach((item: FileEntry) => {
-                      const fname = extractFilename(item);
-                      if (fname.toLowerCase().endsWith('.pdf')) {
-                        pdfFilenames.push({ name: fname, folder: `${dirPath}/${key}/${subKey}` });
-                      }
-                    });
-                  }
-                });
-              }
-            });
-          }
         }
-        return pdfFilenames;
-      })
-    );
+      }
+      return pdfFilenames;
+    };
+    const results = await Promise.allSettled(uniquePaths.map(probe));
+    const fallbackDirs = Array.from(subdirProbes.entries())
+      .filter(([parent]) => !listedFolders.has(parent))
+      .flatMap(([, dirs]) => dirs)
+      .filter((dir) => !uniquePaths.includes(dir));
+    if (fallbackDirs.length > 0) {
+      results.push(...(await Promise.allSettled(Array.from(new Set(fallbackDirs)).map(probe))));
+    }
 
     results.forEach((res) => {
       if (res.status === 'fulfilled' && Array.isArray(res.value)) {
