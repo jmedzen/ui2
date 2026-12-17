@@ -47,6 +47,7 @@ import SidebarResizer from '@/components/SidebarResizer';
 import { SIDEBAR_WIDTH_KEY, DEFAULT_SIDEBAR_WIDTH, parseSidebarWidth, clampSidebarWidth } from '@/lib/sidebarWidth';
 import { pushRecentCourse } from '@/lib/recentCourses';
 import { useServiceWorker } from '@/lib/useServiceWorker';
+import { useAutoUpdate } from '@/lib/useAutoUpdate';
 import { useOverlayHistory, isOverlayHistoryEntry } from '@/lib/useOverlayHistory';
 import { useScrollLock } from '@/lib/useCompactLayout';
 import MobileTabBar from '@/components/MobileTabBar';
@@ -256,7 +257,9 @@ function MainLayout({
   selectedDir,
   onOpenDirectory
 }: MainLayoutProps) {
-  const { currentTrack, isExpanded, isVideoPlaying, setOnCourseEnded } = useAudio();
+  const { currentTrack, isExpanded, isPlaying, isVideoPlaying, setOnCourseEnded } = useAudio();
+  // Idle tabs reload themselves once a new version is deployed (src/lib/autoUpdate.ts).
+  useAutoUpdate(isPlaying, isVideoPlaying);
   useEffect(() => {
     setOnCourseEnded(onCourseEnded);
     return () => setOnCourseEnded(null);

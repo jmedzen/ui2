@@ -62,3 +62,6 @@ __pycache__/
 .open-next/
 .wrangler/
 .dev.vars*
+
+# Generated before every build by scripts/write-version.mjs
+/public/version.json
