@@ -5,6 +5,8 @@ import { useAudio } from '@/context/AudioContext';
 import BookmarkButton from './BookmarkButton';
 import Icon from './Icon';
 import { buildCoursePath } from '@/lib/catalogUrl';
+import { useOverlayHistory } from '@/lib/useOverlayHistory';
+import { canSetMediaVolume, useCompactLayout, useScrollLock } from '@/lib/useCompactLayout';
 import {
   REPEAT_LABELS,
   RATE_PRESETS,
@@ -81,6 +83,41 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
    * episode list out of view. Desktop CSS ignores this flag.
    */
   const [isToolsOpen, setIsToolsOpen] = useState<boolean>(false);
+  /**
+   * Phones: the bar is a one-line mini player (title, play/pause, next); the
+   * full player opens as a sheet over the page (Apple Music's Now Playing).
+   * `isToolsOpen` is that sheet. Back closes it, and the page behind it does
+   * not scroll.
+   */
+  const isCompact = useCompactLayout();
+  const isSheetOpen = isCompact && isToolsOpen;
+  const closeSheet = React.useCallback(() => setIsToolsOpen(false), []);
+  useOverlayHistory('now-playing', isSheetOpen, closeSheet);
+  useScrollLock('now-playing', isSheetOpen);
+  /** iOS ignores page-set volume, so its slider would do nothing there. */
+  const [volumeAdjustable] = useState<boolean>(() => canSetMediaVolume());
+  /** Swipe down on the sheet's grabber to close it (sheets.md). */
+  const sheetDragRef = useRef<{ y0: number; dy: number } | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const onGrabberTouchStart = (e: React.TouchEvent) => {
+    sheetDragRef.current = { y0: e.touches[0].clientY, dy: 0 };
+  };
+  const onGrabberTouchMove = (e: React.TouchEvent) => {
+    const drag = sheetDragRef.current;
+    if (!drag || !sheetRef.current) return;
+    drag.dy = Math.max(0, e.touches[0].clientY - drag.y0);
+    sheetRef.current.style.transform = `translateY(${drag.dy}px)`;
+    sheetRef.current.style.transition = 'none';
+  };
+  const onGrabberTouchEnd = () => {
+    const drag = sheetDragRef.current;
+    sheetDragRef.current = null;
+    if (sheetRef.current) {
+      sheetRef.current.style.transform = '';
+      sheetRef.current.style.transition = '';
+    }
+    if (drag && drag.dy > 80) setIsToolsOpen(false);
+  };
   const sleepWidgetRef = useRef<HTMLDivElement | null>(null);
   /** Result of the last 🔗 press, shown briefly on the button. */
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -133,7 +170,19 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
     };
   }, [isSleepMenuOpen]);
 
-  // Keyboard Shortcuts (Space: play/pause, Left/Right: seek -5s/+5s, M: mute)
+  // Escape closes the phone's Now Playing sheet (unless a menu inside is open).
+  useEffect(() => {
+    if (!isSheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSleepMenuOpen && !document.querySelector('.bookmark-popover')) {
+        setIsToolsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isSheetOpen, isSleepMenuOpen]);
+
+    // Keyboard Shortcuts (Space: play/pause, Left/Right: seek -5s/+5s, M: mute)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const active = document.activeElement as HTMLElement | null;
@@ -253,12 +302,31 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
         </div>
       )}
 
+      {isSheetOpen && <div className="player-sheet-backdrop" onClick={closeSheet} aria-hidden="true" />}
+
       {/* Main Persistent Bottom Player Bar */}
       <div
+        ref={sheetRef}
         className={`global-player-bar ${isExpanded ? 'expanded' : 'minimized'} ${isToolsOpen ? 'tools-open' : ''}`}
-        role="region"
-        aria-label="音訊播放器"
+        role={isSheetOpen ? 'dialog' : 'region'}
+        aria-modal={isSheetOpen || undefined}
+        aria-label={isSheetOpen ? '正在播放' : '音訊播放器'}
       >
+        {/* Phones, sheet open: a grabber to swipe it down (sheets.md). */}
+        <div
+          className="player-sheet-grabber"
+          onTouchStart={onGrabberTouchStart}
+          onTouchMove={onGrabberTouchMove}
+          onTouchEnd={onGrabberTouchEnd}
+          onTouchCancel={onGrabberTouchEnd}
+          aria-hidden="true"
+        >
+          <span />
+        </div>
+        {/* Phones, mini player: a thin progress line along the top edge. */}
+        <div className="mini-progress" aria-hidden="true">
+          <span style={{ width: `${duration ? Math.min(100, ((dragTime ?? currentTime) / duration) * 100) : 0}%` }} />
+        </div>
         {/* Top Edge Collapse Tab */}
         {isExpanded && (
           <button
@@ -273,6 +341,13 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
         <div className="global-player-inner">
           {/* Course & Track Info */}
           <div className="global-player-info">
+            {/* Phones, mini player: the whole title area opens the full player. */}
+            <button
+              type="button"
+              className="mini-open-btn"
+              onClick={() => setIsToolsOpen(true)}
+              aria-label={`開啟播放器：${currentTrack.filename}`}
+            />
             <div className="status-indicator">
               <div className={`soundwave-bars ${isPlaying ? 'playing' : ''}`} title={isPlaying ? '正在播放' : '已暫停'}>
                 <span className="bar bar-1" />
@@ -294,7 +369,10 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 <button
                   type="button"
                   className="course-name-text course-name-link"
-                  onClick={() => onOpenPlayingCourse(currentTrack.courseId)}
+                  onClick={() => {
+                    setIsToolsOpen(false);
+                    onOpenPlayingCourse(currentTrack.courseId);
+                  }}
                   title="前往這門課程，並捲到正在播放的這一集"
                 >
                   {currentTrack.courseTitle} • 第 {currentTrack.index + 1} / {playlist.length} 集
@@ -348,24 +426,36 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 controls fold away behind 更多, and 隱藏 lives here instead of
                 the top-edge tab, which overlapped the page content. */}
             <div className="player-mobile-actions">
-              <BookmarkButton />
+              {/* Mini player: play/pause and next stay one tap away. */}
+              <button
+                type="button"
+                className="player-more-btn mini-only"
+                onClick={togglePlay}
+                aria-label={isPlaying ? '暫停播放' : '開始播放'}
+              >
+                <Icon name={isPlaying ? 'pause' : 'play'} />
+              </button>
+              <button
+                type="button"
+                className="player-more-btn mini-only"
+                onClick={playNext}
+                disabled={currentTrack.index === playlist.length - 1}
+                aria-label="播放下一集"
+              >
+                <Icon name="skip-forward" />
+              </button>
+              <span className="sheet-only">
+                <BookmarkButton />
+              </span>
               <button
                 type="button"
                 className={`player-more-btn ${isToolsOpen ? 'active' : ''}`}
                 onClick={() => setIsToolsOpen((open) => !open)}
                 aria-expanded={isToolsOpen}
                 aria-controls="global-player-tools"
-                aria-label={isToolsOpen ? '收起速度、音量等控制' : '顯示速度、音量等控制'}
+                aria-label={isToolsOpen ? '收合播放器' : '開啟播放器（速度、睡眠定時、書籤）'}
               >
-                {isToolsOpen ? '收起' : <><Icon name="more" /> 更多</>}
-              </button>
-              <button
-                type="button"
-                className="player-more-btn"
-                onClick={toggleExpanded}
-                aria-label="隱藏播放列"
-              >
-                <Icon name="chevron-down" />
+                <Icon name={isToolsOpen ? 'chevron-down' : 'chevron-up'} />
               </button>
             </div>
           </div>
@@ -594,10 +684,11 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
               </div>
             </div>
 
-            <div className="volume-widget">
+            <div className={`volume-widget ${volumeAdjustable ? '' : 'mute-only'}`}>
               <button onClick={toggleMute} className="vol-btn" title="靜音 (M 鍵)" aria-label={isMuted ? '取消靜音' : '靜音'}>
                 <Icon name={isMuted ? 'volume-x' : 'volume'} />
               </button>
+              {volumeAdjustable && (
               <input
                 type="range"
                 min={0}
@@ -609,6 +700,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 aria-label="音量"
                 aria-valuetext={`${Math.round((isMuted ? 0 : volume) * 100)}%`}
               />
+              )}
             </div>
 
             <a
@@ -637,11 +729,14 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
             </span>
 
             <button
-              onClick={toggleExpanded}
+              onClick={() => {
+                setIsToolsOpen(false);
+                toggleExpanded();
+              }}
               className="toggle-btn"
               title="隱藏播放列 (可在右下角隨時展開)"
             >
-              <Icon name="chevron-down" size={1} /> 隱藏
+              <Icon name="chevron-down" size={1} /> 隱藏<span className="mobile-only-text">播放列</span>
             </button>
           </div>
         </div>

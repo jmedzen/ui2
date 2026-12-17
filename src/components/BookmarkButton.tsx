@@ -18,6 +18,7 @@ export default function BookmarkButton({ className = '' }: { className?: string 
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!draft) return;
@@ -36,6 +37,27 @@ export default function BookmarkButton({ className = '' }: { className?: string 
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('touchstart', onDown);
+    };
+  }, [draft]);
+
+  // Phones: the popover is a panel along the bottom edge. When the keyboard
+  // opens, iOS keeps fixed elements where they were (behind the keyboard), so
+  // lift the panel by the keyboard's height (virtual-keyboards.md › "keep
+  // important parts of your interface visible while the virtual keyboard is
+  // onscreen").
+  useEffect(() => {
+    if (!draft || typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const update = () => {
+      const keyboard = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      popoverRef.current?.style.setProperty('--kb-offset', `${Math.round(keyboard)}px`);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
     };
   }, [draft]);
 
@@ -79,7 +101,7 @@ export default function BookmarkButton({ className = '' }: { className?: string 
         {savedAt !== null ? `已在 ${formatClock(savedAt)} 加上書籤` : ''}
       </span>
       {draft && (
-        <div className="bookmark-popover" role="dialog" aria-label="加書籤">
+        <div className="bookmark-popover" role="dialog" aria-label="加書籤" ref={popoverRef}>
           <div className="bookmark-popover-title">
             第 {currentTrack.index + 1} 集 · {formatClock(draft.t)}
           </div>

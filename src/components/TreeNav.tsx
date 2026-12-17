@@ -436,6 +436,8 @@ export default function TreeNav({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="search-input"
+            enterKeyHint="search"
+            autoComplete="off"
           />
           {searchQuery && (
             <button className="search-clear" onClick={() => setSearchQuery('')} aria-label="清除搜尋">

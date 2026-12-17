@@ -48,6 +48,8 @@ import { SIDEBAR_WIDTH_KEY, DEFAULT_SIDEBAR_WIDTH, parseSidebarWidth, clampSideb
 import { pushRecentCourse } from '@/lib/recentCourses';
 import { useServiceWorker } from '@/lib/useServiceWorker';
 import { useOverlayHistory, isOverlayHistoryEntry } from '@/lib/useOverlayHistory';
+import { useScrollLock } from '@/lib/useCompactLayout';
+import MobileTabBar from '@/components/MobileTabBar';
 import { trackDailyVisit, trackEvent } from '@/lib/usageStats';
 import { useAutoSync } from '@/lib/useAutoSync';
 import { parseCatalogNews, sameCatalogNews, type CatalogNews } from '@/lib/recentUpdates';
@@ -377,6 +379,9 @@ function MainLayout({
 /** Left-edge band (px) where a rightward swipe opens the mobile drawer. */
 const EDGE_SWIPE_MIN_X = 20;
 const EDGE_SWIPE_MAX_X = 60;
+/** Elements that scroll sideways themselves: a swipe on them is theirs. */
+const SIDE_SCROLLERS =
+  '.cf-cards, .course-meta-tags, .pdf-canvas-scroll, .tab-navigation, .split-view-container, input[type="range"], .speed-buttons-sm';
 
 export default function Home() {
   // Registers the offline worker once the page has loaded (no-op in dev).
@@ -482,53 +487,94 @@ export default function Home() {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // Touch gesture edge swipe to pull open/close mobile sidebar drawer
+  // Edge swipe opens the drawer, a leftward swipe closes it. The drawer
+  // follows the finger while it moves (gestures.md › "Handle gestures as
+  // responsively as possible"), and a swipe that starts on something that
+  // scrolls sideways (related-course cards, the tag row, a zoomed handout) is
+  // left to that element instead of also opening the drawer.
   useEffect(() => {
+    if (!isMobileViewport) return;
     let startX = 0;
     let startY = 0;
     let isEdgeSwipe = false;
+    let tracking = false;
+    let dx = 0;
+
+    const drawer = () => document.querySelector<HTMLElement>('.sidebar-wrapper');
+    const resetDrawerStyle = () => {
+      const el = drawer();
+      if (!el) return;
+      el.style.transform = '';
+      el.style.transition = '';
+    };
 
     const handleTouchStart = (e: TouchEvent) => {
+      tracking = false;
+      dx = 0;
       if (e.touches.length !== 1) return;
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
+      const target = e.target as Element | null;
+      const onSideScroller = Boolean(target?.closest?.(SIDE_SCROLLERS));
       // Start near the left edge, but not on it: the outermost ~20px belong
       // to iOS Safari's back gesture, and claiming them opened the drawer
       // while the browser was also navigating back.
-      isEdgeSwipe = startX >= EDGE_SWIPE_MIN_X && startX <= EDGE_SWIPE_MAX_X;
+      isEdgeSwipe =
+        !isMobileSidebarOpen && !onSideScroller && startX >= EDGE_SWIPE_MIN_X && startX <= EDGE_SWIPE_MAX_X;
     };
 
-    const handleTouchEnd = (e: TouchEvent) => {
-      if (e.changedTouches.length !== 1) return;
-      const endX = e.changedTouches[0].clientX;
-      const endY = e.changedTouches[0].clientY;
-      const deltaX = endX - startX;
-      const deltaY = Math.abs(endY - startY);
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || (!isEdgeSwipe && !isMobileSidebarOpen)) return;
+      dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (!tracking) {
+        // Decide once, on the first clear movement: sideways and the right way.
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (Math.abs(dy) > Math.abs(dx) || (isEdgeSwipe ? dx <= 0 : dx >= 0)) {
+          isEdgeSwipe = false;
+          return;
+        }
+        tracking = true;
+      }
+      const el = drawer();
+      if (!el) return;
+      const width = el.offsetWidth || 320;
+      el.style.transition = 'none';
+      el.style.transform = isMobileSidebarOpen
+        ? `translateX(${Math.max(-width, Math.min(0, dx))}px)`
+        : `translateX(${Math.min(0, -width + dx)}px)`;
+    };
 
-      // Horizontal swipe to right from left edge -> pull open sidebar
-      if (isEdgeSwipe && deltaX > 50 && deltaY < 80) {
-        setIsMobileSidebarOpen(true);
-      }
-      // Horizontal swipe to left while sidebar is open -> pull close sidebar
-      else if (isMobileSidebarOpen && deltaX < -50 && deltaY < 80) {
-        setIsMobileSidebarOpen(false);
-      }
+    const handleTouchEnd = () => {
+      if (!tracking) return;
+      tracking = false;
+      resetDrawerStyle();
+      if (!isMobileSidebarOpen && isEdgeSwipe && dx > 50) setIsMobileSidebarOpen(true);
+      else if (isMobileSidebarOpen && dx < -50) setIsMobileSidebarOpen(false);
+      isEdgeSwipe = false;
     };
 
     window.addEventListener('touchstart', handleTouchStart, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
     window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
 
     return () => {
       window.removeEventListener('touchstart', handleTouchStart);
+      window.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('touchcancel', handleTouchEnd);
+      resetDrawerStyle();
     };
-  }, [isMobileSidebarOpen]);
+  }, [isMobileSidebarOpen, isMobileViewport]);
 
   // Back closes the phone drawer and the settings dialog before it leaves
   // the page (Android back button, iOS back swipe).
   const closeDrawer = useCallback(() => setIsMobileSidebarOpen(false), []);
   const closeSettings = useCallback(() => setIsSettingsOpenState(false), []);
   useOverlayHistory('drawer', isMobileViewport && isMobileSidebarOpen, closeDrawer);
+  useScrollLock('drawer', isMobileViewport && isMobileSidebarOpen);
+  useScrollLock('settings', isMobileViewport && isSettingsOpen);
   useOverlayHistory('settings', isSettingsOpen, closeSettings);
 
   // Press Escape to exit Zen focus mode
@@ -947,7 +993,10 @@ export default function Home() {
   useEffect(() => {
     if (!isMobileSidebarOpen) return;
     const drawer = document.getElementById('course-drawer');
-    const focusTimer = setTimeout(() => drawer?.focus({ preventScroll: true }), 0);
+    // Not when 搜尋 already put focus on the drawer's search box.
+    const focusTimer = setTimeout(() => {
+      if (!drawer?.contains(document.activeElement)) drawer?.focus({ preventScroll: true });
+    }, 0);
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsMobileSidebarOpen(false);
     };
@@ -961,6 +1010,20 @@ export default function Home() {
       }
     };
   }, [isMobileSidebarOpen]);
+
+  /**
+   * 搜尋: open the drawer with its search box focused. The focus call has to
+   * run inside the tap itself or iOS will not raise the keyboard, so the
+   * drawer's `inert` is lifted here rather than waiting for the re-render.
+   */
+  const handleOpenSearch = useCallback(() => {
+    setIsSettingsOpen(false);
+    setIsMobileSidebarOpen(true);
+    const drawer = document.getElementById('course-drawer');
+    if (drawer) drawer.inert = false;
+    const input = drawer?.querySelector<HTMLInputElement>('.search-input');
+    input?.focus({ preventScroll: true });
+  }, [setIsSettingsOpen]);
 
   const handleGoHome = useCallback(() => {
     setSelectedCourse(null);
@@ -1089,6 +1152,26 @@ export default function Home() {
 
         {/* Global Floating Audio Player */}
         <GlobalAudioPlayer onOpenPlayingCourse={handleOpenPlayingCourse} />
+
+        {/* Phones: 首頁 / 目錄 / 搜尋 / 設定 within thumb reach. */}
+        {!isZenMode && (
+          <MobileTabBar
+            current={
+              isSettingsOpen
+                ? 'settings'
+                : isMobileSidebarOpen
+                  ? 'drawer'
+                  : !selectedCourse && !selectedDir
+                    ? 'home'
+                    : null
+            }
+            isDrawerOpen={isMobileSidebarOpen}
+            onHome={handleGoHome}
+            onDrawer={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+            onSearch={handleOpenSearch}
+            onSettings={() => setIsSettingsOpen(true)}
+          />
+        )}
       </div>
     </AudioProvider>
   );

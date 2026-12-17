@@ -132,6 +132,7 @@ export default function SettingsModal({
   const [isResizing, setIsResizing] = useState<boolean>(false);
   const logBodyRef = useRef<HTMLPreElement>(null);
   const modalCardRef = useRef<HTMLDivElement>(null);
+  const sheetDragRef = useRef<{ y0: number; dy: number } | null>(null);
 
   // Restore saved custom modal width
   useEffect(() => {
@@ -607,10 +608,33 @@ export default function SettingsModal({
     }
   };
 
+  /** Phones: the dialog is a bottom sheet; a swipe down its grabber closes it. */
+  const onGrabberTouchStart = (e: React.TouchEvent) => {
+    sheetDragRef.current = { y0: e.touches[0].clientY, dy: 0 };
+  };
+  const onGrabberTouchMove = (e: React.TouchEvent) => {
+    const drag = sheetDragRef.current;
+    const card = modalCardRef.current;
+    if (!drag || !card) return;
+    drag.dy = Math.max(0, e.touches[0].clientY - drag.y0);
+    card.style.transform = `translateY(${drag.dy}px)`;
+    card.style.transition = 'none';
+  };
+  const onGrabberTouchEnd = () => {
+    const drag = sheetDragRef.current;
+    sheetDragRef.current = null;
+    const card = modalCardRef.current;
+    if (card) {
+      card.style.transform = '';
+      card.style.transition = '';
+    }
+    if (drag && drag.dy > 80) onClose();
+  };
+
   if (!isOpen) return null;
 
   return (
-    <div className="modal-backdrop" onClick={handleBackdropClick}>
+    <div className="modal-backdrop settings-backdrop" onClick={handleBackdropClick}>
       <div
         ref={modalCardRef}
         className={`settings-modal-card shadow-card ${isResizing ? 'resizing' : ''}`}
@@ -621,7 +645,17 @@ export default function SettingsModal({
         aria-label="設定"
         tabIndex={-1}
       >
-        {/* Mouse Drag Resize Handles */}
+        <div
+          className="sheet-grabber"
+          onTouchStart={onGrabberTouchStart}
+          onTouchMove={onGrabberTouchMove}
+          onTouchEnd={onGrabberTouchEnd}
+          onTouchCancel={onGrabberTouchEnd}
+          aria-hidden="true"
+        >
+          <span />
+        </div>
+                {/* Mouse Drag Resize Handles */}
         <div
           className="modal-resize-handle-right"
           onMouseDown={handleMouseDownResize}
