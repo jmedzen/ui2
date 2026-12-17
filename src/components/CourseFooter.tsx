@@ -178,6 +178,10 @@ export default function CourseFooter({
   const seriesNext = series?.next ?? null;
 
   let eyebrow = '繼續研讀';
+  // Which course this step is about. The headline alone (「從第 1 集開始聽」)
+  // never said so, and a footer reached by scrolling may be far below the
+  // title; the series/extension states name another course in the headline.
+  let courseLine: string | null = `《${course.name}》`;
   let headline: string;
   let detail: string;
   if (summary && nowPlaying) {
@@ -204,10 +208,12 @@ export default function CourseFooter({
       : '可以從第 1 集再複習一遍，或從下方挑選同類講記';
   } else if (seriesNext) {
     eyebrow = '系列下一部';
+    courseLine = null;
     headline = seriesNext.name;
     detail = `系列《${series?.title}》第 ${(series?.position ?? 0) + 2} / ${series?.total} 部`;
   } else {
     eyebrow = '延伸研讀';
+    courseLine = null;
     headline = `《${topicLabelOf(course)}》相關講記`;
     detail = '從下方的同類講記繼續，或瀏覽整個分類';
   }
@@ -258,6 +264,11 @@ export default function CourseFooter({
         <div className="cf-next-text">
           <span className="cf-eyebrow">{eyebrow}</span>
           <h2 className="cf-next-title" id="cf-next-title">
+            {courseLine && (
+              <span className="cf-next-course" title={course.name}>
+                {courseLine}
+              </span>
+            )}
             {headline}
           </h2>
           <p className="cf-next-detail">{detail}</p>
