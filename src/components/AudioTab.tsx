@@ -8,6 +8,7 @@ import type { AudioTrackInfo } from '@/lib/courseMedia';
 import { isEpisodeFinished, type EpisodeProgress } from '@/lib/playbackStore';
 import { isSavedOffline } from '@/lib/offlineMedia';
 import ListErrorState from './ListErrorState';
+import type { AutoRetryState } from '@/lib/useAutoRetry';
 
 interface AudioTabProps {
   tracks: AudioTrackInfo[];
@@ -23,6 +24,8 @@ interface AudioTabProps {
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
+  /** Automatic retry loop for this list, shown on the error state. */
+  autoRetry?: AutoRetryState;
   /** Filename of the episode currently loaded in the player, if any. */
   currentFilename: string | null;
   isPlaying: boolean;
@@ -75,6 +78,7 @@ export default function AudioTab({
   isLoading,
   error,
   onRetry,
+  autoRetry,
   currentFilename,
   isPlaying,
   progress,
@@ -156,7 +160,7 @@ export default function AudioTab({
           <p>正在載入音訊清單...</p>
         </div>
       ) : error ? (
-        <ListErrorState message={error} onRetry={onRetry} />
+        <ListErrorState message={error} onRetry={onRetry} autoRetry={autoRetry} />
       ) : tracks.length === 0 ? (
         <div className="no-audio-state">
           <p>尚無線上記錄之音訊檔案，或正在數據庫同步中</p>
