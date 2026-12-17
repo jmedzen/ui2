@@ -37,6 +37,7 @@ import ListErrorState from './ListErrorState';
 import AudioTab from './AudioTab';
 import NotesTab from './NotesTab';
 import CourseFooter from './CourseFooter';
+import { useAutoRetry } from '@/lib/useAutoRetry';
 import type { DirKey, DirMediaFilter } from '@/lib/catalogDirectory';
 import type { CatalogNews } from '@/lib/recentUpdates';
 import { getNotesServerSnapshot, getNotesSnapshot, subscribeNotes } from '@/lib/studyNotes';
@@ -200,15 +201,39 @@ export default function CourseDetail({
   const [reloadToken, setReloadToken] = useState<number>(0);
   const retryLoad = () => setReloadToken((n) => n + 1);
 
+  /*
+   * Per-list tokens for automatic retries. An automatic retry re-runs only the
+   * list that failed, so a working audio list (possibly playing) is not
+   * cleared and re-fetched because the handout listing is down. Each hook sees
+   * `reloadToken + its own token`, which changes when either one does.
+   */
+  const [audioAutoToken, setAudioAutoToken] = useState<number>(0);
+  const [videoAutoToken, setVideoAutoToken] = useState<number>(0);
+  const [pdfAutoToken, setPdfAutoToken] = useState<number>(0);
+  const retryAudio = useCallback(() => setAudioAutoToken((n) => n + 1), []);
+  const retryVideo = useCallback(() => setVideoAutoToken((n) => n + 1), []);
+  const retryPdf = useCallback(() => setPdfAutoToken((n) => n + 1), []);
+
   // Discovery for the three lists lives in its own hooks; each owns its own
   // loading and failure state so a broken video listing cannot mask the audio
   // list's status.
   const { tracks: audioTracks, availableVolumes, isLoading: isLoadingAudio, error: audioError } =
-    useAudioTracks(course, reloadToken);
+    useAudioTracks(course, reloadToken + audioAutoToken);
   const { tracks: videoTracks, isLoading: isLoadingVideo, error: videoError } =
-    useVideoTracks(course, reloadToken);
+    useVideoTracks(course, reloadToken + videoAutoToken);
   const { tracks: pdfTracks, isLoading: isLoadingPdf, error: pdfError } =
-    usePdfTracks(course, reloadToken);
+    usePdfTracks(course, reloadToken + pdfAutoToken);
+
+  // One automatic retry loop per list per course (see useAutoRetry).
+  const audioAutoRetry = useAutoRetry({
+    key: `audio:${course.id}`, failed: audioError !== null, loading: isLoadingAudio, retry: retryAudio
+  });
+  const videoAutoRetry = useAutoRetry({
+    key: `video:${course.id}`, failed: videoError !== null, loading: isLoadingVideo, retry: retryVideo
+  });
+  const pdfAutoRetry = useAutoRetry({
+    key: `pdf:${course.id}`, failed: pdfError !== null, loading: isLoadingPdf, retry: retryPdf
+  });
   /** Audio + handout side by side, for the 413 courses that have both. */
   const hasStudyView = pdfTracks.length > 0 && audioTracks.length > 0;
 
@@ -873,6 +898,7 @@ export default function CourseDetail({
       isLoading={isLoadingAudio}
       error={audioError}
       onRetry={retryLoad}
+      autoRetry={audioAutoRetry}
       currentFilename={
         currentTrack?.courseId === course.id ? currentTrack.filename : null
       }
@@ -1250,7 +1276,7 @@ export default function CourseDetail({
                   <p>正在載入影音講記清單...</p>
                 </div>
               ) : videoError ? (
-                <ListErrorState message={videoError} onRetry={retryLoad} />
+                <ListErrorState message={videoError} onRetry={retryLoad} autoRetry={videoAutoRetry} />
               ) : (
                 <VideoPlayer
                   tracks={videoTracks}
@@ -1273,7 +1299,7 @@ export default function CourseDetail({
                   <p>正在載入講義 PDF 清單...</p>
                 </div>
               ) : pdfError ? (
-                <ListErrorState message={pdfError} onRetry={retryLoad} />
+                <ListErrorState message={pdfError} onRetry={retryLoad} autoRetry={pdfAutoRetry} />
               ) : (
                 <PdfViewer
                   pdfs={pdfTracks}
