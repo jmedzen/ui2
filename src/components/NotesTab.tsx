@@ -7,9 +7,11 @@ import {
   getNotesSnapshot,
   notesForCourse,
   notesToMarkdown,
+  restoreNote,
   subscribeNotes,
   updateNoteText,
-  MAX_NOTE_TEXT
+  MAX_NOTE_TEXT,
+  type StudyNote
 } from '@/lib/studyNotes';
 import { formatClock } from '@/lib/courseProgress';
 
@@ -40,13 +42,35 @@ export default function NotesTab({ courseId, courseName, onPlayAt }: NotesTabPro
   const all = useSyncExternalStore(subscribeNotes, getNotesSnapshot, getNotesServerSnapshot);
   const notes = useMemo(() => notesForCourse(all, courseId), [all, courseId]);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  /** The note just deleted, offered back until the reader moves on. */
+  const [lastDeleted, setLastDeleted] = useState<StudyNote | null>(null);
+
+  const undoBar = lastDeleted && (
+    <div className="notes-undo-bar" role="status">
+      <span>已刪除一則筆記。</span>
+      <button
+        type="button"
+        className="home-action-btn secondary"
+        onClick={() => {
+          restoreNote(lastDeleted);
+          setLastDeleted(null);
+        }}
+      >
+        復原
+      </button>
+      <button type="button" className="note-action" onClick={() => setLastDeleted(null)} aria-label="關閉提示">
+        關閉
+      </button>
+    </div>
+  );
 
   if (notes.length === 0) {
     return (
       <div className="notes-empty">
+        {undoBar}
         <p>還沒有這門課的筆記。</p>
         <p className="notes-empty-hint">
-          聽講時按播放列的 🔖（電腦可按 B 鍵），就能在當下的時間點記一句心得；之後在這裡點時間即可回到那一段重聽。
+          聽講時按播放列的書籤鈕（電腦可按 B 鍵），就能在當下的時間點記一句心得；之後在這裡點時間即可回到那一段重聽。
         </p>
       </div>
     );
@@ -54,6 +78,7 @@ export default function NotesTab({ courseId, courseName, onPlayAt }: NotesTabPro
 
   return (
     <div className="notes-tab">
+      {undoBar}
       <div className="notes-toolbar">
         <span className="notes-count">共 {notes.length} 則筆記</span>
         <button
@@ -61,7 +86,7 @@ export default function NotesTab({ courseId, courseName, onPlayAt }: NotesTabPro
           className="home-action-btn secondary"
           onClick={() => downloadText(notesToMarkdown(notes, `${courseName} 學習筆記`), `${courseName}-筆記.md`)}
         >
-          ⬇️ 匯出筆記（Markdown）
+          匯出筆記（Markdown）
         </button>
       </div>
       <ul className="notes-list">
@@ -115,7 +140,10 @@ export default function NotesTab({ courseId, courseName, onPlayAt }: NotesTabPro
                   type="button"
                   className="note-action danger"
                   onClick={() => {
-                    if (window.confirm('刪除這則筆記？')) deleteNote(note.id);
+                    // No confirmation dialog: deleting is common and undoable
+                    // (Apple HIG alerts.md), so the 復原 bar below brings it back.
+                    setLastDeleted(note);
+                    deleteNote(note.id);
                   }}
                 >
                   刪除

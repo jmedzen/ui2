@@ -141,6 +141,20 @@ export function deleteNote(id: string, storage: SafeStorage | null = browserStor
   writeNoteMap(map, storage);
 }
 
+/**
+ * Undoes a delete: puts the note back with its text and a fresh timestamp,
+ * so the restored copy also wins over the tombstone on other devices.
+ */
+export function restoreNote(
+  note: StudyNote,
+  storage: SafeStorage | null = browserStorage(),
+  now: number = Date.now()
+): void {
+  const map = readNoteMap(storage);
+  map[note.id] = { ...note, deleted: undefined, at: now };
+  writeNoteMap(map, storage);
+}
+
 let snapshotRaw: string | null | undefined;
 let snapshotValue: StudyNote[] = [];
 const EMPTY: StudyNote[] = [];

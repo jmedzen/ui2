@@ -223,7 +223,7 @@
   color: var(--text-primary);
   padding: 6px 10px;
   border-radius: 8px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 500;
   cursor: pointer;
   outline: none;

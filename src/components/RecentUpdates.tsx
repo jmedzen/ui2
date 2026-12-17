@@ -42,7 +42,7 @@ export default function RecentUpdates({ news, courses, onSelectCourse }: RecentU
     <section className="home-updates-section" aria-labelledby="home-updates-title">
       <div className="section-header section-header-row">
         <h2 className="section-title" id="home-updates-title">
-          🆕 最近更新
+          最近更新
         </h2>
         {news.scannedAt && <span className="home-updates-scanned">最近刷新：{scanLabel(news.scannedAt)}</span>}
       </div>

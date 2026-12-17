@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useCallback, useDeferredValue, useState, useSyncExternalStore } from 'react';
+import Icon from './Icon';
 import { CourseItem } from '@/types/course';
 import {
   subscribeProgress,
@@ -12,7 +13,6 @@ import {
   pickDailySaying,
   sayingText,
   describeCourse,
-  iconForCourse,
   dayLabelFromIndex,
   DAILY_PICK_COUNT
 } from '@/lib/dailyPicks';
@@ -124,7 +124,7 @@ export default function HomePortal({
 
   // Core featured courses list
   const featuredCourses = useMemo(() => {
-    const list: { course: CourseItem; tag: string; desc: string; icon: string }[] = [];
+    const list: { course: CourseItem; tag: string; desc: string }[] = [];
 
     // 《瑜伽師地論》 is not repeated here: the hero button and the 論藏 card
     // already lead to it, and a third card for it pushed the others down.
@@ -132,8 +132,7 @@ export default function HomePortal({
       list.push({
         course: diamondCourse,
         tag: '般若經藏 · 真空妙有',
-        desc: '開演一切法無我、無人、無眾生、無壽者之究竟離相空觀，悟入無生法忍。',
-        icon: '💎'
+        desc: '開演一切法無我、無人、無眾生、無壽者之究竟離相空觀，悟入無生法忍。'
       });
     }
 
@@ -141,8 +140,7 @@ export default function HomePortal({
       list.push({
         course: prajnaCourse,
         tag: '根本大經 · 菩薩廣行',
-        desc: '大乘般若根本大部經典，深入詮釋二道五菩提、六波羅蜜多與諸法實相。',
-        icon: '🪷'
+        desc: '大乘般若根本大部經典，深入詮釋二道五菩提、六波羅蜜多與諸法實相。'
       });
     }
 
@@ -150,8 +148,7 @@ export default function HomePortal({
       list.push({
         course: ahanCourse,
         tag: '原始正法 · 根本解脫',
-        desc: '佛陀原始法教根本，如實觀察五蘊、十二處、十八界之無常、苦、空、無我。',
-        icon: '📜'
+        desc: '佛陀原始法教根本，如實觀察五蘊、十二處、十八界之無常、苦、空、無我。'
       });
     }
 
@@ -159,8 +156,7 @@ export default function HomePortal({
       list.push({
         course: sastraCourse,
         tag: '龍樹大論 · 空宗寶典',
-        desc: '龍樹菩薩釋大般若經之無盡寶藏，抉擇性空幻有，引導學人圓滿大乘佛道。',
-        icon: '🏛️'
+        desc: '龍樹菩薩釋大般若經之無盡寶藏，抉擇性空幻有，引導學人圓滿大乘佛道。'
       });
     }
 
@@ -168,8 +164,7 @@ export default function HomePortal({
       list.push({
         course: samathaCourse,
         tag: '止觀雙運 · 實修指南',
-        desc: '詳盡指導奢摩他（止）與毘婆舍那（觀）修習次第，入定離障、開顯聖智。',
-        icon: '🧘'
+        desc: '詳盡指導奢摩他（止）與毘婆舍那（觀）修習次第，入定離障、開顯聖智。'
       });
     }
 
@@ -284,13 +279,9 @@ export default function HomePortal({
     <div className="home-portal-pane">
       {!hasCatalog && (
         <section className="home-hero-card">
-          <div className="home-hero-badge">
-            <span className="home-hero-flower">🌸</span>
-            <span className="home-hero-tag">玅境法軒 · 典藏總覽</span>
-          </div>
           <h1 className="home-hero-title">課程資料庫尚未載入</h1>
           <p className="home-hero-intro">
-            目前無法取得課程目錄。請於「⚙️ 設定 → 📜 媒體同步與掃描紀錄」執行同步，或稍後再試。
+            目前無法取得課程目錄。請於「設定 → 媒體同步與掃描紀錄」執行同步，或稍後再試。
           </p>
         </section>
       )}
@@ -299,7 +290,7 @@ export default function HomePortal({
           the home page now, so this card is how they get back to a lecture. */}
       {hasCatalog && resumeCourse && recentProgress && (
         <section className="home-resume-card">
-          <div className="resume-card-icon">⏱️</div>
+          <div className="resume-card-icon"><Icon name="clock" /></div>
           <div className="resume-card-body">
             <span className="resume-card-eyebrow">繼續上次的研讀</span>
             <h2 className="resume-card-course">{resumeCourse.name}</h2>
@@ -358,10 +349,6 @@ export default function HomePortal({
       {/* Hero Welcome Banner */}
       {hasCatalog && (
       <section className="home-hero-card">
-        <div className="home-hero-badge">
-          <span className="home-hero-flower">🌸</span>
-          <span className="home-hero-tag">玅境法軒 · 典藏總覽</span>
-        </div>
 
         <h1 className="home-hero-title">玅境長老經典講記典藏庫</h1>
 
@@ -377,7 +364,7 @@ export default function HomePortal({
           <input
             type="search"
             className="home-search-input"
-            placeholder={`🔍 搜尋 ${totalCourses} 門課程：經論名稱、地點、年份…`}
+            placeholder={`搜尋 ${totalCourses} 門課程：經論名稱、地點、年份…`}
             aria-label="搜尋課程"
             value={homeQuery}
             onChange={(e) => {
@@ -452,7 +439,7 @@ export default function HomePortal({
               onClick={() => onSelectCourse(yogaCourse)}
               title="立即進入長老一生弘化之重心典藏《瑜伽師地論》"
             >
-              🌟 開始研讀核心講記：《瑜伽師地論》
+              開始研讀核心講記：《瑜伽師地論》
             </button>
           )}
 
@@ -462,7 +449,7 @@ export default function HomePortal({
               onClick={onOpenMobileMenu}
               title="展開目錄檢視所有經論課程"
             >
-              ☰ 展開 {totalCourses} 門全站目錄
+              展開 {totalCourses} 門全站目錄
             </button>
           )}
         </div>
@@ -484,7 +471,7 @@ export default function HomePortal({
       {/* 今日法語: one short teaching a day from 法語珠璣. */}
       {dailySaying && (
         <section className="daily-saying-card" aria-label="今日法語">
-          <span className="daily-saying-label">🪷 今日法語</span>
+          <span className="daily-saying-label">今日法語</span>
           <p className="daily-saying-text">「{sayingText(dailySaying.name)}」</p>
           <div className="daily-saying-actions">
             <button
@@ -520,14 +507,14 @@ export default function HomePortal({
       {hasCatalog && (
       <section className="home-divisions-section">
         <div className="section-header">
-          <h2 className="section-title">🗂️ 經論分類與核心講記</h2>
+          <h2 className="section-title">經論分類與核心講記</h2>
           <span className="section-subtitle">點選代表經典，直接進入研讀</span>
         </div>
 
         <div className="home-divisions-grid">
           <div className="division-card">
             <div className="division-header">
-              <span className="division-icon">📖</span>
+              <span className="division-icon"><Icon name="book" /></span>
               <div>
                 <h3 className="division-name">佛法經論（經藏）</h3>
                 <span className="division-meta">佛陀親說根本大乘經</span>
@@ -557,7 +544,7 @@ export default function HomePortal({
 
           <div className="division-card">
             <div className="division-header">
-              <span className="division-icon">🏛️</span>
+              <span className="division-icon"><Icon name="document" /></span>
               <div>
                 <h3 className="division-name">釋論發微（論藏）</h3>
                 <span className="division-meta">菩薩造論顯明正理</span>
@@ -582,7 +569,7 @@ export default function HomePortal({
 
           <div className="division-card">
             <div className="division-header">
-              <span className="division-icon">🧘</span>
+              <span className="division-icon"><Icon name="lotus" /></span>
               <div>
                 <h3 className="division-name">禪修止觀（實修）</h3>
                 <span className="division-meta">定慧等持身心寂滅</span>
@@ -610,7 +597,7 @@ export default function HomePortal({
       {hasCatalog && dailyPicks.length > 0 && (
         <section className="home-daily-section">
           <div className="section-header">
-            <h2 className="section-title">🎲 今日隨機推薦</h2>
+            <h2 className="section-title">今日隨機推薦</h2>
             <span className="section-subtitle">
               每日更新一次的三部講記 · 為您與今日的因緣挑選
             </span>
@@ -633,7 +620,7 @@ export default function HomePortal({
                 }}
               >
                 <div className="featured-card-top">
-                  <span className="featured-icon">{iconForCourse(course)}</span>
+                  <span className="featured-icon"><Icon name={course.video_path ? 'video' : 'audio'} /></span>
                   <span className="featured-tag">{course.topic_title || '典藏講記'}</span>
                 </div>
 
@@ -642,22 +629,22 @@ export default function HomePortal({
                 <p className="featured-desc">{describeCourse(course)}</p>
 
                 <div className="featured-meta-row">
-                  <span className="featured-meta-item">📍 {course.location || '法雲寺禪學院'}</span>
+                  <span className="featured-meta-item">{course.location || '法雲寺禪學院'}</span>
                   {course.time && (
                     <span className="featured-meta-item">
-                      🗓️ {/年/.test(String(course.time)) ? course.time : `${course.time} 年`}
+                      {/年/.test(String(course.time)) ? course.time : `${course.time} 年`}
                     </span>
                   )}
                   {course.total_episodes > 0 && (
-                    <span className="featured-meta-item">🎧 {course.total_episodes} 講</span>
+                    <span className="featured-meta-item">{course.total_episodes} 講</span>
                   )}
                 </div>
 
                 <div className="featured-footer">
                   <div className="featured-badges">
-                    {course.total_episodes > 0 && <span className="media-badge audio">🎙️ 音訊</span>}
-                    {course.video_path && <span className="media-badge video">🎥 影音</span>}
-                    {course.pdfs && course.pdfs.length > 0 && <span className="media-badge pdf">📚 講義</span>}
+                    {course.total_episodes > 0 && <span className="media-badge audio">音訊</span>}
+                    {course.video_path && <span className="media-badge video">影音</span>}
+                    {course.pdfs && course.pdfs.length > 0 && <span className="media-badge pdf">講義</span>}
                   </div>
                   <span className="featured-enter-btn">開始研讀 ➜</span>
                 </div>

@@ -259,7 +259,7 @@ export default function CourseFooter({
             </button>
           )}
           <button type="button" className="cf-btn cf-btn-ghost" onClick={onOpenNotes}>
-            {noteCount > 0 ? `📝 本課筆記 ${noteCount} 則` : '📝 寫下心得'}
+            {noteCount > 0 ? `本課筆記 ${noteCount} 則` : '寫下心得'}
           </button>
           {onToggleFavorite && (
             <button

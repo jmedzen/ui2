@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Icon from './Icon';
 import { useAudio } from '@/context/AudioContext';
 import { addNote, MAX_NOTE_TEXT } from '@/lib/studyNotes';
 import { formatClock } from '@/lib/courseProgress';
@@ -72,7 +73,7 @@ export default function BookmarkButton({ className = '' }: { className?: string 
         aria-expanded={Boolean(draft)}
         data-bookmark-button=""
       >
-        {savedAt !== null ? '✅' : '🔖'}
+        <Icon name={savedAt !== null ? 'check' : 'bookmark'} />
       </button>
       <span className="visually-hidden" role="status" aria-live="polite">
         {savedAt !== null ? `已在 ${formatClock(savedAt)} 加上書籤` : ''}
@@ -80,7 +81,7 @@ export default function BookmarkButton({ className = '' }: { className?: string 
       {draft && (
         <div className="bookmark-popover" role="dialog" aria-label="加書籤">
           <div className="bookmark-popover-title">
-            🔖 第 {currentTrack.index + 1} 集 · {formatClock(draft.t)}
+            第 {currentTrack.index + 1} 集 · {formatClock(draft.t)}
           </div>
           <textarea
             ref={inputRef}

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from 'react';
+import Icon from './Icon';
 import { CourseItem } from '@/types/course';
 import { useAudio } from '@/context/AudioContext';
 import { getKeyedStringStore } from '@/lib/stringStore';
@@ -376,6 +377,15 @@ export default function CourseDetail({
     }
   }
 
+  /**
+   * The tab bar shows five tabs at most (Apple HIG segmented-controls.md:
+   * "no more than about five segments on iPhone"; there used to be seven).
+   * The two side-by-side reading modes live inside 講義 as a 閱讀方式 switch,
+   * so 'study' and 'split' highlight the 講義 tab.
+   */
+  const primaryTab: ActiveTab = activeTab === 'study' || activeTab === 'split' ? 'pdf' : activeTab;
+  const hasSplitView = hasVideo && pdfTracks.length > 0;
+
   const handleTabClick = (tab: ActiveTab) => {
     if ((tab === 'video' || tab === 'split') && !hasVideo) {
       return;
@@ -397,11 +407,9 @@ export default function CourseDetail({
     const order: ActiveTab[] = ['audio'];
     if (hasVideo) order.push('video');
     order.push('pdf');
-    if (hasStudyView) order.push('study');
-    if (hasVideo && pdfTracks.length > 0) order.push('split');
     order.push('notes');
     order.push('info');
-    const i = order.indexOf(activeTab);
+    const i = order.indexOf(primaryTab);
     let next: ActiveTab | null = null;
     if (e.key === 'ArrowRight') next = order[(i + 1) % order.length];
     else if (e.key === 'ArrowLeft') next = order[(i - 1 + order.length) % order.length];
@@ -902,7 +910,8 @@ export default function CourseDetail({
                 title={isFavorite ? '從「我的收藏」移除本課程' : '加入「我的收藏」快速回訪'}
                 aria-pressed={Boolean(isFavorite)}
               >
-                {isFavorite ? '★ 已收藏' : '☆ 收藏'}
+                <Icon name={isFavorite ? 'star-filled' : 'star'} size={1} />
+                {isFavorite ? '已收藏' : '收藏'}
               </button>
             )}
             {onToggleZenMode && (
@@ -911,7 +920,8 @@ export default function CourseDetail({
                 onClick={onToggleZenMode}
                 title={isZenMode ? '退出禪境專注模式 (Esc)' : '一鍵開啟禪境專注模式 (全螢幕研經聽法)'}
               >
-                {isZenMode ? '✕ 退出專注 (Esc)' : '⛶ 禪境專注'}
+                <Icon name={isZenMode ? 'close' : 'expand'} size={1} />
+                {isZenMode ? '退出專注 (Esc)' : '禪境專注'}
               </button>
             )}
           </div>
@@ -924,7 +934,7 @@ export default function CourseDetail({
           <span className={`course-level level-${guide.level}`} title={guide.levelNote}>
             建議程度：{guide.level}
           </span>
-          {guide.pathNote && <span className="course-guide-path">🧭 {guide.pathNote}</span>}
+          {guide.pathNote && <span className="course-guide-path">{guide.pathNote}</span>}
           {guide.text && <span className="course-guide-text">{guide.text}</span>}
         </p>
 
@@ -939,17 +949,17 @@ export default function CourseDetail({
             音訊集數：{audioTracks.length || course.total_episodes || 0} 集
           </span>
           {hasVideo && (
-            <span className="meta-tag video-badge-tag">🎥 影音講記檔</span>
+            <span className="meta-tag video-badge-tag">有影音講記</span>
           )}
           {course.pdfs && course.pdfs.length > 0 && (
-            <span className="meta-tag pdf-badge">📄 包含 {course.pdfs.length} 份 PDF 筆記講義</span>
+            <span className="meta-tag pdf-badge">{course.pdfs.length} 份講義</span>
           )}
         </div>
 
         {series && (
           <nav className="course-series-nav" aria-label="系列課程">
             <span className="course-series-label">
-              📚 系列《{series.title}》第 {series.position + 1} / {series.total} 部
+              系列《{series.title}》第 {series.position + 1} / {series.total} 部
             </span>
             {series.prev && onOpenCourse && (
               <button
@@ -1010,11 +1020,12 @@ export default function CourseDetail({
                     startEpisode(courseSummary.next.index, courseSummary.next.position);
                   }}
                 >
+                  <Icon name="play" size={1} />
                   {courseSummary.next.reason === 'resume'
-                    ? `▶ 接續第 ${courseSummary.next.index + 1} 集（${formatClock(courseSummary.next.position)}）`
+                    ? `接續第 ${courseSummary.next.index + 1} 集（${formatClock(courseSummary.next.position)}）`
                     : courseSummary.next.reason === 'next'
-                      ? `▶ 繼續第 ${courseSummary.next.index + 1} 集`
-                      : '▶ 從第 1 集開始'}
+                      ? `繼續第 ${courseSummary.next.index + 1} 集`
+                      : '從第 1 集開始'}
                 </button>
               ) : (
                 <>
@@ -1028,7 +1039,7 @@ export default function CourseDetail({
                     }}
                     title={series.next.name}
                   >
-                    ▶ 下一部：{series.next.name}
+                    <Icon name="play" size={1} /> 下一部：{series.next.name}
                   </button>
                 )}
                 <button
@@ -1037,14 +1048,14 @@ export default function CourseDetail({
                   onClick={() => startEpisode(audioTracks[0]?.index ?? 0, 0)}
                   title="從第 1 集重新聽一遍"
                 >
-                  ↺ 從第 1 集複習
+                  <Icon name="rotate-ccw" size={1} /> 從第 1 集複習
                 </button>
                 </>
               )}
               {offlineStatus?.courseId === course.id ? (
                 <span className="course-offline-status" role="status">{offlineStatus.text}</span>
               ) : upcomingSaved ? (
-                <span className="course-offline-status">📥 接下來 {upcomingTracks.length} 集已可離線收聽</span>
+                <span className="course-offline-status"><Icon name="check" size={1} /> 接下來 {upcomingTracks.length} 集已可離線收聽</span>
               ) : (
                 upcomingTracks.length > 0 &&
                 canSaveOffline && (
@@ -1054,7 +1065,7 @@ export default function CourseDetail({
                     onClick={() => void handleSaveOffline()}
                     title="存到這台裝置，沒有網路（例如通勤、山上）也能聽"
                   >
-                    📥 下載接下來 {upcomingTracks.length} 集
+                    <Icon name="download" size={1} /> 下載接下來 {upcomingTracks.length} 集
                   </button>
                 )
               )}
@@ -1072,90 +1083,73 @@ export default function CourseDetail({
           onKeyDown={handleTabListKeyDown}
         >
           <button
-            className={`tab-btn ${activeTab === 'audio' ? 'active' : ''}`}
+            className={`tab-btn ${primaryTab === 'audio' ? 'active' : ''}`}
             role="tab"
-            aria-selected={activeTab === 'audio'}
+            aria-selected={primaryTab === 'audio'}
             onClick={() => handleTabClick('audio')}
             id="course-tab-audio"
             aria-controls="course-tabpanel"
-            tabIndex={activeTab === 'audio' ? 0 : -1}
+            tabIndex={primaryTab === 'audio' ? 0 : -1}
           >
-            🎵 音訊錄音 ({audioTracks.length || course.total_episodes || 0})
+            <Icon name="audio" />
+            <span className="tab-label">音訊</span>
+            <span className="tab-count">{audioTracks.length || course.total_episodes || 0}</span>
           </button>
           {hasVideo && (
             <button
-              className={`tab-btn ${activeTab === 'video' ? 'active' : ''}`}
+              className={`tab-btn ${primaryTab === 'video' ? 'active' : ''}`}
               role="tab"
-              aria-selected={activeTab === 'video'}
+              aria-selected={primaryTab === 'video'}
               onClick={() => handleTabClick('video')}
               id="course-tab-video"
               aria-controls="course-tabpanel"
-              tabIndex={activeTab === 'video' ? 0 : -1}
+              tabIndex={primaryTab === 'video' ? 0 : -1}
             >
               {/* Distinguish "still loading" from "loaded with 0 results": the
                   old `length || '載入中'` labelled a finished-but-empty list as
                   loading forever (e.g. after an upstream 502). */}
-              🎬 影音講記 ({isLoadingVideo ? '載入中' : videoTracks.length})
+              <Icon name="video" />
+              <span className="tab-label">影音</span>
+              <span className="tab-count">{isLoadingVideo ? '載入中' : videoTracks.length}</span>
             </button>
           )}
           <button
-            className={`tab-btn ${activeTab === 'pdf' ? 'active' : ''}`}
+            className={`tab-btn ${primaryTab === 'pdf' ? 'active' : ''}`}
             role="tab"
-            aria-selected={activeTab === 'pdf'}
+            aria-selected={primaryTab === 'pdf'}
             onClick={() => handleTabClick('pdf')}
             id="course-tab-pdf"
             aria-controls="course-tabpanel"
-            tabIndex={activeTab === 'pdf' ? 0 : -1}
+            tabIndex={primaryTab === 'pdf' ? 0 : -1}
           >
-            📄 筆記講義 ({pdfTracks.length})
+            <Icon name="document" />
+            <span className="tab-label">講義</span>
+            <span className="tab-count">{pdfTracks.length}</span>
           </button>
-          {hasStudyView && (
-            <button
-              className={`tab-btn ${activeTab === 'study' ? 'active' : ''}`}
-              role="tab"
-              aria-selected={activeTab === 'study'}
-              onClick={() => handleTabClick('study')}
-              id="course-tab-study"
-              aria-controls="course-tabpanel"
-              tabIndex={activeTab === 'study' ? 0 : -1}
-            >
-              🎧 音訊+講義對照
-            </button>
-          )}
-          {hasVideo && pdfTracks.length > 0 && (
-            <button
-              className={`tab-btn split-btn ${activeTab === 'split' ? 'active' : ''}`}
-              role="tab"
-              aria-selected={activeTab === 'split'}
-              onClick={() => handleTabClick('split')}
-              id="course-tab-split"
-              aria-controls="course-tabpanel"
-              tabIndex={activeTab === 'split' ? 0 : -1}
-            >
-              📺 影音+講義雙欄對照
-            </button>
-          )}
           <button
-            className={`tab-btn ${activeTab === 'notes' ? 'active' : ''}`}
+            className={`tab-btn ${primaryTab === 'notes' ? 'active' : ''}`}
             role="tab"
-            aria-selected={activeTab === 'notes'}
+            aria-selected={primaryTab === 'notes'}
             onClick={() => handleTabClick('notes')}
             id="course-tab-notes"
             aria-controls="course-tabpanel"
-            tabIndex={activeTab === 'notes' ? 0 : -1}
+            tabIndex={primaryTab === 'notes' ? 0 : -1}
           >
-            🔖 我的筆記{noteCount > 0 ? ` (${noteCount})` : ''}
+            <Icon name="notes" />
+            <span className="tab-label">筆記</span>
+            {noteCount > 0 && <span className="tab-count">{noteCount}</span>}
           </button>
           <button
-            className={`tab-btn ${activeTab === 'info' ? 'active' : ''}`}
+            className={`tab-btn ${primaryTab === 'info' ? 'active' : ''}`}
             role="tab"
-            aria-selected={activeTab === 'info'}
+            aria-selected={primaryTab === 'info'}
             onClick={() => handleTabClick('info')}
             id="course-tab-info"
             aria-controls="course-tabpanel"
-            tabIndex={activeTab === 'info' ? 0 : -1}
+            tabIndex={primaryTab === 'info' ? 0 : -1}
           >
-            ℹ️ 典藏資訊
+            <Icon name="info" />
+            <span className="tab-label">資訊</span>
           </button>
         </div>
 
@@ -1163,8 +1157,33 @@ export default function CourseDetail({
           className="tab-content-pane"
           role="tabpanel"
           id="course-tabpanel"
-          aria-labelledby={`course-tab-${activeTab}`}
+          aria-labelledby={`course-tab-${primaryTab}`}
         >
+          {/* 閱讀方式: the handout alone, or side by side with the audio or the
+              video. These were two extra top-level tabs. */}
+          {primaryTab === 'pdf' && (hasStudyView || hasSplitView) && (
+            <div className="reading-mode-control" role="radiogroup" aria-label="閱讀方式">
+              {([
+                ['pdf', '只看講義', true],
+                ['study', '邊聽邊讀', hasStudyView],
+                ['split', '影片對照', hasSplitView]
+              ] as const)
+                .filter(([, , available]) => available)
+                .map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="radio"
+                    aria-checked={activeTab === mode}
+                    className={`reading-mode-btn ${activeTab === mode ? 'active' : ''}`}
+                    onClick={() => handleTabClick(mode)}
+                  >
+                    <Icon name={mode === 'pdf' ? 'document' : mode === 'study' ? 'audio' : 'split'} size={1} />
+                    {label}
+                  </button>
+                ))}
+            </div>
+          )}
           {/* 1. Audio Track List Tab */}
           {activeTab === 'audio' && audioTabElement}
 
@@ -1173,7 +1192,7 @@ export default function CourseDetail({
             <div className="video-tab-content">
               {isLoadingVideo ? (
                 <div className="loading-state">
-                  <span className="loading-spinner">🎬</span>
+                  <span className="loading-spinner"><Icon name="video" /></span>
                   <p>正在載入影音講記清單...</p>
                 </div>
               ) : videoError ? (
@@ -1196,7 +1215,7 @@ export default function CourseDetail({
             <div className="pdf-tab-content">
               {isLoadingPdf ? (
                 <div className="loading-state">
-                  <span className="loading-spinner">📄</span>
+                  <span className="loading-spinner"><Icon name="document" /></span>
                   <p>正在載入講義 PDF 清單...</p>
                 </div>
               ) : pdfError ? (
@@ -1216,21 +1235,21 @@ export default function CourseDetail({
           {activeTab === 'study' && (
             <div className="split-view-container study-view" ref={splitContainerRef}>
               <div className="split-left-pane" style={{ flex: `0 0 ${splitRatio}%` }}>
-                <h3 className="split-pane-title">🎧 音訊錄音</h3>
+                <h3 className="split-pane-title">音訊</h3>
                 {audioTabElement}
               </div>
               <div
                 className="split-resizer"
                 onMouseDown={handleSplitMouseDown}
-                title="↔️ 左右拖曳調整雙欄比例"
+                title="左右拖曳調整雙欄比例"
               >
                 <span className="split-resizer-knob" />
               </div>
               <div className="split-right-pane" style={{ flex: 1 }}>
-                <h3 className="split-pane-title">📄 講義筆記對照</h3>
+                <h3 className="split-pane-title">講義</h3>
                 {isLoadingPdf ? (
                   <div className="loading-state">
-                    <span className="loading-spinner">📄</span>
+                    <span className="loading-spinner"><Icon name="document" /></span>
                     <p>正在載入講義 PDF 清單...</p>
                   </div>
                 ) : (
@@ -1249,7 +1268,7 @@ export default function CourseDetail({
           {activeTab === 'split' && (
             <div className="split-view-container" ref={splitContainerRef}>
               <div className="split-left-pane" style={{ flex: `0 0 ${splitRatio}%` }}>
-                <h3 className="split-pane-title">🎬 影音講記</h3>
+                <h3 className="split-pane-title">影音</h3>
                 <VideoPlayer
                   tracks={videoTracks}
                   currentTrackIndex={safeVideoIndex}
@@ -1262,12 +1281,12 @@ export default function CourseDetail({
               <div
                 className="split-resizer"
                 onMouseDown={handleSplitMouseDown}
-                title="↔️ 左右拖曳調整雙欄比例"
+                title="左右拖曳調整雙欄比例"
               >
                 <span className="split-resizer-knob" />
               </div>
               <div className="split-right-pane" style={{ flex: 1 }}>
-                <h3 className="split-pane-title">📄 講義筆記對照</h3>
+                <h3 className="split-pane-title">講義</h3>
                 <PdfViewer pdfs={pdfTracks} courseTitle={course.name} />
               </div>
             </div>
@@ -1288,7 +1307,7 @@ export default function CourseDetail({
           {activeTab === 'info' && (
             <div className="info-tab-content">
               <div className="info-card">
-                <h3>📖 {course.name} 典藏詳細資料</h3>
+                <h3>{course.name} 典藏詳細資料</h3>
                 <div className="info-grid">
                   <div className="info-item">
                     <span className="info-label">主講法師</span>
@@ -1333,7 +1352,7 @@ export default function CourseDetail({
 
                 {course.comment && (
                   <div className="comment-box">
-                    <h4>📝 典藏說明備註</h4>
+                    <h4>典藏說明備註</h4>
                     <p>{course.comment}</p>
                   </div>
                 )}
@@ -1341,7 +1360,7 @@ export default function CourseDetail({
                 {/* Official Copyright & Archive Provenance Card */}
                 <div className="copyright-info-card">
                   <div className="copyright-card-header">
-                    <span className="copyright-icon">📜</span>
+                    <span className="copyright-icon"><Icon name="info" /></span>
                     <h4 className="copyright-title">著作權與典藏來源聲明 (Copyright Declaration)</h4>
                   </div>
                   <div className="copyright-card-body">
@@ -1350,21 +1369,21 @@ export default function CourseDetail({
                     </p>
                     <div className="copyright-terms">
                       <div className="term-item">
-                        <span className="term-icon">🪷</span>
+                        <span className="term-icon"><Icon name="lotus" /></span>
                         <div className="term-content">
                           <strong>弘法非營利宗旨</strong>
                           <p>本平台純為佛教學人便利研習玅境長老宣說法音之學修工具，完全無償免費流通弘揚正法。</p>
                         </div>
                       </div>
                       <div className="term-item">
-                        <span className="term-icon">🚫</span>
+                        <span className="term-icon"><Icon name="close" /></span>
                         <div className="term-content">
                           <strong>嚴禁商業使用</strong>
                           <p>未獲法雲資訊網或原始機構合法書面授權，任何團體或個人均不得將本站媒體資料用於營利、販售、付費課程或商業轉載。</p>
                         </div>
                       </div>
                       <div className="term-item">
-                        <span className="term-icon">🌐</span>
+                        <span className="term-icon"><Icon name="globe" /></span>
                         <div className="term-content">
                           <strong>官方原創出處</strong>
                           <p>完整原始典藏與更多開示文庫，請造訪官方網站：<a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer" className="copyright-link">https://www.fayun.org</a></p>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useEffect, useMemo } from 'react';
+import Icon from './Icon';
 import { useAudio } from '@/context/AudioContext';
 import { getOptimalMediaRoute, fetchCacheStatus, triggerBackgroundServerCache, watchServerCache } from '@/lib/speedTester';
 
@@ -227,7 +228,7 @@ export default function VideoPlayer({
     return (
       <div className="video-player-card">
         <div className="no-audio-state">
-          <span className="empty-icon">🎬</span>
+          <span className="empty-icon"><Icon name="video" /></span>
           <p>此課程目前無影音講記檔案，或清單正在同步中。</p>
         </div>
       </div>
@@ -242,18 +243,18 @@ export default function VideoPlayer({
       <div className="video-header-bar">
         <div className="video-title-info">
           <div className="video-badge-row">
-            <span className="video-badge">🎥 影音視訊</span>
+            <span className="video-badge">影音視訊</span>
             {activeRoute === 'direct' ? (
               <span className="route-badge-tag route-badge-direct" title="播放來源：Fayun.org 直連 (主機背景預載中)">
-                🌐 Direct Fayun (⏳ 預載中)
+                Direct Fayun (預載中)
               </span>
             ) : isServerCached ? (
               <span className="route-badge-tag route-badge-cached" title="播放來源：網頁主機磁碟 (0ms 本地串流)">
-                ⚡ 網頁主機 (✅ 已快取)
+                網頁主機 (已快取)
               </span>
             ) : (
               <span className="route-badge-tag route-badge-caching" title="播放來源：網頁主機 (邊聽邊快取中)">
-                ⚡ 網頁主機 (⏳ 邊聽邊快取...)
+                網頁主機 (邊聽邊快取...)
               </span>
             )}
           </div>
@@ -283,7 +284,7 @@ export default function VideoPlayer({
             className="download-btn"
             title="下載影片 MP4/M4V"
           >
-            ⬇️ 下載影片
+            下載影片
           </a>
         </div>
       </div>
@@ -379,7 +380,7 @@ export default function VideoPlayer({
                 checked={autoPlayNext}
                 onChange={(e) => setAutoPlayNext(e.target.checked)}
               />
-              <span>🔄 自動連播</span>
+              <span>自動連播</span>
             </label>
           </div>
 

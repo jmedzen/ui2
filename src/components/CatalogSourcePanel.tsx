@@ -81,7 +81,7 @@ export default function CatalogSourcePanel({ fetcher, onNotice }: { fetcher: Adm
     setBusy(false);
     if (ok) {
       setSource(next);
-      onNotice(`✅ 目錄來源已改為${LABEL[next]}，下一次同步開始生效。`);
+      onNotice(`目錄來源已改為${LABEL[next]}，下一次同步開始生效。`);
     } else {
       setError(typeof data.error === 'string' ? data.error : '儲存失敗。');
     }
@@ -134,7 +134,7 @@ export default function CatalogSourcePanel({ fetcher, onNotice }: { fetcher: Adm
 
   return (
     <div className="settings-section usage-stats-section">
-      <h4 className="settings-section-title">📡 課程目錄來源</h4>
+      <h4 className="settings-section-title">課程目錄來源</h4>
       <p className="settings-section-desc">
         同步時從哪裡讀取課程清單。兩種方式的集數與音訊網址都一樣來自 list.php；MCP 不提供課程 ID，只能更新已知課程，新課程仍需爬蟲。
       </p>
@@ -159,11 +159,11 @@ export default function CatalogSourcePanel({ fetcher, onNotice }: { fetcher: Adm
       </div>
       <div className="admin-security-row">
         <button type="button" className="admin-secondary-btn" onClick={() => void benchmark()} disabled={busy}>
-          ⏱️ 實測比較兩種方式
+          實測比較兩種方式
         </button>
         <span className="admin-auth-note">{progress || `各跑 ${ROUNDS} 輪，約 20–40 秒`}</span>
       </div>
-      {error && <p className="settings-section-desc" role="alert">⚠️ {error}</p>}
+      {error && <p className="settings-section-desc" role="alert">{error}</p>}
 
       {runs.crawler.length + runs.mcp.length > 0 && (
         <table className="usage-stats-table">
