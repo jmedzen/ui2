@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import {
   AUTO_RETRY_BUDGET_S,
   AUTO_RETRY_DELAYS_S,
+  AUTO_RETRY_FAST_COUNT,
   AUTO_RETRY_FIRST_DELAY_S,
   AUTO_RETRY_MAX_ATTEMPTS,
   AUTO_RETRY_STEP_S,
@@ -18,35 +19,41 @@ import {
 
 const read = (p: string) => fs.readFileSync(p, 'utf8');
 
-test('schedule: 2 s first, then an arithmetic progression, within 30 minutes', () => {
+test('schedule: ten 1 s retries, then 2 s growing by 1 s, within 30 minutes', () => {
+  assert.strictEqual(AUTO_RETRY_FAST_COUNT, 10);
+  assert.deepStrictEqual(AUTO_RETRY_DELAYS_S.slice(0, 10), Array(10).fill(1));
+  assert.strictEqual(AUTO_RETRY_DELAYS_S[10], AUTO_RETRY_FIRST_DELAY_S);
   assert.strictEqual(AUTO_RETRY_FIRST_DELAY_S, 2);
-  assert.strictEqual(AUTO_RETRY_DELAYS_S[0], 2);
-  for (let i = 1; i < AUTO_RETRY_DELAYS_S.length; i++) {
+  for (let i = 11; i < AUTO_RETRY_DELAYS_S.length; i++) {
     assert.strictEqual(AUTO_RETRY_DELAYS_S[i] - AUTO_RETRY_DELAYS_S[i - 1], AUTO_RETRY_STEP_S);
   }
+  assert.strictEqual(AUTO_RETRY_STEP_S, 1);
   const total = AUTO_RETRY_DELAYS_S.reduce((a, b) => a + b, 0);
   assert.ok(total <= AUTO_RETRY_BUDGET_S, `total ${total}s exceeds budget`);
   // One more step would overshoot, so the schedule really runs ~30 minutes.
   const next = AUTO_RETRY_DELAYS_S[AUTO_RETRY_DELAYS_S.length - 1] + AUTO_RETRY_STEP_S;
   assert.ok(total + next > AUTO_RETRY_BUDGET_S);
-  assert.ok(total >= 28 * 60, `total ${total}s is well short of 30 minutes`);
+  assert.ok(total >= 29 * 60, `total ${total}s is well short of 30 minutes`);
 });
 
-test('schedule numbers quoted in the PR: 34 attempts, last wait 101 s, 1,751 s total', () => {
-  assert.strictEqual(AUTO_RETRY_MAX_ATTEMPTS, 34);
-  assert.strictEqual(AUTO_RETRY_DELAYS_S[33], 101);
-  assert.strictEqual(AUTO_RETRY_DELAYS_S.reduce((a, b) => a + b, 0), 1751);
+test('schedule numbers quoted in the PR: 68 attempts, last wait 59 s, 1,779 s total', () => {
+  assert.strictEqual(AUTO_RETRY_MAX_ATTEMPTS, 68);
+  assert.strictEqual(AUTO_RETRY_DELAYS_S[67], 59);
+  assert.strictEqual(AUTO_RETRY_DELAYS_S.reduce((a, b) => a + b, 0), 1779);
 });
 
 test('buildRetryDelays handles small budgets and is frozen in the module', () => {
-  assert.deepStrictEqual(buildRetryDelays(2, 3, 1), []);
-  assert.deepStrictEqual(buildRetryDelays(2, 3, 10), [2, 5]);
+  assert.deepStrictEqual(buildRetryDelays(10, 1, 2, 1, 0), []);
+  assert.deepStrictEqual(buildRetryDelays(3, 1, 2, 1, 10), [1, 1, 1, 2, 3]);
+  assert.deepStrictEqual(buildRetryDelays(0, 1, 2, 3, 10), [2, 5]);
   assert.ok(Object.isFrozen(AUTO_RETRY_DELAYS_S));
 });
 
 test('delayForAttempt returns null once the schedule is spent', () => {
-  assert.strictEqual(delayForAttempt(0), 2);
-  assert.strictEqual(delayForAttempt(1), 5);
+  assert.strictEqual(delayForAttempt(0), 1);
+  assert.strictEqual(delayForAttempt(9), 1);
+  assert.strictEqual(delayForAttempt(10), 2);
+  assert.strictEqual(delayForAttempt(11), 3);
   assert.strictEqual(delayForAttempt(-1), null);
   assert.strictEqual(delayForAttempt(AUTO_RETRY_MAX_ATTEMPTS), null);
 });
@@ -136,29 +143,31 @@ function harness(opts: { hidden?: boolean; otherTabStamp?: number | null } = {})
   };
 }
 
-test('loop: first retry after 2 s, then 5 s, 8 s ...', () => {
+test('loop: ten retries 1 s apart, then 2 s, 3 s ...', () => {
   const h = harness();
   h.loop.report(true, false);
   assert.strictEqual(h.loop.getSnapshot().phase, 'waiting');
+  for (let i = 1; i <= 10; i++) {
+    assert.strictEqual(h.loop.getSnapshot().delayS, 1);
+    h.advance(999);
+    assert.strictEqual(h.retries, i - 1);
+    h.advance(1);
+    assert.strictEqual(h.retries, i);
+    h.failAgain();
+  }
   assert.strictEqual(h.loop.getSnapshot().delayS, 2);
-  h.advance(1_999);
-  assert.strictEqual(h.retries, 0);
-  h.advance(1);
-  assert.strictEqual(h.retries, 1);
+  assert.strictEqual(h.loop.getSnapshot().nextAttempt, 11);
+  h.advance(2_000);
+  assert.strictEqual(h.retries, 11);
   h.failAgain();
-  assert.strictEqual(h.loop.getSnapshot().delayS, 5);
-  assert.strictEqual(h.loop.getSnapshot().nextAttempt, 2);
-  h.advance(5_000);
-  assert.strictEqual(h.retries, 2);
-  h.failAgain();
-  assert.strictEqual(h.loop.getSnapshot().delayS, 8);
+  assert.strictEqual(h.loop.getSnapshot().delayS, 3);
 });
 
-test('loop: stops after 34 attempts and about 29 minutes; manual retry restarts it', () => {
+test('loop: stops after 68 attempts and about 30 minutes; manual retry restarts it', () => {
   const h = harness();
   const start = h.now;
   h.loop.report(true, false);
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 80; i++) {
     h.advance(200_000);
     if (h.loop.getSnapshot().phase === 'stopped') break;
     h.failAgain();
@@ -166,27 +175,27 @@ test('loop: stops after 34 attempts and about 29 minutes; manual retry restarts 
   assert.strictEqual(h.retries, AUTO_RETRY_MAX_ATTEMPTS);
   assert.strictEqual(h.loop.getSnapshot().phase, 'stopped');
   assert.strictEqual(h.pending, 0);
-  assert.ok(h.now - start <= 40 * 200_000);
+  assert.ok(h.now - start <= 80 * 200_000);
   // Manual 重新載入 still works and gives a fresh schedule.
   h.loop.retryNow();
   assert.strictEqual(h.retries, AUTO_RETRY_MAX_ATTEMPTS + 1);
   h.failAgain();
   assert.strictEqual(h.loop.getSnapshot().phase, 'waiting');
-  assert.strictEqual(h.loop.getSnapshot().delayS, 2);
+  assert.strictEqual(h.loop.getSnapshot().delayS, 1);
 });
 
 test('loop: success clears the error and resets the schedule', () => {
   const h = harness();
   h.loop.report(true, false);
-  h.advance(2_000);
+  h.advance(1_000);
   h.failAgain();
-  h.advance(5_000);
+  h.advance(1_000);
   h.loop.report(false, true);
   h.loop.report(false, false);
   assert.strictEqual(h.loop.getSnapshot().phase, 'idle');
   assert.strictEqual(h.pending, 0);
   h.loop.report(true, false);
-  assert.strictEqual(h.loop.getSnapshot().delayS, 2);
+  assert.strictEqual(h.loop.getSnapshot().nextAttempt, 1);
 });
 
 test('loop: hidden tab pauses, returning retries at once', () => {
@@ -232,10 +241,10 @@ test('loop: cancel stops it; immediate retry and online fire at once', () => {
 test('loop: another tab that just tried postpones this tab', () => {
   const h = harness();
   h.loop.report(true, false);
-  h.setStamp(h.now + 1_500); // the other tab fires 0.5 s before us
-  h.advance(2_000);
+  h.setStamp(h.now + 600); // the other tab fires 0.4 s before us
+  h.advance(1_000);
   assert.strictEqual(h.retries, 0);
-  h.advance(1_499);
+  h.advance(599);
   assert.strictEqual(h.retries, 0);
   h.advance(1);
   assert.strictEqual(h.retries, 1);

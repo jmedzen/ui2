@@ -126,3 +126,19 @@ test('S4: normal auto sync (a pull and a push every 5 minutes, all hour) is neve
     }
   }
 });
+
+test('POST /api/list-files counts as a read, so one course page cannot lock its lists', async () => {
+  const now = 1_700_000_000_000;
+  // A course page probes many folders at once; well over the 5-writes limit.
+  for (let i = 0; i < 40; i++) {
+    assert.strictEqual(
+      await apiRateLimit(req('/api/list-files', '9.9.9.9', 'POST'), { now: now + i * 10, edgeCache: null }),
+      null,
+      `list-files #${i + 1} refused`
+    );
+  }
+  // And it does not eat into the write budget of the same client.
+  for (let i = 0; i < 5; i++) {
+    assert.strictEqual(await apiRateLimit(req('/api/stats', '9.9.9.9', 'POST'), { now, edgeCache: null }), null);
+  }
+});
