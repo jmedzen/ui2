@@ -2,29 +2,37 @@
  * Automatic retry schedule for the course page's list loaders (audio, video,
  * handouts) when the directory listing service cannot be reached.
  *
- * The person asked for: first retry after about 2 s, waits growing in an
- * arithmetic progression, and giving up once about 30 minutes have gone by.
- * The manual "重新載入" button always stays.
+ * The person asked for: the first 10 retries 1 s apart, then waits starting
+ * at 2 s and growing slowly in an arithmetic progression, giving up once
+ * about 30 minutes have gone by. The manual "重新載入" button always stays.
  *
- * Wait before attempt n (1-based): FIRST + (n - 1) * STEP seconds, i.e.
- * 2, 5, 8, 11, ... 101 s. Attempts are added while the total wait stays within
- * 30 minutes: 34 attempts, 1,751 s (about 29 min 11 s) in all.
+ * Waits: 1 s × 10, then 2, 3, 4, ... 59 s (step 1 s). Attempts are added
+ * while the total wait stays within 30 minutes: 68 attempts, 1,779 s (about
+ * 29 min 39 s) in all.
  *
  * Kept free of React and the DOM so the numbers can be tested directly.
  */
 
+export const AUTO_RETRY_FAST_COUNT = 10;
+export const AUTO_RETRY_FAST_DELAY_S = 1;
 export const AUTO_RETRY_FIRST_DELAY_S = 2;
-export const AUTO_RETRY_STEP_S = 3;
+export const AUTO_RETRY_STEP_S = 1;
 export const AUTO_RETRY_BUDGET_S = 30 * 60;
 
 /** Waits in seconds, one per automatic attempt, in order. */
 export function buildRetryDelays(
+  fastCount = AUTO_RETRY_FAST_COUNT,
+  fastDelay = AUTO_RETRY_FAST_DELAY_S,
   first = AUTO_RETRY_FIRST_DELAY_S,
   step = AUTO_RETRY_STEP_S,
   budget = AUTO_RETRY_BUDGET_S
 ): number[] {
   const delays: number[] = [];
   let total = 0;
+  for (let i = 0; i < fastCount && total + fastDelay <= budget; i++) {
+    delays.push(fastDelay);
+    total += fastDelay;
+  }
   for (let d = first; total + d <= budget; d += step) {
     delays.push(d);
     total += d;
@@ -135,7 +143,7 @@ export class AutoRetryLoop {
       // Success, or nothing to load: forget the loop.
       this.stopTimer();
       this.attempts = 0;
-      this.set({ phase: 'idle', dueAt: 0, delayS: 0 });
+      this.set({ phase: 'idle', dueAt: 0, delayS: 0, nextAttempt: 1 });
       return;
     }
     const p = this.snapshot.phase;

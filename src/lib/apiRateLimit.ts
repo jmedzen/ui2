@@ -37,6 +37,8 @@ export const MEMORY_LIMIT_WRITE = 5;
 export const EDGE_LIMIT_WRITE = 8;
 export const HOUR_LIMIT_WRITE = 80;
 const MEMORY_MAX_KEYS = 5_000;
+/** Read-only lookup sent as POST; counted with GETs, not writes. */
+export const LIST_FILES_PATH = '/api/list-files';
 const EDGE_KEY_ORIGIN = 'https://ratelimit.internal';
 
 interface Bucket {
@@ -113,7 +115,16 @@ export async function apiRateLimit(
   const ip = (request.headers.get('cf-connecting-ip') || '').trim();
   if (!ip) return null;
   const now = options.now ?? Date.now();
-  const write = request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'OPTIONS';
+  // POST /api/list-files is a read (a directory lookup sent as POST for its
+  // JSON body). Counting it as a write let a single course page, which probes
+  // several folders at once, exceed 5 writes per 10 s and 80 per hour, so the
+  // lists failed with 「無法連線」 and stayed failed for up to an hour. It has
+  // its own per-client budget for upstream lookups (workersFastPath listBudget).
+  const write =
+    request.method !== 'GET' &&
+    request.method !== 'HEAD' &&
+    request.method !== 'OPTIONS' &&
+    !(request.method === 'POST' && url.pathname === LIST_FILES_PATH);
 
   const sync = url.pathname === '/api/sync';
   const kind = sync ? 's' : write ? 'w' : 'r';

@@ -7,7 +7,7 @@
  * and a new loop starts from the first wait when the key changes. Rules (the
  * loop itself is `AutoRetryLoop`):
  *  - a wait only runs while the tab is visible; going hidden pauses it, and
- *    coming back retries at once (still counted against the 34 attempts);
+ *    coming back retries at once (still counted against the 68 attempts);
  *  - the browser's `online` event also retries at once;
  *  - success (not loading, no error) resets the loop;
  *  - "取消自動重試" stops it until the reader presses 重新載入, which starts a
