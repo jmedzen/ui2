@@ -168,6 +168,23 @@
   overflow-wrap: anywhere;
 }
 
+/* The course this step belongs to, above the headline (「《…》」). Long
+   names wrap to two lines, then end in an ellipsis; title= has the rest. */
+.cf-next-course {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin-bottom: 2px;
+  font-size: var(--text-callout);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
 .cf-next-detail {
   margin-top: 4px;
   font-size: var(--text-footnote);

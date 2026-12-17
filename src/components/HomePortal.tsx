@@ -21,6 +21,7 @@ import { courseMatchesQuery, rankCourseMatches, suggestCourses } from '@/lib/cou
 import { trackEvent } from '@/lib/usageStats';
 import type { FavoriteRecord } from '@/lib/playbackStore';
 import MyLearning from './MyLearning';
+import { cleanEpisodeName } from '@/lib/episodeName';
 import LearningPaths from './LearningPaths';
 import RecentUpdates from './RecentUpdates';
 import type { CatalogNews } from '@/lib/recentUpdates';
@@ -293,9 +294,9 @@ export default function HomePortal({
           <div className="resume-card-icon"><Icon name="clock" /></div>
           <div className="resume-card-body">
             <span className="resume-card-eyebrow">繼續上次的研讀</span>
-            <h2 className="resume-card-course">{resumeCourse.name}</h2>
+            <h2 className="resume-card-course" title={resumeCourse.name}>{resumeCourse.name}</h2>
             <p className="resume-card-episode">
-              {recentProgress.filename.replace(/\.[^.]+$/, '')}
+              {cleanEpisodeName(recentProgress.filename)}
               <span className="resume-card-time">
                 {recentProgress.finished
                   ? ' · ✓ 已聽完，接著聽下一集'

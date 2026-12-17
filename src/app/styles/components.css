@@ -4035,9 +4035,13 @@
   font-weight: 700;
   color: var(--text-primary);
   margin-bottom: 4px;
+  /* Long names wrap to two lines, then end in an ellipsis. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .resume-card-episode {
@@ -4092,7 +4096,6 @@
     justify-content: center;
   }
 
-  .resume-card-course,
   .resume-card-episode {
     white-space: normal;
   }
@@ -5369,6 +5372,19 @@ button.download-btn-sm {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.learning-path-actions .home-action-btn {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* The course a step opens, after 「開始第 N 步」; cut with an ellipsis. */
+.learning-path-step-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 課程導讀: level, path step and a short guide under the course title */

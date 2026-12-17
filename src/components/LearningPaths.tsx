@@ -99,8 +99,10 @@ export default function LearningPaths({ courses, onSelectCourse, onStartCourse }
               type="button"
               className="home-action-btn primary"
               onClick={() => open(step.course, step.state === 'todo')}
+              title={step.course.name}
             >
               {step.state === 'todo' ? `▶ 開始第 ${current + 1} 步` : `▶ 繼續第 ${current + 1} 步`}
+              <span className="learning-path-step-name">《{step.course.name}》</span>
             </button>
           )}
           <button type="button" className="home-action-btn secondary" onClick={() => setChosenPath('')}>
