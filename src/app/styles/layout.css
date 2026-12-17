@@ -51,13 +51,13 @@
   border: 1px solid var(--border-color);
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-weight: 500;
   cursor: pointer;
 }
 
 .mobile-title {
-  font-size: calc(16px * var(--font-scale));
+  font-size: var(--text-callout);
   font-weight: 700;
   color: var(--gold-accent);
   /* Measured 22px tall when it is the clickable home button. */
@@ -133,7 +133,7 @@
 }
 
 .logo-icon {
-  font-size: calc(24px * var(--font-scale));
+  font-size: var(--text-title2);
   background: var(--gold-glow);
   width: 44px;
   height: 44px;
@@ -146,7 +146,7 @@
 }
 
 .brand-title {
-  font-size: calc(18px * var(--font-scale));
+  font-size: var(--text-body);
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: 0.5px;
@@ -154,7 +154,7 @@
 }
 
 .brand-subtitle {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-secondary);
 }
 
@@ -188,7 +188,7 @@
   color: var(--text-primary);
   padding: 6px 12px;
   border-radius: 8px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -216,7 +216,7 @@
   position: absolute;
   left: 12px;
   color: var(--text-muted);
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
 }
 
 .search-input {
@@ -226,7 +226,7 @@
   border: 1px solid var(--border-color);
   border-radius: 8px;
   color: var(--text-primary);
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   outline: none;
   transition: border-color 0.2s ease;
 }
@@ -242,7 +242,7 @@
   background: none;
   border: none;
   color: var(--text-muted);
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   cursor: pointer;
 }
 
@@ -258,7 +258,7 @@
   background: var(--bg-hover);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 5px 6px;
   border-radius: 6px;
   cursor: pointer;
@@ -292,7 +292,7 @@
   color: var(--gold-accent);
   padding: 8px 8px;
   border-radius: 8px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -321,7 +321,7 @@
 }
 
 .scan-toast-msg {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--jade-accent);
   text-align: center;
   background: var(--bg-card);
@@ -340,7 +340,7 @@
   background: var(--bg-hover);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 4px 8px;
   border-radius: 6px;
   cursor: pointer;
@@ -353,7 +353,7 @@
 
 .total-badge {
   margin-left: auto;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--gold-accent);
   font-weight: 600;
 }
@@ -380,7 +380,7 @@
 }
 
 .recent-study-title {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   color: var(--gold-accent);
   display: flex;
@@ -391,7 +391,7 @@
 .recent-arrow {
   /* Decorative glyph, deliberately NOT scaled: it is an arrow icon, and scaling
      it with the text would push the label out of alignment. */
-  font-size: 10px;
+  font-size: var(--text-caption);
   color: var(--text-muted);
   transition: transform 0.2s ease;
 }
@@ -419,7 +419,7 @@
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   text-align: left;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -442,7 +442,7 @@
 
 .recent-chip-icon {
   /* Emoji icon; fixed size on purpose (see .recent-arrow). */
-  font-size: 12px;
+  font-size: var(--text-caption);
   flex-shrink: 0;
 }
 
@@ -474,7 +474,7 @@
   -webkit-user-select: none;
   -moz-user-select: none;
   user-select: none;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 600;
   color: var(--text-primary);
   transition: background 0.15s ease;
@@ -487,7 +487,7 @@
 .tree-branch-header.menu {
   font-family: var(--font-serif);
   color: var(--gold-accent);
-  font-size: calc(16px * var(--font-scale));
+  font-size: var(--text-callout);
   font-weight: 700;
   letter-spacing: 0.03em;
   border-bottom: 1px dashed var(--border-color);
@@ -504,7 +504,7 @@
 }
 
 .arrow-icon {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   width: 14px;
   display: inline-block;
   transition: transform 0.2s ease;
@@ -517,7 +517,7 @@
 }
 
 .branch-count {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
   margin-left: auto;
 }
@@ -555,7 +555,7 @@
   border: 1px solid var(--border-color);
   background: var(--bg-hover);
   color: var(--text-secondary);
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -567,7 +567,7 @@
 }
 
 .branch-count-icon {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   line-height: 1;
 }
 
@@ -599,7 +599,7 @@
   background: none;
   border: none;
   color: var(--text-secondary);
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   text-align: left;
   padding: 8px 12px;
   border-radius: 6px;
@@ -630,7 +630,7 @@
 }
 
 .leaf-icon {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
 }
 
 .leaf-title {
@@ -638,11 +638,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
 }
 
 .badge-episodes {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   background: var(--bg-hover);
   color: var(--text-muted);
   padding: 2px 6px;
@@ -650,7 +650,7 @@
 }
 
 .badge-video {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   background: var(--purple-glow);
   color: var(--purple-accent);
   padding: 2px 6px;
@@ -659,7 +659,7 @@
 }
 
 .badge-pdf {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   background: color-mix(in srgb, var(--jade-accent) 15%, transparent);
   color: var(--jade-accent);
   padding: 2px 6px;
@@ -674,13 +674,13 @@
   padding: 20px;
   text-align: center;
   color: var(--text-muted);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
 }
 
 .sidebar-footer {
   padding-top: 12px;
   border-top: 1px solid var(--border-color);
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
   text-align: center;
 }
@@ -775,7 +775,7 @@ body.sidebar-resizing * {
   display: none;
 }
 
-@media (max-width: 960px), screen and (max-device-width: 960px) {
+@media (max-width: 960px) {
   .sidebar-resizer {
     display: none;
   }

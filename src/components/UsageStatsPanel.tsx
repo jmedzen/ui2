@@ -60,7 +60,7 @@ export default function UsageStatsPanel({ fetcher }: { fetcher: AdminFetch }) {
 
   return (
     <div className="settings-section usage-stats-section">
-      <h4 className="settings-section-title">📊 匿名使用統計</h4>
+      <h4 className="settings-section-title">匿名使用統計</h4>
       <p className="settings-section-desc">
         只記錄每天每種動作的次數，不含任何使用者、IP、課程或集數資料。
       </p>

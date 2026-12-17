@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useMemo, useDeferredValue, useSyncExternalStore } from 'react';
 import { CourseItem, TreeNode, ThemeType } from '@/types/course';
+import Icon from './Icon';
 import { useAudio } from '@/context/AudioContext';
 import { isFavorite, type FavoriteRecord } from '@/lib/playbackStore';
 import { courseMatchesQuery } from '@/lib/courseSearch';
@@ -273,22 +274,22 @@ export default function TreeNav({
               >
                 <span className="leaf-icon" aria-hidden="true">
                   {isCurrentlyPlayingCourse ? (
-                    <span className="tree-playing-icon" title="背景播放中">🔊</span>
+                    <span className="tree-playing-icon" title="背景播放中"><Icon name="volume" size={1} /></span>
                   ) : hasVideo ? (
-                    '🎬'
+                    <Icon name="video" size={1} />
                   ) : (
-                    '📜'
+                    <Icon name="audio" size={1} />
                   )}
                 </span>
                 <span className={`leaf-title ${isCurrentlyPlayingCourse ? 'playing-highlight' : ''}`}>
                   {node.label}
                 </span>
-                {hasVideo && <span className="badge-video" title="包含影音影片">🎥 影音</span>}
+                {hasVideo && <span className="badge-video" title="包含影音影片">影音</span>}
                 {node.course?.total_episodes ? (
                   <span className="badge-episodes">{node.course.total_episodes}集</span>
                 ) : null}
                 {node.course?.pdfs && node.course.pdfs.length > 0 && (
-                  <span className="badge-pdf" title={`包含 ${node.course.pdfs.length} 份 PDF 講義筆記`}>📄 講義</span>
+                  <span className="badge-pdf" title={`包含 ${node.course.pdfs.length} 份 PDF 講義筆記`}>講義</span>
                 )}
               </button>
               {node.course && (
@@ -302,7 +303,7 @@ export default function TreeNav({
                     if (node.course) onToggleFavorite(node.course);
                   }}
                 >
-                  {favored ? '★' : '☆'}
+                  <Icon name={favored ? 'star-filled' : 'star'} size={1} />
                 </button>
               )}
             </div>
@@ -311,6 +312,35 @@ export default function TreeNav({
       }
 
       const hasChildren = node.children && node.children.length > 0;
+
+      /*
+       * Apple HIG sidebars.md: "show no more than two levels of hierarchy in a
+       * sidebar … consider a split view that includes a content list between
+       * the sidebar items and detail view". A topic row therefore opens its
+       * directory page (the content list) instead of unfolding a fourth level
+       * of course rows. While searching, matching courses are still listed
+       * under their topics so a result is one tap away.
+       */
+      if (node.type === 'topic' && node.dir && onOpenDirectory && !deferredSearchQuery.trim()) {
+        const containsSelected = !!selectedCourse && node.id === `topic-${selectedCourse.sub_menu}-${selectedCourse.topic}`;
+        return (
+          <li key={node.id} className="tree-branch-item">
+            <div className={`tree-branch-row ${node.type}`}>
+              <button
+                type="button"
+                className={`tree-branch-header topic tree-topic-link ${containsSelected ? 'selected' : ''}`}
+                style={{ paddingLeft: `${depth * 14 + 12}px` }}
+                onClick={() => node.dir && onOpenDirectory(node.dir, mediaFilter)}
+                aria-current={containsSelected ? 'true' : undefined}
+                title={`查看「${node.label}」全部 ${node.count} 門課程`}
+              >
+                <span className="branch-label">{node.label}</span>
+                <span className="branch-count" aria-label={`${node.count} 門課程`}>{node.count}</span>
+              </button>
+            </div>
+          </li>
+        );
+      }
 
       return (
         <li key={node.id} className="tree-branch-item">
@@ -326,7 +356,7 @@ export default function TreeNav({
               aria-expanded={hasChildren ? isExpanded : undefined}
             >
               <span className={`arrow-icon ${isExpanded ? 'open' : ''}`} aria-hidden="true">
-                {hasChildren ? '▶' : '•'}
+                {hasChildren ? <Icon name="chevron-right" size={0.95} /> : '•'}
               </span>
               <span className="branch-label">{node.label}</span>
               {node.count !== undefined && !(onOpenDirectory && node.dir) && (
@@ -342,7 +372,7 @@ export default function TreeNav({
                 onClick={() => node.dir && onOpenDirectory(node.dir, mediaFilter)}
               >
                 {/* The folder marks the pill as the way into the 目錄總覽 page. */}
-                <span className="branch-count-icon" aria-hidden="true">🗂️</span>
+                <span className="branch-count-icon" aria-hidden="true"><Icon name="folder" size={0.95} /></span>
                 {node.count}
               </button>
             )}
@@ -379,7 +409,7 @@ export default function TreeNav({
             }
           }}
         >
-          <div className="logo-icon">🌸</div>
+          <div className="logo-icon logo-seal" aria-hidden="true">玅</div>
           <div>
             <h1 className="brand-title">玅境法軒</h1>
             <p className="brand-subtitle">玅境長老經典講記講述</p>
@@ -392,13 +422,13 @@ export default function TreeNav({
           className="settings-open-btn"
           title="開啟系統與字體設定面板"
         >
-          ⚙️ 設定
+          <Icon name="settings" size={1} /> 設定
         </button>
       </div>
 
       <div className="search-section">
         <div className="search-input-wrapper">
-          <span className="search-icon">🔍</span>
+          <span className="search-icon"><Icon name="search" size={1} /></span>
           <input
             type="text"
             placeholder="搜尋經論名稱、地點、年份..."
@@ -409,7 +439,7 @@ export default function TreeNav({
           />
           {searchQuery && (
             <button className="search-clear" onClick={() => setSearchQuery('')} aria-label="清除搜尋">
-              ✕
+              <Icon name="close" size={1} />
             </button>
           )}
         </div>
@@ -428,21 +458,21 @@ export default function TreeNav({
             onClick={() => setMediaFilter('audio')}
             aria-pressed={mediaFilter === 'audio'}
           >
-            🎙️ 音訊
+            音訊
           </button>
           <button
             className={`filter-pill ${mediaFilter === 'video' ? 'active' : ''}`}
             onClick={() => setMediaFilter('video')}
             aria-pressed={mediaFilter === 'video'}
           >
-            🎥 影音
+            影音
           </button>
           <button
             className={`filter-pill ${mediaFilter === 'pdf' ? 'active' : ''}`}
             onClick={() => setMediaFilter('pdf')}
             aria-pressed={mediaFilter === 'pdf'}
           >
-            📚 講義
+            講義
           </button>
         </div>
 
@@ -475,7 +505,7 @@ export default function TreeNav({
           >
             <span className="recent-study-title">⭐ 最近研讀 ({recentList.length})</span>
             <span className={`recent-arrow ${isRecentOpen ? 'open' : ''}`}>
-              {isRecentOpen ? '▼' : '▶'}
+              <Icon name={isRecentOpen ? 'chevron-down' : 'chevron-right'} size={0.95} />
             </span>
           </button>
           {isRecentOpen && (
@@ -487,7 +517,7 @@ export default function TreeNav({
                   className={`recent-chip ${selectedCourse?.id === c.id ? 'active' : ''}`}
                   title={`重返研讀：${c.name}`}
                 >
-                  <span className="recent-chip-icon">📖</span>
+                  <span className="recent-chip-icon"><Icon name="book" size={1} /></span>
                   <span className="recent-chip-name">{c.name}</span>
                 </button>
               ))}
@@ -506,9 +536,9 @@ export default function TreeNav({
             onClick={() => setIsFavoritesOpen(!isFavoritesOpen)}
             title="點擊展開/收合我的收藏"
           >
-            <span className="recent-study-title">★ 我的收藏 ({favoriteList.length})</span>
+            <span className="recent-study-title">我的收藏 ({favoriteList.length})</span>
             <span className={`recent-arrow ${isFavoritesOpen ? 'open' : ''}`}>
-              {isFavoritesOpen ? '▼' : '▶'}
+              <Icon name={isFavoritesOpen ? 'chevron-down' : 'chevron-right'} size={0.95} />
             </span>
           </button>
           {isFavoritesOpen && (
@@ -520,7 +550,7 @@ export default function TreeNav({
                     className={`recent-chip ${selectedCourse?.id === c.id ? 'active' : ''}`}
                     title={`前往《${c.name}》`}
                   >
-                    <span className="recent-chip-icon">★</span>
+                    <span className="recent-chip-icon"><Icon name="star-filled" size={1} /></span>
                     <span className="recent-chip-name">{c.name}</span>
                   </button>
                   <button
@@ -529,7 +559,7 @@ export default function TreeNav({
                     title="移除收藏"
                     aria-label={`從收藏移除《${c.name}》`}
                   >
-                    ✕
+                    <Icon name="close" size={1} />
                   </button>
                 </span>
               ))}

@@ -27,7 +27,7 @@ export default function ListeningRhythm() {
   return (
     <div className="listening-rhythm">
       <p className="listening-rhythm-text">
-        🌿 這 7 天聽法 <strong>{rhythm.weekMinutes}</strong> 分鐘
+        這 7 天聽法 <strong>{rhythm.weekMinutes}</strong> 分鐘
         {rhythm.lastWeekMinutes > 0 && `（前 7 天 ${rhythm.lastWeekMinutes} 分鐘）`}
         ，近 30 天有 {rhythm.activeDays} 天聞法
         <button

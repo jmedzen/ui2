@@ -80,7 +80,7 @@ export default function MyLearning({
   return (
     <section className="my-learning-section" aria-labelledby="my-learning-title">
       <div className="section-header">
-        <h2 className="section-title" id="my-learning-title">📿 我的學習</h2>
+        <h2 className="section-title" id="my-learning-title">我的學習</h2>
         <span className="section-subtitle">正在研讀的課程與收藏，紀錄只存在這台裝置（可在設定中備份）</span>
       </div>
 

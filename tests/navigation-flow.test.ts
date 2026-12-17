@@ -39,7 +39,7 @@ test('the default repeat mode stops after the last episode', () => {
   assert.strictEqual(readPlayerPrefs(null).repeat, 'off');
   assert.match(REPEAT_LABELS.off, /播完本課停止/);
   const player = stripComments(read('src/components/GlobalAudioPlayer.tsx'));
-  assert.match(player, /repeatMode === 'all' \? '🔁' : '➡️'/, 'off and all use different glyphs');
+  assert.match(player, /repeatMode === 'all' \? 'repeat' : 'arrow-right'/, 'off and all use different icons');
 });
 
 test('/ always shows the home page; only the URL opens a course', () => {

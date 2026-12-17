@@ -7,7 +7,11 @@ import {
   LIGHT_THEMES,
   THEME_LABELS,
   THEME_PREFERENCES,
+  DEFAULT_THEME_PREFERENCE,
   parseThemePreference,
+  parseLightPick,
+  parseDarkPick,
+  themeModeOf,
   resolveTheme
 } from '../src/lib/themePreference';
 
@@ -92,6 +96,19 @@ test('retired theme names are upgraded, unknown values fall back', () => {
   assert.strictEqual(parseThemePreference('gruvbox'), 'sandalwood');
   assert.strictEqual(parseThemePreference('pine'), 'pine');
   assert.strictEqual(parseThemePreference('moonlight'), 'moonlight');
-  assert.strictEqual(parseThemePreference('nonsense'), 'dark');
-  assert.strictEqual(parseThemePreference(null), 'dark');
+  assert.strictEqual(parseThemePreference('nonsense'), 'system');
+  assert.strictEqual(parseThemePreference(null), 'system');
+});
+
+test('the default follows the device; each appearance has its own palette', () => {
+  assert.strictEqual(DEFAULT_THEME_PREFERENCE, 'system');
+  assert.strictEqual(resolveTheme('system', false, 'celadon', 'pine'), 'celadon');
+  assert.strictEqual(resolveTheme('system', true, 'celadon', 'pine'), 'pine');
+  // A held palette ignores the device.
+  assert.strictEqual(resolveTheme('sandalwood', false, 'celadon', 'pine'), 'sandalwood');
+  assert.strictEqual(parseLightPick('pine'), 'light', 'a dark palette is never the light pick');
+  assert.strictEqual(parseDarkPick('moonlight'), 'dark', 'a light palette is never the dark pick');
+  assert.strictEqual(themeModeOf('system'), 'system');
+  assert.strictEqual(themeModeOf('celadon'), 'light');
+  assert.strictEqual(themeModeOf('pine'), 'dark');
 });

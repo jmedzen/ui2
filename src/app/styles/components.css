@@ -7,12 +7,12 @@
   justify-content: center;
   height: 100%;
   color: var(--text-secondary);
-  font-size: calc(16px * var(--font-scale));
+  font-size: var(--text-callout);
   gap: 12px;
 }
 
 .loading-spinner {
-  font-size: calc(40px * var(--font-scale));
+  font-size: var(--text-large);
   animation: spin 2s linear infinite;
 }
 
@@ -56,7 +56,7 @@
   color: var(--text-secondary);
   padding: 5px 12px;
   border-radius: 20px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -80,7 +80,7 @@
 }
 
 .breadcrumb {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-muted);
   display: flex;
   gap: 6px;
@@ -95,7 +95,7 @@
 
 .course-title {
   font-family: var(--font-serif);
-  font-size: calc(26px * var(--font-scale));
+  font-size: var(--text-title1);
   font-weight: 700;
   color: var(--text-primary);
   margin-bottom: 16px;
@@ -110,7 +110,7 @@
 }
 
 .meta-tag {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   padding: 5px 14px;
   border-radius: 20px;
   background: var(--bg-hover);
@@ -174,7 +174,7 @@
 }
 
 .status-text {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 
@@ -242,7 +242,7 @@
 }
 
 .track-name-text {
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;
@@ -251,7 +251,7 @@
 }
 
 .course-name-text {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -279,7 +279,7 @@
   color: var(--text-primary);
   padding: 4px 10px;
   border-radius: 6px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -300,7 +300,7 @@
   border: none;
   padding: 6px 18px;
   border-radius: 20px;
-  font-size: calc(17px * var(--font-scale));
+  font-size: var(--text-body);
   cursor: pointer;
   box-shadow: 0 2px 10px var(--gold-glow);
 }
@@ -313,8 +313,8 @@
 }
 
 .time-text {
-  font-size: calc(12px * var(--font-scale));
-  font-family: monospace;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -333,8 +333,8 @@
   background: var(--bg-card);
   color: var(--gold-accent);
   border: 1px solid var(--gold-accent);
-  font-size: calc(10px * var(--font-scale));
-  font-family: monospace;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 4px;
@@ -417,7 +417,7 @@
   background: var(--bg-hover);
   border: 1px solid var(--border-color);
   color: var(--text-muted);
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 3px 6px;
   border-radius: 4px;
   cursor: pointer;
@@ -452,7 +452,7 @@
   justify-content: center;
   min-width: 3.6em;
   padding: 0 6px;
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
   color: var(--gold-accent);
   font-weight: 600;
@@ -476,7 +476,7 @@
   background: none;
   border: none;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: var(--text-caption);
   line-height: 1;
   padding: 1px 6px;
   cursor: pointer;
@@ -506,7 +506,7 @@
   background: none;
   border: none;
   cursor: pointer;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
 }
 
 .download-btn-sm, .toggle-btn {
@@ -515,7 +515,7 @@
   color: var(--text-primary);
   padding: 4px 8px;
   border-radius: 6px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   text-decoration: none;
   cursor: pointer;
 }
@@ -537,7 +537,7 @@
   border-bottom: none;
   border-radius: 8px 8px 0 0;
   color: var(--text-muted);
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 2px 12px;
   cursor: pointer;
   display: flex;
@@ -584,19 +584,19 @@
 }
 
 .player-floating-restore-btn .fab-icon {
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   line-height: 1;
 }
 
 .player-floating-restore-btn .fab-label {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   color: var(--gold-accent);
   white-space: nowrap;
 }
 
 .player-floating-restore-btn .fab-arrow {
-  font-size: calc(10px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
   transition: transform 0.2s ease;
 }
@@ -676,7 +676,7 @@
 }
 
 .split-pane-title {
-  font-size: calc(16px * var(--font-scale));
+  font-size: var(--text-callout);
   font-weight: 700;
   color: var(--gold-accent);
   padding-bottom: 8px;
@@ -688,7 +688,7 @@
   transition: flex-basis 0.05s ease;
 }
 
-@media (max-width: 960px), screen and (max-device-width: 960px) {
+@media (max-width: 960px) {
   .split-view-container {
     flex-direction: column !important;
     gap: 16px;
@@ -710,7 +710,7 @@
 
 .compact-list .episode-item {
   padding: 8px 12px;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
 }
 
 /* The split-view tab used to carry a gold outline, which made it look selected
@@ -752,7 +752,7 @@
 }
 
 .video-badge {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   background: var(--purple-glow);
   color: var(--purple-accent);
   padding: 2px 8px;
@@ -763,13 +763,13 @@
 }
 
 .video-name {
-  font-size: calc(17px * var(--font-scale));
+  font-size: var(--text-body);
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .video-sub-info {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
 }
 
@@ -792,7 +792,7 @@
   background: var(--bg-hover);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 4px 8px;
   border-radius: 6px;
   cursor: pointer;
@@ -811,7 +811,7 @@
   color: var(--on-purple);
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   text-decoration: none;
   font-weight: 500;
 }
@@ -854,7 +854,7 @@
   color: var(--text-primary);
   padding: 6px 14px;
   border-radius: 8px;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -882,7 +882,7 @@
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   border-radius: 8px;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 500;
   outline: none;
   cursor: pointer;
@@ -897,7 +897,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
   cursor: pointer;
   -webkit-user-select: none;
@@ -920,7 +920,7 @@
 }
 
 .range-tabs-label {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 
@@ -928,7 +928,7 @@
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 3px 10px;
   border-radius: 12px;
   cursor: pointer;
@@ -955,7 +955,7 @@
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   padding: 6px 12px;
   border-radius: 8px;
   cursor: pointer;
@@ -977,14 +977,14 @@
 
 .video-grid-vol-tag {
   display: block;
-  font-size: calc(10px * var(--font-scale));
+  font-size: var(--text-caption);
   opacity: 0.75;
   margin-top: 2px;
   line-height: 1;
 }
 
 .video-list-heading {
-  font-size: calc(17px * var(--font-scale));
+  font-size: var(--text-body);
   font-weight: 600;
   margin-bottom: 12px;
   color: var(--text-primary);
@@ -1006,7 +1006,7 @@
   background: none;
   border: none;
   color: var(--text-secondary);
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 600;
   padding: 10px 18px;
   cursor: pointer;
@@ -1046,7 +1046,7 @@
   border: 1px solid var(--border-color);
   border-radius: 8px;
   color: var(--text-primary);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -1063,7 +1063,7 @@
   border: none;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   padding: 2px 6px;
   border-radius: 50%;
   transition: color 0.18s ease;
@@ -1080,7 +1080,7 @@
 }
 
 .volume-select-label {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-weight: 500;
   color: var(--text-secondary);
   white-space: nowrap;
@@ -1092,7 +1092,7 @@
   color: var(--text-primary);
   padding: 7px 12px;
   border-radius: 8px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   cursor: pointer;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -1105,7 +1105,7 @@
 }
 
 .track-volume-pill {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   color: var(--gold-accent);
   background: var(--gold-glow);
@@ -1117,7 +1117,7 @@
 }
 
 .track-count-info {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-muted);
 }
 
@@ -1145,7 +1145,7 @@
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   cursor: pointer;
   font-variant-numeric: tabular-nums;
   transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
@@ -1182,7 +1182,7 @@
 }
 
 .now-playing-label {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 700;
   color: var(--on-gold);
   background: var(--gold-accent);
@@ -1200,7 +1200,7 @@
   background: var(--bg-hover);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 4px 10px;
   border-radius: 6px;
   cursor: pointer;
@@ -1214,7 +1214,7 @@
 }
 
 .episode-index {
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 700;
   color: var(--text-muted);
   width: 32px;
@@ -1232,7 +1232,7 @@
 }
 
 .episode-name {
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 500;
   color: var(--text-primary);
 }
@@ -1244,7 +1244,7 @@
 }
 
 .now-playing-label {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -1257,13 +1257,13 @@
   color: var(--text-primary);
   padding: 4px 12px;
   border-radius: 6px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   cursor: pointer;
 }
 
 .download-track-link {
   color: var(--text-muted);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   text-decoration: none;
   padding: 4px 8px;
 }
@@ -1276,7 +1276,7 @@
   padding: 40px;
   text-align: center;
   color: var(--text-muted);
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
 }
 
 /* Failed discovery, as opposed to an empty result. Warm rather than red: this
@@ -1294,14 +1294,14 @@
 }
 
 .list-error-icon {
-  font-size: calc(26px * var(--font-scale));
+  font-size: var(--text-title1);
   line-height: 1;
 }
 
 .list-error-message {
   margin: 0;
   color: var(--text-primary);
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 600;
 }
 
@@ -1309,7 +1309,7 @@
   margin: 0;
   max-width: 46ch;
   color: var(--text-secondary);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   line-height: 1.6;
 }
 
@@ -1323,7 +1323,7 @@
   background: transparent;
   color: var(--gold-accent);
   font-family: inherit;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s ease, color 0.2s ease;
@@ -1342,7 +1342,7 @@
 }
 
 .info-card h3 {
-  font-size: calc(18px * var(--font-scale));
+  font-size: var(--text-body);
   font-weight: 700;
   color: var(--gold-accent);
 }
@@ -1360,12 +1360,12 @@
 }
 
 .info-label {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-muted);
 }
 
 .info-value {
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   color: var(--text-primary);
   font-weight: 500;
 }
@@ -1374,8 +1374,8 @@
   background: var(--bg-hover);
   padding: 4px 8px;
   border-radius: 4px;
-  font-family: monospace;
-  font-size: calc(13px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-footnote);
   color: var(--gold-accent);
   word-break: break-all;
 }
@@ -1389,13 +1389,13 @@
 }
 
 .comment-box h4 {
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   margin-bottom: 8px;
   color: var(--text-primary);
 }
 
 .comment-box p {
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   color: var(--text-secondary);
   line-height: 1.6;
 }
@@ -1420,11 +1420,11 @@
 }
 
 .copyright-icon {
-  font-size: calc(20px * var(--font-scale));
+  font-size: var(--text-title3);
 }
 
 .copyright-title {
-  font-size: calc(16px * var(--font-scale));
+  font-size: var(--text-callout);
   font-weight: 700;
   color: var(--gold-accent);
   margin: 0;
@@ -1437,7 +1437,7 @@
 }
 
 .copyright-text {
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   color: var(--text-primary);
   line-height: 1.7;
 }
@@ -1471,11 +1471,11 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
 }
 
 .term-icon {
-  font-size: calc(16px * var(--font-scale));
+  font-size: var(--text-callout);
   margin-top: 2px;
 }
 
@@ -1500,7 +1500,7 @@
   background: none;
   border: none;
   color: var(--text-muted);
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   cursor: pointer;
   padding: 4px 6px;
   border-radius: 4px;
@@ -1532,13 +1532,13 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
 }
 
 .copyright-line .c-tag {
   font-weight: 700;
   color: var(--gold-accent);
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
 }
 
 .copyright-line .c-content {
@@ -1600,13 +1600,13 @@
 }
 
 .pdf-select-label, .pdf-label {
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   color: var(--text-secondary);
   white-space: nowrap;
 }
 
 .pdf-count {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -1617,7 +1617,7 @@
   color: var(--text-primary);
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   outline: none;
   flex: 1 1 160px;
   min-width: 0;
@@ -1646,7 +1646,7 @@
   color: var(--on-gold);
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
@@ -1666,7 +1666,7 @@
   color: var(--text-primary);
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   text-decoration: none;
   cursor: pointer;
   display: inline-flex;
@@ -1754,7 +1754,7 @@
   gap: 10px;
   padding: 24px;
   color: var(--text-secondary);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
 }
 
 .pdf-canvas-toolbar {
@@ -1783,7 +1783,7 @@
   border: 1px solid var(--border-color);
   background: var(--bg-hover);
   color: var(--text-primary);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
   -webkit-tap-highlight-color: transparent;
@@ -1814,7 +1814,7 @@
   align-items: center;
   gap: 4px;
   color: var(--text-secondary);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   white-space: nowrap;
 }
 
@@ -1826,7 +1826,7 @@
   border-radius: 8px;
   background: var(--bg-card);
   color: var(--text-primary);
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1844,7 +1844,7 @@
   border-radius: 8px;
   background: var(--bg-card);
   color: var(--text-primary);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-variant-numeric: tabular-nums;
   text-align: center;
   text-align-last: center;
@@ -1923,11 +1923,11 @@
   border: 1px dashed var(--border-color);
   border-radius: 12px;
   color: var(--text-muted);
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
 }
 
 .empty-icon {
-  font-size: calc(32px * var(--font-scale));
+  font-size: var(--text-large);
   display: block;
   margin-bottom: 10px;
 }
@@ -1939,7 +1939,7 @@
   color: var(--text-primary);
   padding: 6px 12px;
   border-radius: 8px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-weight: 500;
   cursor: pointer;
   display: flex;
@@ -2059,18 +2059,18 @@
 }
 
 .window-width-badge {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
   background: var(--bg-hover);
   border: 1px solid var(--border-color);
   padding: 2px 8px;
   border-radius: 12px;
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
   cursor: ew-resize;
 }
 
 .settings-modal-title {
-  font-size: calc(17px * var(--font-scale));
+  font-size: var(--text-body);
   font-weight: 600;
   color: var(--text-primary);
   margin: 0;
@@ -2080,7 +2080,7 @@
   background: none;
   border: none;
   color: var(--text-muted);
-  font-size: calc(20px * var(--font-scale));
+  font-size: var(--text-title3);
   cursor: pointer;
   padding: 4px;
   border-radius: 50%;
@@ -2108,14 +2108,14 @@
 }
 
 .settings-section-title {
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 600;
   color: var(--text-primary);
   margin: 0;
 }
 
 .settings-section-desc {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-muted);
   margin: 0;
 }
@@ -2189,7 +2189,7 @@
 }
 
 .theme-group-label {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   letter-spacing: 0.12em;
   color: var(--text-muted);
@@ -2261,7 +2261,7 @@
 
 .theme-name {
   font-family: var(--font-serif);
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 600;
   letter-spacing: 0.06em;
   color: var(--text-primary);
@@ -2269,7 +2269,7 @@
 
 .theme-desc {
   padding: 0 2px;
-  font-size: calc(11.5px * var(--font-scale));
+  font-size: var(--text-caption);
   line-height: 1.5;
   color: var(--text-secondary);
 }
@@ -2283,7 +2283,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: var(--text-caption);
   font-weight: 700;
   background: var(--gold-accent);
   color: var(--on-gold);
@@ -2308,7 +2308,7 @@
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  font-size: calc(18px * var(--font-scale));
+  font-size: var(--text-body);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2340,14 +2340,14 @@
 }
 
 .stepper-num {
-  font-size: calc(24px * var(--font-scale));
+  font-size: var(--text-title2);
   font-weight: 700;
   color: var(--gold-accent);
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .stepper-unit {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-muted);
   font-weight: 500;
 }
@@ -2357,7 +2357,7 @@
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   padding: 6px 12px;
   border-radius: 8px;
   cursor: pointer;
@@ -2379,7 +2379,7 @@
 }
 
 .preview-tag {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 
@@ -2403,7 +2403,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 
@@ -2418,8 +2418,8 @@
   padding: 2px 8px;
   border-radius: 12px;
   font-weight: 600;
-  font-family: monospace;
-  font-size: calc(11px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-caption);
   letter-spacing: 0.5px;
 }
 
@@ -2429,7 +2429,7 @@
   border: none;
   padding: 8px 20px;
   border-radius: 8px;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 600;
   cursor: pointer;
   transition: opacity 0.2s ease;
@@ -2440,7 +2440,7 @@
 }
 
 /* Mobile Viewport & Pixel Optimization Overrides */
-@media (max-width: 960px), screen and (max-device-width: 960px) {
+@media (max-width: 960px) {
   .layout-wrapper {
     flex-direction: column;
     height: calc(100vh - 56px);
@@ -2463,7 +2463,7 @@
   }
 
   .mobile-settings-btn {
-    font-size: calc(12px * var(--font-scale));
+    font-size: var(--text-caption);
     padding: 5px 10px;
   }
 
@@ -2508,7 +2508,7 @@
   }
 
   .course-title {
-    font-size: calc(20px * var(--font-scale));
+    font-size: var(--text-title3);
     margin-bottom: 10px;
   }
 
@@ -2545,7 +2545,7 @@
     flex-shrink: 0;
     white-space: nowrap;
     padding: 3px 10px;
-    font-size: calc(12px * var(--font-scale));
+    font-size: var(--text-caption);
   }
 
   .course-meta-tags .meta-tag.teacher {
@@ -2562,7 +2562,7 @@
   .tab-btn {
     white-space: nowrap;
     padding: 8px 12px;
-    font-size: calc(13px * var(--font-scale));
+    font-size: var(--text-footnote);
   }
 
   .track-list-toolbar {
@@ -2660,7 +2660,7 @@
     right: 3px;
     width: 16px;
     height: 16px;
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
 }
 
@@ -2727,7 +2727,7 @@
 }
 
 .route-badge-tag {
-  font-size: calc(10px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 1px 7px;
   border-radius: 4px;
   width: fit-content;
@@ -2769,7 +2769,7 @@
   border-bottom: 2px solid transparent;
   color: var(--text-muted);
   padding: 8px 14px;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -2807,12 +2807,12 @@
 }
 
 .stat-label {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 
 .stat-value {
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -2842,7 +2842,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   line-height: 1.55;
 }
 
@@ -2856,7 +2856,7 @@
 }
 
 .admin-auth-note {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   opacity: 0.8;
   line-height: 1.5;
 }
@@ -2869,13 +2869,13 @@
 }
 
 .admin-session-label {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-weight: 600;
   color: var(--gold-accent);
 }
 
 .admin-session-expiry {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   opacity: 0.75;
 }
 
@@ -2886,7 +2886,7 @@
   border-radius: 6px;
   background: transparent;
   color: inherit;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   cursor: pointer;
 }
 
@@ -2902,7 +2902,7 @@
 }
 
 .admin-login-label {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-weight: 600;
   color: var(--gold-accent);
   white-space: nowrap;
@@ -2916,7 +2916,7 @@
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.25);
   color: inherit;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
 }
 
 .admin-login-input:focus {
@@ -2930,7 +2930,7 @@
   border-radius: 6px;
   background: var(--gold-accent);
   color: var(--on-gold);
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   cursor: pointer;
 }
@@ -2942,7 +2942,7 @@
 
 .admin-login-error {
   flex: 1 1 100%;
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--danger);
   line-height: 1.5;
 }
@@ -2969,13 +2969,13 @@
   align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-weight: 600;
   color: var(--gold-accent);
 }
 
 .admin-security-hint {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 400;
   opacity: 0.7;
 }
@@ -2985,7 +2985,7 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
 }
 
 .admin-security-divider {
@@ -3000,7 +3000,7 @@
   border-radius: 6px;
   background: transparent;
   color: inherit;
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   cursor: pointer;
 }
 
@@ -3034,7 +3034,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-secondary, inherit);
 }
 
@@ -3054,7 +3054,7 @@
    are built from. Monospace and selectable so it can be copied verbatim. */
 .admin-site-url-value {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 6px 9px;
   border-radius: 6px;
   background: color-mix(in srgb, var(--gold-accent) 10%, transparent);
@@ -3076,7 +3076,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
 }
 
 .admin-totp-secret code {
@@ -3093,7 +3093,7 @@
   border-radius: 6px;
   background: color-mix(in srgb, var(--jade-accent) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--jade-accent) 35%, transparent);
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   line-height: 1.5;
 }
 
@@ -3113,7 +3113,7 @@
   border: none;
   padding: 8px 16px;
   border-radius: 8px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -3135,7 +3135,7 @@
   border: none;
   padding: 8px 16px;
   border-radius: 8px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -3168,7 +3168,7 @@
   color: #ffffff;
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 400;
   white-space: nowrap;
   pointer-events: none;
@@ -3192,7 +3192,7 @@
   color: var(--text-primary);
   padding: 8px 14px;
   border-radius: 8px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -3224,14 +3224,14 @@
 
 .log-file-tag {
   color: #4ec9b0;
-  font-family: monospace;
-  font-size: calc(12px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-caption);
   font-weight: 700;
 }
 
 .log-hint {
   color: #888;
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
 }
 
 /* Transient trigger/error notice. Rendered as its own bar so refreshing the log
@@ -3248,7 +3248,7 @@
   border-radius: 6px;
   background: #252526;
   color: #d4d4d4;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
 }
 
 .log-notice-dismiss {
@@ -3257,7 +3257,7 @@
   background: transparent;
   color: #888;
   cursor: pointer;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   line-height: 1;
   padding: 2px 4px;
   border-radius: 4px;
@@ -3273,7 +3273,7 @@
   padding: 14px;
   color: #d4d4d4;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   line-height: 1.6;
   max-height: 320px;
   overflow-y: auto;
@@ -3342,7 +3342,7 @@
 }
 
 .home-hero-tag {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   color: var(--gold-accent);
   letter-spacing: 0.5px;
@@ -3350,7 +3350,7 @@
 
 .home-hero-title {
   font-family: var(--font-serif);
-  font-size: calc(30px * var(--font-scale));
+  font-size: var(--text-title1);
   font-weight: 700;
   color: var(--text-primary);
   margin-bottom: 12px;
@@ -3358,7 +3358,7 @@
 }
 
 .home-hero-subtitle {
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 500;
   color: var(--gold-accent);
   margin-bottom: 16px;
@@ -3366,7 +3366,7 @@
 }
 
 .home-hero-intro {
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   color: var(--text-secondary);
   line-height: 1.8;
   max-width: 900px;
@@ -3386,7 +3386,7 @@
   gap: 8px;
   padding: 10px 20px;
   border-radius: 10px;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
@@ -3446,7 +3446,7 @@
 }
 
 .stat-icon {
-  font-size: calc(26px * var(--font-scale));
+  font-size: var(--text-title1);
   background: var(--bg-hover);
   width: 48px;
   height: 48px;
@@ -3466,13 +3466,13 @@
 
 .stat-number {
   font-family: var(--font-serif);
-  font-size: calc(20px * var(--font-scale));
+  font-size: var(--text-title3);
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .stat-label {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-secondary);
 }
 
@@ -3486,7 +3486,7 @@
 
 .section-title {
   font-family: var(--font-serif);
-  font-size: calc(20px * var(--font-scale));
+  font-size: var(--text-title3);
   font-weight: 700;
   color: var(--text-primary);
   display: flex;
@@ -3495,7 +3495,7 @@
 }
 
 .section-subtitle {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-muted);
 }
 
@@ -3531,7 +3531,7 @@
 }
 
 .division-icon {
-  font-size: calc(22px * var(--font-scale));
+  font-size: var(--text-title2);
   background: var(--bg-hover);
   width: 40px;
   height: 40px;
@@ -3545,18 +3545,18 @@
 
 .division-name {
   font-family: var(--font-serif);
-  font-size: calc(16px * var(--font-scale));
+  font-size: var(--text-callout);
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .division-meta {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--gold-accent);
 }
 
 .division-desc {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
   line-height: 1.6;
 }
@@ -3574,7 +3574,7 @@
   color: var(--text-primary);
   padding: 5px 12px;
   border-radius: 8px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   cursor: pointer;
   transition: all 0.18s ease;
 }
@@ -3630,7 +3630,7 @@
 }
 
 .featured-tag {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   color: var(--gold-accent);
   background: var(--gold-glow);
@@ -3641,14 +3641,14 @@
 
 .featured-title {
   font-family: var(--font-serif);
-  font-size: calc(16px * var(--font-scale));
+  font-size: var(--text-callout);
   font-weight: 700;
   color: var(--text-primary);
   line-height: 1.4;
 }
 
 .featured-desc {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-secondary);
   line-height: 1.6;
   flex: 1;
@@ -3658,7 +3658,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
   border-top: 1px dashed var(--border-color);
   padding-top: 10px;
@@ -3678,7 +3678,7 @@
 }
 
 .media-badge {
-  font-size: calc(10px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 2px 6px;
   border-radius: 4px;
   background: var(--bg-hover);
@@ -3687,7 +3687,7 @@
 }
 
 .featured-enter-btn {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   color: var(--gold-accent);
   transition: transform 0.2s ease;
@@ -3709,11 +3709,11 @@
   }
 
   .home-hero-title {
-    font-size: calc(22px * var(--font-scale));
+    font-size: var(--text-title2);
   }
 
   .home-hero-subtitle {
-    font-size: calc(13px * var(--font-scale));
+    font-size: var(--text-footnote);
   }
 
   .mobile-only {
@@ -3756,7 +3756,7 @@
   border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 5px 8px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   line-height: 1;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -3783,7 +3783,7 @@
 }
 
 .sleep-countdown {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
   color: var(--gold-accent);
 }
@@ -3805,7 +3805,7 @@
 }
 
 .sleep-menu-title {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   color: var(--text-muted);
   padding: 4px 8px 6px;
@@ -3817,7 +3817,7 @@
   border: none;
   border-radius: 6px;
   color: var(--text-primary);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   padding: 7px 10px;
   cursor: pointer;
 }
@@ -3835,7 +3835,7 @@
 }
 
 .sleep-menu-hint {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
   padding: 6px 10px 2px;
   border-top: 1px solid var(--border-color);
@@ -3852,7 +3852,7 @@
   background: var(--gold-glow);
   border: 1px solid var(--gold-accent);
   color: var(--gold-accent);
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
 }
 
 .resume-restart-btn {
@@ -3868,7 +3868,7 @@
 
 .theme-system-hint {
   margin-top: 10px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
   line-height: 1.6;
 }
@@ -3913,7 +3913,7 @@
   color: var(--text-secondary);
   padding: 5px 12px;
   border-radius: 20px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -3939,7 +3939,7 @@
   margin-left: 4px;
   padding: 0 2px;
   color: var(--text-muted);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   line-height: 1;
   opacity: 0;
   transition: opacity 0.15s ease, color 0.15s ease;
@@ -3975,7 +3975,7 @@
   background: transparent;
   border: none;
   color: var(--text-muted);
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 2px 4px;
   cursor: pointer;
   line-height: 1;
@@ -4010,7 +4010,7 @@
 }
 
 .resume-card-icon {
-  font-size: calc(30px * var(--font-scale));
+  font-size: var(--text-title1);
   line-height: 1;
   flex-shrink: 0;
 }
@@ -4022,7 +4022,7 @@
 
 .resume-card-eyebrow {
   display: block;
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--gold-accent);
@@ -4031,7 +4031,7 @@
 
 .resume-card-course {
   font-family: var(--font-serif);
-  font-size: calc(18px * var(--font-scale));
+  font-size: var(--text-body);
   font-weight: 700;
   color: var(--text-primary);
   margin-bottom: 4px;
@@ -4041,7 +4041,7 @@
 }
 
 .resume-card-episode {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4106,7 +4106,7 @@
 
 /* Offline-ready indicator (only shown once the service worker is active). */
 .offline-ready-badge {
-  font-size: calc(10px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--jade-accent);
@@ -4143,7 +4143,7 @@
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 14px;
-  font-size: calc(11.5px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 
@@ -4239,7 +4239,7 @@ select:focus-visible {
   border-radius: 8px;
   background: var(--gold-accent);
   color: var(--bg-main);
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 700;
   text-decoration: none;
   transition: top 0.15s ease;
@@ -4276,7 +4276,7 @@ select:focus-visible {
   min-height: 36px;
   min-width: 40px;
   padding: 4px 10px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -4286,7 +4286,7 @@ select:focus-visible {
   color: var(--gold-accent);
 }
 
-@media (max-width: 960px), screen and (max-device-width: 960px) {
+@media (max-width: 960px) {
   .player-mobile-actions {
     display: flex;
     gap: 6px;
@@ -4345,7 +4345,7 @@ select:focus-visible {
   }
 
   .speed-step-btn {
-    font-size: 11px;
+    font-size: var(--text-caption);
     min-width: 32px;
     padding: 0 6px;
   }
@@ -4393,7 +4393,7 @@ select:focus-visible {
  * overflowed both edges and the ✕ button was off screen. Resizing is a
  * desktop affordance, so on narrow screens the card simply fills the width.
  * ------------------------------------------------------------------ */
-@media (max-width: 960px), screen and (max-device-width: 960px) {
+@media (max-width: 960px) {
   .settings-modal-card {
     width: calc(100vw - 16px) !important;
     min-width: 0;
@@ -4472,7 +4472,7 @@ button.recent-study-header {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--jade-accent);
   white-space: nowrap;
 }
@@ -4505,7 +4505,7 @@ button.recent-study-header {
   border: 1px solid var(--border-color);
   background: var(--bg-main);
   color: var(--text-primary);
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
 }
 
 .home-search-input:focus-visible {
@@ -4546,18 +4546,18 @@ button.recent-study-header {
 }
 
 .home-search-name {
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 600;
 }
 
 .home-search-meta {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 
 .home-search-empty,
 .home-search-more {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-muted);
   margin: 6px 2px 0;
 }
@@ -4582,7 +4582,7 @@ button.recent-study-header {
 .info-tech-details > summary {
   cursor: pointer;
   color: var(--text-muted);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   padding: 6px 0;
 }
 
@@ -4601,7 +4601,7 @@ button.recent-study-header {
   border: none;
   padding: 0.25rem 0.5rem;
   min-height: 32px;
-  font-size: 0.8rem;
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
   cursor: pointer;
   text-decoration: underline;
@@ -4647,7 +4647,7 @@ button.recent-study-header {
   border: 1px solid var(--danger);
   color: var(--danger);
   background: var(--bg-main);
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
 }
 
 .player-error-chip .resume-restart-btn {
@@ -4665,7 +4665,7 @@ button.now-playing-label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -4679,7 +4679,7 @@ button.now-playing-label {
   background: var(--bg-hover);
   border: 1px solid var(--gold-accent);
   color: var(--text-primary);
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   padding: 4px 10px;
   border-radius: 6px;
   cursor: pointer;
@@ -4755,7 +4755,7 @@ button.download-btn-sm {
   background: var(--bg-card);
   color: var(--text-primary);
   box-shadow: 0 4px 16px var(--shadow-strong);
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   cursor: pointer;
   animation: slideUpFade 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -4806,7 +4806,7 @@ button.download-btn-sm {
 
 .course-progress-percent {
   color: var(--text-muted);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-variant-numeric: tabular-nums;
 }
 
@@ -4888,7 +4888,7 @@ button.download-btn-sm {
 
 .my-learning-meta {
   grid-area: meta;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -4955,7 +4955,7 @@ button.download-btn-sm {
 .learning-data-status,
 .learning-data-notice {
   margin-top: 10px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
   line-height: 1.6;
 }
@@ -4968,7 +4968,7 @@ button.download-btn-sm {
   width: 100%;
   border-collapse: collapse;
   margin-top: 8px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   font-variant-numeric: tabular-nums;
 }
 
@@ -4994,7 +4994,7 @@ button.download-btn-sm {
   align-items: center;
   gap: 8px 12px;
   margin-top: 12px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
 }
 
@@ -5023,7 +5023,7 @@ button.download-btn-sm {
   align-items: center;
   gap: 6px;
   margin-left: 10px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
@@ -5106,7 +5106,7 @@ button.download-btn-sm {
 }
 
 .notes-empty-hint {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-muted);
 }
 
@@ -5179,7 +5179,7 @@ button.download-btn-sm {
   border: none;
   padding: 0;
   font: inherit;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -5205,7 +5205,7 @@ button.download-btn-sm {
 
 .sync-title {
   margin: 0 0 6px;
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   color: var(--text-primary);
 }
 
@@ -5215,7 +5215,7 @@ button.download-btn-sm {
 
 .sync-join-label {
   display: block;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
   margin-bottom: 6px;
 }
@@ -5253,7 +5253,7 @@ button.download-btn-sm {
 
 .sync-code-value {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   letter-spacing: 0.08em;
   color: var(--text-primary);
 }
@@ -5283,14 +5283,14 @@ button.download-btn-sm {
 
 .learning-path-card-title {
   margin: 0;
-  font-size: calc(16px * var(--font-scale));
+  font-size: var(--text-callout);
 }
 
 .learning-path-card-desc {
   margin: 0;
   flex: 1;
   color: var(--text-muted);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   line-height: 1.6;
 }
 
@@ -5339,7 +5339,7 @@ button.download-btn-sm {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   border: 1px solid var(--border-color);
   color: var(--text-muted);
 }
@@ -5361,7 +5361,7 @@ button.download-btn-sm {
 
 .learning-path-meta {
   flex: none;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 
@@ -5378,7 +5378,7 @@ button.download-btn-sm {
   align-items: baseline;
   gap: 6px 10px;
   margin: 4px 0 12px;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   color: var(--text-secondary);
   line-height: 1.6;
 }
@@ -5387,7 +5387,7 @@ button.download-btn-sm {
   padding: 1px 10px;
   border-radius: 999px;
   border: 1px solid var(--border-color);
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--jade-accent);
   cursor: help;
 }
@@ -5401,7 +5401,7 @@ button.download-btn-sm {
 }
 
 .course-guide-path {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--gold-accent);
 }
 
@@ -5422,7 +5422,7 @@ button.download-btn-sm {
 
 .listening-rhythm-text {
   margin: 0;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
 }
 
@@ -5433,7 +5433,7 @@ button.download-btn-sm {
   background: none;
   color: var(--text-muted);
   font: inherit;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -5465,7 +5465,7 @@ button.download-btn-sm {
   align-items: center;
   gap: 8px;
   margin-top: 10px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -5484,7 +5484,7 @@ button.download-btn-sm {
 }
 
 .daily-saying-label {
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--gold-accent);
   font-weight: 600;
 }
@@ -5493,7 +5493,7 @@ button.download-btn-sm {
   flex: 1;
   min-width: 12em;
   margin: 0;
-  font-size: calc(17px * var(--font-scale));
+  font-size: var(--text-body);
   color: var(--text-primary);
   line-height: 1.6;
 }
@@ -5501,7 +5501,7 @@ button.download-btn-sm {
 /* 離線收聽 */
 .course-offline-status,
 .episode-offline {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--jade-accent);
 }
 
@@ -5526,13 +5526,13 @@ button.download-btn-sm {
   margin: 22px 0 0;
   padding: 16px 0 0;
   border-top: 1px solid var(--border-color);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-secondary);
 }
 
 .home-hero-stats strong {
   font-family: var(--font-serif);
-  font-size: calc(17px * var(--font-scale));
+  font-size: var(--text-body);
   color: var(--text-primary);
   margin-right: 2px;
 }
@@ -5552,7 +5552,7 @@ button.download-btn-sm {
 }
 
 .home-updates-scanned {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -5562,7 +5562,7 @@ button.download-btn-sm {
   border: 1px dashed var(--border-color);
   border-radius: 12px;
   padding: 18px 20px;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   color: var(--text-secondary);
   line-height: 1.7;
 }
@@ -5590,7 +5590,7 @@ button.download-btn-sm {
 
 .home-update-date {
   font-variant-numeric: tabular-nums;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   color: var(--text-muted);
   padding-top: 3px;
 }
@@ -5603,7 +5603,7 @@ button.download-btn-sm {
 }
 
 .home-update-kind {
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 99px;
@@ -5622,7 +5622,7 @@ button.download-btn-sm {
 
 .home-update-name {
   font-family: var(--font-serif);
-  font-size: calc(16px * var(--font-scale));
+  font-size: var(--text-callout);
   font-weight: 700;
   color: var(--text-primary);
   background: none;
@@ -5643,13 +5643,13 @@ button.home-update-name:hover {
 
 .home-update-meta {
   margin-top: 4px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 
 .home-update-summary {
   margin-top: 6px;
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   color: var(--text-secondary);
   line-height: 1.7;
 }
@@ -5683,7 +5683,7 @@ button.home-update-name:hover {
   align-items: center;
   gap: 4px;
   margin-bottom: 14px;
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
 }
 
 .dir-crumb {
@@ -5713,7 +5713,7 @@ button.dir-crumb:hover {
 
 .dir-title {
   font-family: var(--font-serif);
-  font-size: calc(28px * var(--font-scale));
+  font-size: var(--text-title1);
   color: var(--text-primary);
   margin: 0 0 6px;
   outline: none;
@@ -5721,7 +5721,7 @@ button.dir-crumb:hover {
 
 .dir-summary {
   color: var(--text-secondary);
-  font-size: calc(14px * var(--font-scale));
+  font-size: var(--text-subhead);
   margin: 0 0 18px;
   line-height: 1.7;
 }
@@ -5742,7 +5742,7 @@ button.dir-crumb:hover {
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-primary);
-  font-size: calc(13px * var(--font-scale));
+  font-size: var(--text-footnote);
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -5758,7 +5758,7 @@ button.dir-crumb:hover {
   border-radius: 999px;
   background: var(--bg-hover);
   color: var(--text-secondary);
-  font-size: calc(11px * var(--font-scale));
+  font-size: var(--text-caption);
   font-weight: 600;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -5796,7 +5796,7 @@ button.dir-crumb:hover {
   margin: 0 0 8px;
   padding-bottom: 6px;
   border-bottom: 1px dashed var(--border-color);
-  font-size: calc(17px * var(--font-scale));
+  font-size: var(--text-body);
 }
 
 .dir-group-link {
@@ -5816,7 +5816,7 @@ button.dir-crumb:hover {
 }
 
 .dir-group-count {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
   font-weight: 500;
 }
@@ -5863,13 +5863,13 @@ button.dir-crumb:hover {
 }
 
 .dir-course-name {
-  font-size: calc(15px * var(--font-scale));
+  font-size: var(--text-subhead);
   font-weight: 600;
   line-height: 1.45;
 }
 
 .dir-course-meta {
-  font-size: calc(12px * var(--font-scale));
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 
@@ -5887,7 +5887,7 @@ button.dir-crumb:hover {
   }
 
   .dir-title {
-    font-size: calc(22px * var(--font-scale));
+    font-size: var(--text-title2);
   }
 
   .dir-course-row {

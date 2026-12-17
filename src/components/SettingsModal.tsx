@@ -5,14 +5,22 @@ import {
   DARK_THEMES,
   LIGHT_THEMES,
   THEME_LABELS,
+  themeModeOf,
   type ThemePreference
 } from '@/lib/themePreference';
+import type { ThemeType } from '@/types/course';
+import Icon from './Icon';
 import SiteUrlPanel from './SiteUrlPanel';
 import LearningDataPanel from './LearningDataPanel';
 import UsageStatsPanel from './UsageStatsPanel';
 import CatalogSourcePanel from './CatalogSourcePanel';
 import SyncPanel from './SyncPanel';
 import packageInfo from '../../package.json';
+
+/** 文字大小 range, as the stored base size in px (16 = 100%). */
+const FONT_PX_MIN = 12;
+const FONT_PX_DEFAULT = 16;
+const FONT_PX_MAX = 32;
 
 /** Bytes as GB with two decimals, for the cache usage card. */
 function formatGb(bytes: number): string {
@@ -27,8 +35,8 @@ function formatGb(bytes: number): string {
 function finishNotice(label: string, finished: boolean): string {
   const time = new Date().toLocaleTimeString('zh-TW', { hour12: false });
   return finished
-    ? `✅ ${label}已完成（${time}），結果見「最近維護結果」。`
-    : `⏳ ${label}仍在背景執行，可以關閉這個視窗；完成後「最近維護結果」會更新。（${time}）`;
+    ? `${label}已完成（${time}），結果見「最近維護結果」。`
+    : `${label}仍在背景執行，可以關閉這個視窗；完成後「最近維護結果」會更新。（${time}）`;
 }
 
 function errorMessage(error: unknown): string {
@@ -39,7 +47,12 @@ interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   theme: ThemePreference;
+  /** Palette used in the light appearance (held or under 跟隨系統). */
+  lightPick: ThemeType;
+  /** Palette used in the dark appearance. */
+  darkPick: ThemeType;
   onSelectTheme: (theme: ThemePreference) => void;
+  onSelectPalette: (palette: ThemeType, dark: boolean) => void;
   fontSizePx: number;
   onSelectFontSize: (sizePx: number) => void;
   onRefreshCourses?: () => Promise<void>;
@@ -51,13 +64,17 @@ export default function SettingsModal({
   isOpen,
   onClose,
   theme,
+  lightPick,
+  darkPick,
   onSelectTheme,
+  onSelectPalette,
   fontSizePx,
   onSelectFontSize,
   onRefreshCourses,
   initialTab = 'preferences'
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<'preferences' | 'logs'>(initialTab);
+  const mode = themeModeOf(theme);
   // Each time the dialog opens it starts on the requested tab (adjusting state
   // during render rather than in an effect, as elsewhere in this app).
   const [wasOpen, setWasOpen] = useState(isOpen);
@@ -230,7 +247,7 @@ export default function SettingsModal({
         setLogsRestricted(restricted);
         if (restricted) {
           setIsAdminAuthenticated(false);
-          setLogs('🔒 管理員登入後即可查看掃描與修復日誌。');
+          setLogs('管理員登入後即可查看掃描與修復日誌。');
         } else {
           setLogs(data.recentLogs || '無系統紀錄');
         }
@@ -246,11 +263,11 @@ export default function SettingsModal({
         setIsTaskRunning(Boolean(data.isRunning));
         return restricted ? '' : (data.recentLogs || '');
       } else {
-        setLogs(`⚠️ 無法讀取媒體同步日誌檔 (${data.error || 'HTTP Error'})`);
+        setLogs(`無法讀取媒體同步日誌檔 (${data.error || 'HTTP Error'})`);
         return null;
       }
     } catch (e: unknown) {
-      setLogs(`⚠️ 讀取日誌失敗: ${errorMessage(e)}`);
+      setLogs(`讀取日誌失敗: ${errorMessage(e)}`);
       return null;
     } finally {
       if (!silent) setIsFetchingLogs(false);
@@ -372,7 +389,7 @@ export default function SettingsModal({
       setIsTriggeringScan(true);
       setActiveTab('logs');
       const timestamp = new Date().toLocaleTimeString('zh-TW', { hour12: false });
-      setLocalNotice(`⏳ 已觸發：連線 fayun.org 執行媒體同步與掃描中…（${timestamp}）`);
+      setLocalNotice(`已觸發：連線 fayun.org 執行媒體同步與掃描中…（${timestamp}）`);
 
       const { ok, status, data } = await adminFetchJson('/api/scan', { method: 'POST' });
       if (ok) {
@@ -397,7 +414,7 @@ export default function SettingsModal({
         if (status === 401) {
           setIsAdminAuthenticated(false);
           setLogsRestricted(true);
-          setLocalNotice('🔒 需要管理員登入才能執行同步。');
+          setLocalNotice('需要管理員登入才能執行同步。');
           return;
         }
         if (data.code === 'ADMIN_ACCESS_NOT_CONFIGURED') {
@@ -431,7 +448,7 @@ export default function SettingsModal({
       setActiveTab('logs');
       const timestamp = new Date().toLocaleTimeString('zh-TW', { hour12: false });
       const countLabel = totalCourses || 684;
-      setLocalNotice(`⏳ 已觸發：全站 ${countLabel} 門課程巡檢與自我修復中…（${timestamp}）`);
+      setLocalNotice(`已觸發：全站 ${countLabel} 門課程巡檢與自我修復中…（${timestamp}）`);
 
       const { ok, status, data } = await adminFetchJson('/api/health-check', { method: 'POST' });
       if (ok) {
@@ -451,7 +468,7 @@ export default function SettingsModal({
         if (status === 401) {
           setIsAdminAuthenticated(false);
           setLogsRestricted(true);
-          setLocalNotice('🔒 需要管理員登入才能執行巡檢修復。');
+          setLocalNotice('需要管理員登入才能執行巡檢修復。');
           return;
         }
         if (data.code === 'ADMIN_ACCESS_NOT_CONFIGURED') {
@@ -622,7 +639,7 @@ export default function SettingsModal({
               className={`settings-tab-btn ${activeTab === 'preferences' ? 'active' : ''}`}
               onClick={() => setActiveTab('preferences')}
             >
-              🎨 系統偏好設定
+              設定
             </button>
             {/* The sync log is a maintenance tool: readers do not see the tab.
                 They reach the sign-in card through the small link at the
@@ -632,7 +649,7 @@ export default function SettingsModal({
                 className={`settings-tab-btn ${activeTab === 'logs' ? 'active' : ''}`}
                 onClick={openAdminTab}
               >
-                📜 媒體同步與掃描紀錄
+                媒體同步與掃描紀錄
               </button>
             )}
           </div>
@@ -645,8 +662,8 @@ export default function SettingsModal({
                 {Math.round(modalWidth)}px ↔️
               </span>
             )}
-            <button className="settings-modal-close" onClick={onClose} title="關閉">
-              ✕
+            <button className="settings-modal-close" onClick={onClose} title="關閉" aria-label="關閉設定">
+              <Icon name="close" />
             </button>
           </div>
         </div>
@@ -654,113 +671,127 @@ export default function SettingsModal({
         <div className="settings-modal-body">
           {activeTab === 'preferences' ? (
             <>
-              {/* Theme Section */}
+              {/* Appearance. 跟隨系統 is the default (Apple HIG dark-mode.md:
+                  a site that ignores the device appearance looks broken). The
+                  six palettes are chosen per appearance, so picking 青瓷 for
+                  the day never stops the site following the device at night. */}
               <div className="settings-section">
-                <h4 className="settings-section-title">🎨 視覺主題</h4>
-                <p className="settings-section-desc">三款淺色、三款深色，皆依長時間閱讀與聆聽調校，文字對比符合 WCAG AA</p>
-
-                {/* Each tile carries `data-theme-preview`, so its colours come
-                    from that theme's own palette, not the active one. */}
-                <button
-                  type="button"
-                  className={`theme-system-btn ${theme === 'system' ? 'active' : ''}`}
-                  onClick={() => onSelectTheme('system')}
-                  title="跟隨作業系統的淺色／深色外觀，並隨系統切換即時更新"
-                  aria-pressed={theme === 'system'}
-                >
-                  <span className="theme-system-split" aria-hidden="true">
-                    <span data-theme-preview="light" />
-                    <span data-theme-preview="dark" />
-                  </span>
-                  <span className="theme-system-text">
-                    <span className="theme-name">{THEME_LABELS.system.name}</span>
-                    <span className="theme-desc">{THEME_LABELS.system.desc}</span>
-                  </span>
-                </button>
+                <h4 className="settings-section-title">外觀</h4>
+                <div className="appearance-mode-control" role="radiogroup" aria-label="外觀">
+                  {([
+                    ['system', '跟隨系統'],
+                    ['light', '一律淺色'],
+                    ['dark', '一律深色']
+                  ] as const).map(([value, label]) => {
+                    const checked = mode === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={checked}
+                        className={`appearance-mode-btn ${checked ? 'active' : ''}`}
+                        onClick={() =>
+                          onSelectTheme(value === 'system' ? 'system' : value === 'light' ? lightPick : darkPick)
+                        }
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="settings-section-desc">
+                  {mode === 'system'
+                    ? `跟著裝置的淺色／深色外觀自動切換：淺色時用「${THEME_LABELS[lightPick].name}」，深色時用「${THEME_LABELS[darkPick].name}」。`
+                    : '本站固定一種外觀，不跟著裝置切換。建議選「跟隨系統」。'}
+                </p>
 
                 {([
-                  ['淺色', LIGHT_THEMES],
-                  ['深色', DARK_THEMES]
-                ] as const).map(([groupLabel, group]) => (
-                  <div key={groupLabel} className="theme-group" role="group" aria-label={`${groupLabel}主題`}>
+                  ['淺色時使用', LIGHT_THEMES, lightPick, false],
+                  ['深色時使用', DARK_THEMES, darkPick, true]
+                ] as const).map(([groupLabel, group, pick, dark]) => (
+                  <div key={groupLabel} className="theme-group" role="radiogroup" aria-label={groupLabel}>
                     <div className="theme-group-label">{groupLabel}</div>
                     <div className="theme-options-grid">
-                      {group.map((preference) => {
-                        const meta = THEME_LABELS[preference];
-                        const active = theme === preference;
+                      {group.map((palette) => {
+                        const meta = THEME_LABELS[palette];
+                        const active = pick === palette;
                         return (
                           <button
-                            key={preference}
+                            key={palette}
                             type="button"
+                            role="radio"
                             className={`theme-option-btn ${active ? 'active' : ''}`}
-                            onClick={() => onSelectTheme(preference)}
-                            title={`套用「${meta.name}」主題：${meta.desc}`}
-                            aria-pressed={active}
+                            onClick={() => onSelectPalette(palette, dark)}
+                            title={`${groupLabel}「${meta.name}」：${meta.desc}`}
+                            aria-checked={active}
                           >
                             {/* A small tile in the theme's own page colour, with "Aa" in
                                 its ink and a dot of its accent: what reading looks like. */}
-                            <span className="theme-tile" data-theme-preview={preference} aria-hidden="true">
+                            <span className="theme-tile" data-theme-preview={palette} aria-hidden="true">
                               <span className="theme-tile-aa">Aa</span>
                               <span className="theme-tile-dot" />
                             </span>
                             <span className="theme-name">{meta.name}</span>
-                            {active && <span className="theme-check" aria-hidden="true">✓</span>}
+                            {active && (
+                              <span className="theme-check" aria-hidden="true">
+                                <Icon name="check" size={0.9} />
+                              </span>
+                            )}
                           </button>
                         );
                       })}
                     </div>
                   </div>
                 ))}
-
-                {theme === 'system' && (
-                  <p className="theme-system-hint">
-                    🖥️ 目前跟隨系統外觀設定；切換作業系統的深色模式時，本站會即時跟著變換。
-                  </p>
-                )}
+                <p className="settings-section-desc">每款配色的文字對比皆符合 WCAG AA。</p>
               </div>
 
-              {/* Font Size Section */}
+              {/* Text size: a multiplier on the reader's own system text size
+                  (base.css type scale), shown as a percentage, 75%–200%. */}
               <div className="settings-section">
-                <h4 className="settings-section-title">🔤 微調全站字體大小 (Font Size px)</h4>
-                <p className="settings-section-desc">使用 ➖ 與 ➕ 按鈕精確調整全站字型像素大小 (12px ~ 28px)</p>
+                <h4 className="settings-section-title">文字大小</h4>
+                <p className="settings-section-desc">在裝置本身的文字大小之上再放大或縮小，最大到 200%。</p>
 
                 <div className="font-size-stepper-control">
                   <button
                     className="stepper-btn"
-                    onClick={() => onSelectFontSize(Math.max(12, fontSizePx - 1))}
-                    disabled={fontSizePx <= 12}
-                    title="縮小字型 (最小 12px)"
+                    onClick={() => onSelectFontSize(Math.max(FONT_PX_MIN, fontSizePx - 1))}
+                    disabled={fontSizePx <= FONT_PX_MIN}
+                    aria-label="縮小文字"
+                    title="縮小文字"
                   >
-                    ➖
+                    <Icon name="minus" />
                   </button>
 
-                  <div className="stepper-value-display">
-                    <span className="stepper-num">{fontSizePx}</span>
-                    <span className="stepper-unit">px</span>
+                  <div className="stepper-value-display" aria-live="polite">
+                    <span className="stepper-num">{Math.round((fontSizePx / FONT_PX_DEFAULT) * 100)}</span>
+                    <span className="stepper-unit">%</span>
                   </div>
 
                   <button
                     className="stepper-btn"
-                    onClick={() => onSelectFontSize(Math.min(28, fontSizePx + 1))}
-                    disabled={fontSizePx >= 28}
-                    title="放大字型 (最大 28px)"
+                    onClick={() => onSelectFontSize(Math.min(FONT_PX_MAX, fontSizePx + 1))}
+                    disabled={fontSizePx >= FONT_PX_MAX}
+                    aria-label="放大文字"
+                    title="放大文字"
                   >
-                    ➕
+                    <Icon name="plus" />
                   </button>
 
                   <button
                     className="stepper-reset-btn"
-                    onClick={() => onSelectFontSize(16)}
-                    title="重設為預設大小 (16px)"
+                    onClick={() => onSelectFontSize(FONT_PX_DEFAULT)}
+                    disabled={fontSizePx === FONT_PX_DEFAULT}
                   >
-                    🔄 重設 (16px)
+                    回到標準
                   </button>
                 </div>
 
-                {/* Live Text Preview Box */}
+                {/* Live Text Preview Box: drawn at the body size the site will use. */}
                 <div className="font-size-preview-box">
-                  <span className="preview-tag">即時預覽 ({fontSizePx}px)：</span>
-                  <p className="preview-text" style={{ fontSize: `${fontSizePx}px` }}>
+                  <span className="preview-tag">預覽</span>
+                  <p className="preview-text" style={{ fontSize: `calc(1rem * ${fontSizePx / FONT_PX_DEFAULT})` }}>
                     「極樂世界，無有眾苦，但受諸樂，故名極樂。彼佛光明無量，照十方國，無所障礙。」
                   </p>
                 </div>
@@ -772,7 +803,7 @@ export default function SettingsModal({
               </LearningDataPanel>
 
               <div className="settings-section copyright-section">
-                <h4 className="settings-section-title">📜 著作權與典藏法源申告 (Copyright)</h4>
+                <h4 className="settings-section-title">著作權與典藏法源申告 (Copyright)</h4>
                 <p className="settings-section-desc">
                   本系統為佛教學人便利研讀玅境長老宣說經論講記所開發之非營利輔助學修工具
                 </p>
@@ -813,7 +844,7 @@ export default function SettingsModal({
               {!isAdminAuthenticated && (
                 <p className="admin-entry-line">
                   <button type="button" className="admin-entry-link" onClick={openAdminTab}>
-                    🔑 管理員登入
+                    管理員登入
                   </button>
                 </p>
               )}
@@ -825,25 +856,25 @@ export default function SettingsModal({
               {isAdminAuthenticated && (
                 <div className="log-stats-bar">
                   <div className="stat-card">
-                    <span className="stat-label">🕒 最近同步時間</span>
+                    <span className="stat-label">最近同步時間</span>
                     <span className="stat-value">{lastScan}</span>
                   </div>
                   <div className="stat-card">
-                    <span className="stat-label">📚 收錄課程總數</span>
+                    <span className="stat-label">收錄課程總數</span>
                     <span className="stat-value">{totalCourses ? `${totalCourses} 門` : '---'}</span>
                   </div>
                   <div className="stat-card">
-                    <span className="stat-label">🧾 最近維護結果</span>
+                    <span className="stat-label">最近維護結果</span>
                     <span className="stat-value">
                       {isTaskRunning
                         ? '執行中…'
                         : lastRun
-                          ? `${lastRun.ok ? '✅ 成功' : '❌ 失敗'}（${lastRun.task || '-'}）`
+                          ? `${lastRun.ok ? '成功' : '❌ 失敗'}（${lastRun.task || '-'}）`
                           : '---'}
                     </span>
                   </div>
                   <div className="stat-card">
-                    <span className="stat-label">💾 媒體快取容量</span>
+                    <span className="stat-label">媒體快取容量</span>
                     <span className="stat-value">
                       {cacheStats
                         ? `已用 ${formatGb(cacheStats.currentBytes)} / ${cacheStats.maxGb} GB（${cacheStats.fileCount} 個檔）`
@@ -855,7 +886,7 @@ export default function SettingsModal({
                     <span className="stat-value active" title={schedule || undefined}>
                       {dailyRun?.date
                         ? `${dailyRun.date} ${
-                            dailyRun.status === 'running' ? '執行中…' : dailyRun.status === 'ok' ? '✅ 成功' : '❌ 失敗'
+                            dailyRun.status === 'running' ? '執行中…' : dailyRun.status === 'ok' ? '成功' : '❌ 失敗'
                           }`
                         : schedule
                           ? '已排程，尚未執行'
@@ -870,7 +901,7 @@ export default function SettingsModal({
               <div className="admin-auth-card">
                 {adminConfigured === false ? (
                   <div className="admin-auth-message" role="status">
-                    <strong>🔒 尚未設定 Cloudflare Access</strong>
+                    <strong>尚未設定 Cloudflare Access</strong>
                     <span>
                       請在 <code>wrangler.jsonc</code> 設定 <code>ACCESS_TEAM_DOMAIN</code> 與 <code>ACCESS_AUD</code> 後重新部署。
                     </span>
@@ -878,7 +909,7 @@ export default function SettingsModal({
                 ) : isAdminAuthenticated ? (
                   <>
                     <div className="admin-session-row">
-                      <span className="admin-session-label">✅ 管理員已登入{accessIdentity ? `（${accessIdentity}）` : ''}</span>
+                      <span className="admin-session-label">管理員已登入{accessIdentity ? `（${accessIdentity}）` : ''}</span>
                       {adminExpiresAt && (
                         <span className="admin-session-expiry">
                           有效至 {new Date(adminExpiresAt).toLocaleString('zh-TW', { hour12: false })}
@@ -905,7 +936,7 @@ export default function SettingsModal({
                   </>
                 ) : (
                   <div className="admin-login-form">
-                    <span className="admin-login-label">🔑 管理員登入</span>
+                    <span className="admin-login-label">管理員登入</span>
                     <a className="admin-login-btn" href={accessLoginUrl || '/admin/access'}>
                       使用 Cloudflare Access 登入
                     </a>
@@ -929,7 +960,7 @@ export default function SettingsModal({
                       disabled={isTriggeringScan || isTriggeringHeal || isFetchingLogs || isTaskRunning}
                       title="連線 fayun.org 掃描新上架之佛法經論、禪修開示與音訊影音媒體資源"
                     >
-                      {isTriggeringScan ? '⏳ 正在掃描同步中...' : '🔄 同步新媒體'}
+                      {isTriggeringScan ? '正在掃描同步中...' : '同步新媒體'}
                     </button>
                   </div>
 
@@ -940,7 +971,7 @@ export default function SettingsModal({
                       disabled={isTriggeringHeal || isTriggeringScan || isFetchingLogs || isTaskRunning}
                       title="自動檢測全站所有課程之音訊、影音與 PDF 講義鏈結，發現無效網址自動校正修復"
                     >
-                      {isTriggeringHeal ? '🚑 正在巡檢修復中...' : '🚑 自我巡檢自動修復'}
+                      {isTriggeringHeal ? '正在巡檢修復中...' : '自我巡檢自動修復'}
                     </button>
                   </div>
 
@@ -951,7 +982,7 @@ export default function SettingsModal({
                       disabled={logsRestricted || !logs}
                       title="將當前呈現的媒體掃描與修復日誌複製到系統剪貼簿"
                     >
-                      {copyToast ? '✅ 已複製紀錄！' : '📋 複製日誌紀錄'}
+                      {copyToast ? '已複製紀錄！' : '複製日誌紀錄'}
                     </button>
                   </div>
 
@@ -962,7 +993,7 @@ export default function SettingsModal({
                       disabled={isFetchingLogs || isTriggeringScan || isTriggeringHeal || isTaskRunning}
                       title="重新讀取最新的維護紀錄"
                     >
-                      🔄 重新整理日誌
+                      重新整理日誌
                     </button>
                   </div>
                 </div>
@@ -990,7 +1021,7 @@ export default function SettingsModal({
               {isAdminAuthenticated && !logsRestricted && (
                 <div className="log-window-wrapper">
                   <div className="log-window-header">
-                    <span className="log-file-tag">📄 維護紀錄</span>
+                    <span className="log-file-tag">維護紀錄</span>
                     <span className="log-hint">
                       紀錄 fayun.org 媒體掃描、新上架與路徑自我修復歷史資訊（每 3 秒自動更新，自動跳至最新）
                     </span>

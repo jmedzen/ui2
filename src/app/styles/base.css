@@ -51,13 +51,57 @@ html, body {
   background: var(--gold-accent);
 }
 
+/* ------------------------------------------------------------------ *
+ * Type scale
+ *
+ * Nine steps, modelled on Apple's text styles (caption 12, footnote 13,
+ * subheadline 15, callout 16, body 17, title 3/2/1 20/22/28, large 34). The
+ * stylesheet used to carry 23 different sizes (10–40 px, with 11.5, 12.5 …);
+ * every rule now picks one of these tokens.
+ *
+ * Sizes are in rem, so they follow the reader's own text size: the browser's
+ * default font size on desktop, and on iPhone and iPad the system Text Size
+ * (Dynamic Type) through `-apple-system-body` below. `--font-scale` is the
+ * site's own 文字大小 setting (75%–200%) applied on top.
+ * ------------------------------------------------------------------ */
+:root,
+.app-root {
+  --text-caption: calc(0.75rem * var(--font-scale, 1));
+  --text-footnote: calc(0.8125rem * var(--font-scale, 1));
+  --text-subhead: calc(0.9375rem * var(--font-scale, 1));
+  --text-callout: calc(1rem * var(--font-scale, 1));
+  --text-body: calc(1.0625rem * var(--font-scale, 1));
+  --text-title3: calc(1.25rem * var(--font-scale, 1));
+  --text-title2: calc(1.375rem * var(--font-scale, 1));
+  --text-title1: calc(1.75rem * var(--font-scale, 1));
+  --text-large: calc(2.125rem * var(--font-scale, 1));
+}
+
+/* iOS / iPadOS Safari only (-webkit-touch-callout exists nowhere else): take
+   the root size from the system text style, which tracks Settings › Display &
+   Text Size, including the larger accessibility sizes. On macOS the same
+   keyword is 13 px, which would shrink the site, so it is not used there. */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
+  html {
+    font: -apple-system-body;
+    font-family: var(--font-sans);
+  }
+}
+
+/* Interface icons (components/Icon.tsx): sit on the text baseline and never
+   shrink inside a flex row. */
+.ui-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: -0.18em;
+}
+
 /* Dynamic Font Size Scaling Base */
 .app-root {
-  --font-scale: calc(var(--base-font-size, 16px) / 16px);
   background-color: var(--bg-main);
   color: var(--text-primary);
   min-height: 100vh;
-  font-size: calc(16px * var(--font-scale));
+  font-size: var(--text-callout);
   transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), color 0.3s cubic-bezier(0.4, 0, 0.2, 1), font-size 0.2s ease;
   position: relative;
 }

@@ -1,0 +1,446 @@
+/* ------------------------------------------------------------------ *
+ * Apple HIG review (2026-12-17) follow-ups
+ *
+ * Loaded last so these rules win over the older ones they correct. Each
+ * block names the guideline it answers; the review is the Claude Doc
+ * 「玅境法軒 Apple 設計準則審查」.
+ * ------------------------------------------------------------------ */
+
+/* ── Hit targets ──────────────────────────────────────────────────────
+ * accessibility.md › Mobility: controls are at least 28×28 pt on touch
+ * screens (44×44 recommended) and 20×20 pt with a pointer (28×28
+ * recommended). The audio bar's transport buttons were 25 pt tall on an
+ * iPhone and the speed arrows 21×11 px on a desktop. */
+
+/* Desktop and wide windows: 28 px floor for small controls. */
+.action-btn,
+.ctrl-btn-sm,
+.speed-btn-sm,
+.speed-step-btn,
+.player-tool-btn,
+.vol-btn,
+.download-btn-sm,
+.toggle-btn,
+.leaf-favorite-btn,
+.play-track-btn,
+.now-playing-label,
+.download-track-link,
+.course-favorite-btn,
+.zen-focus-toggle-btn,
+.pdf-btn-secondary,
+.pdf-btn-primary,
+.pdf-btn-icon,
+.reading-mode-btn,
+.appearance-mode-btn,
+.search-clear,
+.search-clear-btn,
+.settings-modal-close {
+  min-height: 28px;
+  min-width: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.global-player-collapse-tab {
+  min-height: 28px;
+}
+
+.breadcrumb-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+.ctrl-btn-sm,
+.ctrl-btn-lg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.ctrl-btn-lg {
+  min-width: 52px;
+  min-height: 36px;
+}
+
+.ctrl-num {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Speed: − 1.00× + in one row (it used to be stacked 9 px arrows). */
+.speed-stepper {
+  align-items: center;
+}
+
+.speed-step-btn {
+  font-size: var(--text-footnote);
+  padding: 0 6px;
+  color: var(--text-secondary);
+}
+
+.speed-step-btn + .speed-step-btn {
+  border-top: none;
+}
+
+.speed-stepper .speed-value {
+  min-height: 28px;
+  font-size: var(--text-footnote);
+  border-left: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+}
+
+.speed-btn-sm {
+  font-size: var(--text-caption);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 20px;
+  height: 20px;
+}
+
+/* Touch-sized layout: 44 pt for every control a thumb reaches. */
+@media (max-width: 960px) {
+  .mobile-menu-btn,
+  .mobile-settings-btn,
+  .settings-open-btn,
+  .search-input,
+  .episode-search-input,
+  .filter-pill,
+  .action-btn,
+  .tree-branch-header,
+  .branch-count-pill,
+  .tree-leaf-btn,
+  .leaf-favorite-btn,
+  .recent-chip,
+  .sidebar-copyright-link,
+  .course-favorite-btn,
+  .zen-focus-toggle-btn,
+  .home-action-btn,
+  .tab-btn,
+  .reading-mode-btn,
+  .pdf-dropdown,
+  .pdf-btn-secondary,
+  .pdf-btn-primary,
+  .pdf-btn-icon,
+  .pdf-tool-btn,
+  .pdf-page-input,
+  .pdf-zoom-select,
+  .volume-dropdown,
+  .play-track-btn,
+  .now-playing-label,
+  .download-track-link,
+  .episode-jump-btn,
+  .course-series-link,
+  .ctrl-btn-sm,
+  .ctrl-btn-lg,
+  .player-more-btn,
+  .speed-btn-sm,
+  .speed-step-btn,
+  .speed-stepper .speed-value,
+  .player-tool-btn,
+  .vol-btn,
+  .download-btn-sm,
+  .cf-btn,
+  .cf-more,
+  .stepper-btn,
+  .stepper-reset-btn,
+  .appearance-mode-btn,
+  .settings-tab-btn,
+  .settings-modal-close,
+  .search-clear,
+  .search-clear-btn {
+    min-height: 44px;
+  }
+
+  .leaf-favorite-btn,
+  .pdf-tool-btn,
+  .ctrl-btn-sm,
+  .player-more-btn,
+  .speed-step-btn,
+  .player-tool-btn,
+  .vol-btn,
+  .download-btn-sm,
+  .stepper-btn,
+  .settings-modal-close,
+  .search-clear,
+  .search-clear-btn {
+    min-width: 44px;
+  }
+
+  .breadcrumb-home {
+    min-height: 44px;
+  }
+
+  .mobile-menu-btn,
+  .mobile-settings-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Transport row: five 44 pt targets that share the width evenly. */
+  .main-buttons-row {
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .main-buttons-row .ctrl-btn-sm,
+  .main-buttons-row .ctrl-btn-lg {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+
+  .main-buttons-row .ctrl-btn-lg {
+    flex-grow: 1.4;
+  }
+
+  .speed-stepper {
+    min-height: 44px;
+  }
+
+  /* The episode download is an icon here; the label stays for screen
+     readers through aria-label. */
+  .download-track-link {
+    min-width: 44px;
+    justify-content: center;
+  }
+}
+
+/* ── Course tabs ──────────────────────────────────────────────────────
+ * segmented-controls.md › "no more than about five segments on iPhone".
+ * Five short tabs share the width; the two reading modes moved into 講義. */
+.tab-navigation {
+  gap: 4px;
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.tab-count {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.tab-btn.active .tab-count {
+  color: inherit;
+}
+
+@media (max-width: 960px) {
+  .tab-navigation {
+    overflow-x: visible;
+  }
+
+  .tab-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 2px;
+    font-size: var(--text-footnote);
+  }
+
+  .tab-btn .tab-count {
+    font-size: var(--text-caption);
+  }
+}
+
+.reading-mode-control,
+.appearance-mode-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  margin: 0 0 12px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border-color);
+}
+
+.reading-mode-btn,
+.appearance-mode-btn {
+  background: none;
+  border: none;
+  border-radius: 8px;
+  padding: 4px 12px;
+  color: var(--text-secondary);
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reading-mode-btn:hover,
+.appearance-mode-btn:hover {
+  color: var(--text-primary);
+}
+
+.reading-mode-btn.active,
+.appearance-mode-btn.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px var(--shadow-color);
+}
+
+/* ── One meaning per colour ───────────────────────────────────────────
+ * color.md › "Avoid using the same color to mean different things".
+ * Gold is the accent (links, selection, primary actions, the player);
+ * jade means progress / now playing; purple means video. Facts about a
+ * course (where, when, how many) are neutral. */
+.meta-tag.teacher,
+.meta-tag.venue,
+.meta-tag.time,
+.meta-tag.episodes,
+.meta-tag.pdf-badge {
+  color: var(--text-secondary);
+  background: var(--bg-hover);
+  border-color: var(--border-color);
+  box-shadow: none;
+  font-weight: 500;
+}
+
+.course-level,
+.course-level.level-進階 {
+  color: var(--text-secondary);
+}
+
+/* ── Sidebar: topics are links to their course list ─────────────────── */
+.tree-topic-link {
+  justify-content: space-between;
+}
+
+.tree-topic-link .branch-count {
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.tree-topic-link.selected,
+.tree-topic-link[aria-current='true'] {
+  color: var(--gold-accent);
+  background: var(--gold-glow);
+  border-radius: 8px;
+}
+
+/* ── Signature: the 玅 seal ──────────────────────────────────────────
+ * branding.md › branding defers to content. The seal from the course page
+ * is the one brand mark; it replaces the 🌸 emoji in the sidebar logo and
+ * the loading states. */
+.logo-seal {
+  display: inline-grid;
+  place-items: center;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--gold-accent);
+}
+
+.logo-icon.logo-seal {
+  font-size: var(--text-title3);
+  border: 1.5px solid var(--gold-accent);
+  background: transparent;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px var(--bg-sidebar), inset 0 0 0 3px color-mix(in srgb, var(--gold-accent) 35%, transparent);
+}
+
+.loading-spinner.logo-seal {
+  font-size: var(--text-title1);
+  animation: seal-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes seal-breathe {
+  50% { opacity: 0.45; }
+}
+
+/* ── Icons ─────────────────────────────────────────────────────────── */
+.featured-icon,
+.division-icon,
+.resume-card-icon,
+.empty-icon,
+.list-error-icon,
+.term-icon,
+.copyright-icon {
+  color: var(--gold-accent);
+  line-height: 1;
+}
+
+.search-icon {
+  color: var(--text-muted);
+}
+
+.play-main-btn .ui-icon {
+  vertical-align: middle;
+}
+
+/* ── Increase Contrast ────────────────────────────────────────────────
+ * color.md › "Make sure all your app's colors work well in light, dark,
+ * and increased contrast contexts". Secondary text moves to the primary
+ * ink and hairlines darken when the reader asks for more contrast. */
+@media (prefers-contrast: more) {
+  .app-root {
+    --text-secondary: var(--text-primary);
+    --text-muted: var(--text-primary);
+    --border-color: var(--text-muted, currentColor);
+  }
+
+  .app-root .meta-tag,
+  .app-root .tab-btn,
+  .app-root .filter-pill,
+  .app-root .ctrl-btn-sm,
+  .app-root .player-tool-btn {
+    border-color: var(--text-primary);
+  }
+}
+
+/* ── Reduce Transparency ──────────────────────────────────────────────
+ * The audio bar, dialogs and the drawer blur what is behind them; with
+ * Reduce Transparency they become solid. Browsers without the query
+ * ignore this block. */
+@media (prefers-reduced-transparency: reduce) {
+  .global-player-bar,
+  .player-floating-restore-btn,
+  .modal-backdrop,
+  .mobile-backdrop {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .global-player-bar {
+    background: var(--bg-card) !important;
+  }
+
+  .modal-backdrop,
+  .mobile-backdrop {
+    background: var(--scrim) !important;
+  }
+}
+
+/* ── Reduce Motion: the new seal pulse stops too. */
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner.logo-seal {
+    animation: none;
+  }
+}
+
+/* A checkbox's label is its hit target: give the whole row the touch height. */
+@media (max-width: 960px) {
+  label:has(> input[type='checkbox']),
+  label:has(> input[type='radio']) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+}

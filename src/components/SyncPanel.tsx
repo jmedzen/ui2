@@ -31,6 +31,7 @@ export default function SyncPanel() {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [showCode, setShowCode] = useState(false);
   const [lastLabel, setLastLabel] = useState('');
 
@@ -56,7 +57,7 @@ export default function SyncPanel() {
   if (!code) {
     return (
       <div className="sync-panel">
-        <h5 className="sync-title">🔄 跨裝置同步（不需帳號）</h5>
+        <h5 className="sync-title">跨裝置同步（不需帳號）</h5>
         <p className="settings-section-desc">
           在一台裝置建立同步碼，到另一台輸入同一組碼，兩邊的進度、已聽完、收藏與筆記就會自動合併。同步碼就是鑰匙，請勿公開。
         </p>
@@ -106,7 +107,7 @@ export default function SyncPanel() {
 
   return (
     <div className="sync-panel">
-      <h5 className="sync-title">🔄 跨裝置同步：已開啟</h5>
+      <h5 className="sync-title">跨裝置同步：已開啟</h5>
       <p className="settings-section-desc">
         這台裝置會在開啟網站、離開網頁時，以及每隔幾分鐘自動同步。
         {lastLabel && ` 上次同步：${lastLabel}`}
@@ -134,32 +135,48 @@ export default function SyncPanel() {
         <button type="button" className="home-action-btn secondary" disabled={busy} onClick={() => void run(syncNow)}>
           {busy ? '同步中…' : '立即同步'}
         </button>
+        {/* Stopping is undoable (the same code turns it back on), so it
+            acts at once; only deleting the cloud copy, which cannot be
+            undone, asks first, inline rather than in a browser alert
+            (Apple HIG alerts.md). */}
         <button
           type="button"
           className="home-action-btn secondary"
           onClick={() => {
-            if (window.confirm('這台裝置停止同步？紀錄仍會留在這台裝置與雲端。')) {
-              disableSync();
-              setNotice('已停止這台裝置的同步。');
-            }
+            disableSync();
+            setNotice('已停止這台裝置的同步。紀錄仍在這台裝置與雲端，輸入同一組同步碼即可再開啟。');
           }}
         >
           停止在這台同步
         </button>
-        <button
-          type="button"
-          className="note-action danger"
-          onClick={() => {
-            if (window.confirm('刪除雲端上的同步資料？各裝置上的紀錄不受影響，但之後無法再用這組碼同步。')) {
-              void deleteRemoteAndDisable().then((ok) =>
-                setNotice(ok ? '已刪除雲端資料並停止同步。' : '❌ 刪除失敗，請稍後再試。')
-              );
-            }
-          }}
-        >
-          刪除雲端資料
-        </button>
+        {!confirmDelete && (
+          <button type="button" className="note-action danger" onClick={() => setConfirmDelete(true)}>
+            刪除雲端資料…
+          </button>
+        )}
       </div>
+      {confirmDelete && (
+        <div className="sync-confirm" role="alertdialog" aria-label="刪除雲端資料">
+          <p>刪除雲端上的同步資料？各裝置上的紀錄不受影響，但之後無法再用這組碼同步。這個動作無法復原。</p>
+          <div className="learning-data-actions">
+            <button
+              type="button"
+              className="note-action danger"
+              onClick={() => {
+                setConfirmDelete(false);
+                void deleteRemoteAndDisable().then((ok) =>
+                  setNotice(ok ? '已刪除雲端資料並停止同步。' : '刪除失敗，請稍後再試。')
+                );
+              }}
+            >
+              刪除雲端資料
+            </button>
+            <button type="button" className="home-action-btn secondary" onClick={() => setConfirmDelete(false)}>
+              取消
+            </button>
+          </div>
+        </div>
+      )}
       {notice && <p className="learning-data-notice" role="status">{notice}</p>}
     </div>
   );

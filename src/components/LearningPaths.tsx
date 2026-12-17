@@ -62,7 +62,7 @@ export default function LearningPaths({ courses, onSelectCourse, onStartCourse }
     return (
       <section className="learning-path-section" aria-labelledby="learning-path-title">
         <div className="section-header">
-          <h2 className="section-title" id="learning-path-title">🧭 {progress.path.title.replace(/^\S+\s/, '')}路徑</h2>
+          <h2 className="section-title" id="learning-path-title">{progress.path.title}路徑</h2>
           <span className="section-subtitle">
             {step ? `第 ${current + 1} / ${steps.length} 步` : `✓ ${steps.length} 步全部完成`}
             {done > 0 && step ? `，已完成 ${done} 步` : ''}
@@ -114,7 +114,7 @@ export default function LearningPaths({ courses, onSelectCourse, onStartCourse }
   return (
     <section className="learning-path-section" aria-labelledby="learning-path-title">
       <div className="section-header">
-        <h2 className="section-title" id="learning-path-title">🧭 從這裡開始</h2>
+        <h2 className="section-title" id="learning-path-title">從這裡開始</h2>
         <span className="section-subtitle">不知道從哪一部聽起？選一條路徑，依序研讀</span>
       </div>
       <div className="learning-path-cards">

@@ -101,7 +101,7 @@ export default function SiteUrlPanel({
     }
     void submit(
       { siteUrl: draft.trim() },
-      '✅ 網站網址已更新；社群平台重新抓取後分享預覽就會更新。'
+      '網站網址已更新；社群平台重新抓取後分享預覽就會更新。'
     );
   };
 
@@ -115,7 +115,7 @@ export default function SiteUrlPanel({
   return (
     <div className="admin-security-panel">
       <div className="admin-security-heading">
-        <span>🌐 網站網址</span>
+        <span>網站網址</span>
         <span className="admin-security-hint">canonical 與分享預覽</span>
       </div>
 
@@ -139,13 +139,13 @@ export default function SiteUrlPanel({
                 onClick={startEditing}
                 disabled={locked || busy}
               >
-                ✏️ 變更網址
+                變更網址
               </button>
               {source === 'settings' && (
                 <button
                   type="button"
                   className="admin-secondary-btn"
-                  onClick={() => void submit({ reset: true }, '✅ 已還原為預設網址。')}
+                  onClick={() => void submit({ reset: true }, '已還原為預設網址。')}
                   disabled={busy}
                 >
                   ↺ 還原預設

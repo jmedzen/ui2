@@ -43,8 +43,8 @@ test('R2 cache usage is summed from the D1 index', async () => {
 test('course tabs follow the WAI tabs pattern', () => {
   const detail = read('src/components/CourseDetail.tsx');
   assert.match(detail, /onKeyDown=\{handleTabListKeyDown\}/);
-  assert.match(detail, /aria-labelledby=\{`course-tab-\$\{activeTab\}`\}/);
-  assert.match(detail, /tabIndex=\{activeTab === 'audio' \? 0 : -1\}/);
+  assert.match(detail, /aria-labelledby=\{`course-tab-\$\{primaryTab\}`\}/);
+  assert.match(detail, /tabIndex=\{primaryTab === 'audio' \? 0 : -1\}/);
 });
 
 test('player details: seek on release, pause from the minimized button, media filters pressed', () => {

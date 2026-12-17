@@ -17,7 +17,36 @@ export const DARK_THEMES: ThemeType[] = ['dark', 'sandalwood', 'pine'];
 
 export const THEME_PREFERENCES: ThemePreference[] = ['system', ...LIGHT_THEMES, ...DARK_THEMES];
 
-export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'dark';
+/**
+ * Follow the device. Apple's HIG (dark-mode.md › "Avoid offering an
+ * app-specific appearance setting") warns that a site which ignores the
+ * system appearance looks broken; the default used to be a fixed 玄夜.
+ */
+export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'system';
+
+/** Which palette 跟隨系統 uses in each appearance. */
+export const DEFAULT_LIGHT_PICK: ThemeType = 'light';
+export const DEFAULT_DARK_PICK: ThemeType = 'dark';
+
+export function parseLightPick(raw: unknown): ThemeType {
+  return typeof raw === 'string' && (LIGHT_THEMES as string[]).includes(raw) ? (raw as ThemeType) : DEFAULT_LIGHT_PICK;
+}
+
+export function parseDarkPick(raw: unknown): ThemeType {
+  return typeof raw === 'string' && (DARK_THEMES as string[]).includes(raw) ? (raw as ThemeType) : DEFAULT_DARK_PICK;
+}
+
+/** 外觀: follow the device, or hold one appearance. */
+export type ThemeMode = 'system' | 'light' | 'dark';
+
+export function themeModeOf(preference: ThemePreference): ThemeMode {
+  if (preference === 'system') return 'system';
+  return (DARK_THEMES as string[]).includes(preference) ? 'dark' : 'light';
+}
+
+export function isDarkTheme(theme: ThemeType): boolean {
+  return (DARK_THEMES as string[]).includes(theme);
+}
 
 /**
  * Themes that existed before the 2026-11 redesign, mapped to their nearest
@@ -43,15 +72,17 @@ export function isThemePreference(value: unknown): value is ThemePreference {
 /**
  * Resolves a preference to the concrete theme to apply.
  *
- * `system` maps to `dark`/`light` only — the themed palettes (pine, gruvbox…) are
- * opinionated choices a user makes explicitly, so the OS preference must never
- * silently pick one of them.
+ * `system` uses the reader's palette for the current appearance (宣紙 and 玄夜
+ * unless they picked others), so choosing 青瓷 for the day never stops the
+ * site from following the device at night.
  */
 export function resolveTheme(
   preference: ThemePreference,
-  systemPrefersDark: boolean
+  systemPrefersDark: boolean,
+  lightPick: ThemeType = DEFAULT_LIGHT_PICK,
+  darkPick: ThemeType = DEFAULT_DARK_PICK
 ): ThemeType {
-  if (preference === 'system') return systemPrefersDark ? 'dark' : 'light';
+  if (preference === 'system') return systemPrefersDark ? darkPick : lightPick;
   return preference;
 }
 
@@ -76,7 +107,7 @@ export interface ThemeMeta {
 
 /** Human-readable labels for the settings panel. */
 export const THEME_LABELS: Record<ThemePreference, ThemeMeta> = {
-  system: { name: '跟隨系統', latin: 'Auto', desc: '白天宣紙，夜晚玄夜，隨裝置外觀自動切換' },
+  system: { name: '跟隨系統', latin: 'Auto', desc: '淺色與深色各用一款，隨裝置外觀自動切換' },
   light: { name: '宣紙', latin: 'Rice Paper', desc: '暖白紙色、墨字、古銅金' },
   celadon: { name: '青瓷', latin: 'Celadon', desc: '宋瓷灰青、釉綠、清涼明淨' },
   moonlight: { name: '月白', latin: 'Moon White', desc: '淡藍月白、藍染靛青' },

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
+import Icon from './Icon';
 import { PdfItem } from '@/types/course';
 import { canInlinePdf } from '@/lib/inlinePdf';
 import PdfCanvasViewer from './PdfCanvasViewer';
@@ -137,7 +138,7 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
   if (!pdfs || pdfs.length === 0) {
     return (
       <div className="pdf-empty-card">
-        <span className="empty-icon">📖</span>
+        <span className="empty-icon"><Icon name="document" /></span>
         <p>此課程目前無提供 PDF 講義/筆記檔案。</p>
       </div>
     );
@@ -158,7 +159,7 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
     <div className={`pdf-viewer-card ${isFullscreen ? 'fullscreen-mode' : ''}`}>
       <div className="pdf-header-bar">
         <div className="pdf-selector">
-          <span className="pdf-label">📄 講義筆記：</span>
+          <span className="pdf-label">講義筆記：</span>
           <select
             value={selectedPdfIndex}
             onChange={(e) => choosePdf(Number(e.target.value))}
@@ -201,7 +202,7 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
               className="pdf-btn-secondary"
               title={useNative ? '改回本站閱讀器（頁碼、縮放、整頁、夜讀）' : '改用瀏覽器內建的 PDF 檢視器（可搜尋、選取文字）'}
             >
-              {useNative ? '📖 閱讀器' : '🧭 瀏覽器'}
+              <Icon name={useNative ? 'book' : 'globe'} size={1} /> {useNative ? '閱讀器' : '瀏覽器'}
             </button>
           )}
           <a
@@ -211,7 +212,7 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
             className="pdf-btn-secondary"
             title="新分頁開啟 PDF"
           >
-            ↗️ 新分頁
+            <Icon name="external" size={1} /> 新分頁
           </a>
           <a
             href={proxyUrl}
@@ -219,14 +220,14 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
             className="pdf-btn-primary"
             title="下載 PDF"
           >
-            ⬇️ 下載
+            <Icon name="download" size={1} /> 下載
           </a>
           <button
             onClick={() => setIsFullscreen(!isFullscreen)}
             className="pdf-btn-icon"
             title={isFullscreen ? '退出全螢幕' : '全螢幕預覽'}
           >
-            {isFullscreen ? '✕ 關閉' : '⛶ 全螢幕'}
+            <Icon name={isFullscreen ? 'close' : 'expand'} size={1} /> {isFullscreen ? '關閉' : '全螢幕'}
           </button>
         </div>
       </div>

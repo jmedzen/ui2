@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo, useSyncExtern
 import { CourseItem, ThemeType } from '@/types/course';
 import { AudioProvider, useAudio } from '@/context/AudioContext';
 import TreeNav from '@/components/TreeNav';
+import Icon from '@/components/Icon';
 import CourseDetail, { type AutoPlayRequest, type SeriesPlacement } from '@/components/CourseDetail';
 import { buildSeriesIndex, nextInSeries, type SeriesIndex } from '@/lib/courseSeries';
 import HomePortal from '@/components/HomePortal';
@@ -22,8 +23,13 @@ import initialDb from '@/data/courses_db.json';
 import {
   DEFAULT_THEME_PREFERENCE,
   parseThemePreference,
+  parseLightPick,
+  parseDarkPick,
+  DEFAULT_LIGHT_PICK,
+  DEFAULT_DARK_PICK,
   resolveTheme,
   systemPrefersDark,
+  isDarkTheme as prefersDarkTheme,
   type ThemePreference
 } from '@/lib/themePreference';
 import {
@@ -50,7 +56,7 @@ const THEME_STORAGE_KEY = 'fayun_theme';
 const FONT_SIZE_PX_STORAGE_KEY = 'fayun_font_size_px';
 
 const MIN_FONT_SIZE_PX = 12;
-const MAX_FONT_SIZE_PX = 28;
+const MAX_FONT_SIZE_PX = 32;
 const DEFAULT_FONT_SIZE_PX = 16;
 
 /**
@@ -70,6 +76,45 @@ const themeStore = createStringStore<ThemePreference>({
   parse: parseThemePreference,
   serialize: (value) => value
 });
+
+/** The palettes 跟隨系統 uses by day and by night. */
+const lightPickStore = createStringStore<ThemeType>({
+  key: 'fayun_theme_light',
+  fallback: DEFAULT_LIGHT_PICK,
+  parse: parseLightPick,
+  serialize: (value) => value
+});
+
+const darkPickStore = createStringStore<ThemeType>({
+  key: 'fayun_theme_dark',
+  fallback: DEFAULT_DARK_PICK,
+  parse: parseDarkPick,
+  serialize: (value) => value
+});
+
+/**
+ * The OS appearance as an external store. The server snapshot is "dark" and
+ * React renders hydration with it, then re-renders with the real value, so a
+ * reader on a light device never hits a class mismatch now that the default
+ * preference is 跟隨系統.
+ */
+const COLOR_SCHEME_QUERY = '(prefers-color-scheme: dark)';
+function subscribeColorScheme(onChange: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  let media: MediaQueryList;
+  try {
+    media = window.matchMedia(COLOR_SCHEME_QUERY);
+  } catch {
+    return () => {};
+  }
+  if (typeof media.addEventListener === 'function') {
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }
+  // Safari < 14 only exposes the deprecated listener API.
+  media.addListener(onChange);
+  return () => media.removeListener(onChange);
+}
 
 const fontSizeStore = createStringStore<number>({
   key: FONT_SIZE_PX_STORAGE_KEY,
@@ -271,7 +316,7 @@ function MainLayout({
       <div className="main-content-wrapper" id="main-content" tabIndex={-1}>
         {isLoading ? (
           <div className="global-loading">
-            <span className="loading-spinner">🌸</span>
+            <span className="loading-spinner logo-seal" aria-hidden="true">玅</span>
             <p>正在載入玅境法軒典藏數據庫...</p>
           </div>
         ) : error ? (
@@ -374,15 +419,10 @@ export default function Home() {
     themeStore.getSnapshot,
     themeStore.getServerSnapshot
   );
-  /**
-   * True only when the OS reports a dark appearance; drives `system`.
-   *
-   * Seeded lazily rather than in the effect below. It cannot cause a hydration
-   * mismatch because the default preference is `dark`, which resolves to the
-   * same class whatever this value is; `system` is only ever restored from
-   * storage on the client, after hydration.
-   */
-  const [prefersDark, setPrefersDark] = useState<boolean>(() => systemPrefersDark());
+  const lightPick = useSyncExternalStore(lightPickStore.subscribe, lightPickStore.getSnapshot, lightPickStore.getServerSnapshot);
+  const darkPick = useSyncExternalStore(darkPickStore.subscribe, darkPickStore.getSnapshot, darkPickStore.getServerSnapshot);
+  /** True only when the OS reports a dark appearance; drives 跟隨系統. */
+  const prefersDark = useSyncExternalStore(subscribeColorScheme, systemPrefersDark, () => true);
   const fontSizePx = useSyncExternalStore(
     fontSizeStore.subscribe,
     fontSizeStore.getSnapshot,
@@ -428,14 +468,13 @@ export default function Home() {
   /** 1-based episode named by a shared /course/<id>/ep/<n> link, until shown. */
   const [focusEpisode, setFocusEpisode] = useState<number | null>(null);
 
-  // Auto-detect mobile viewport / user-agent across all browsers (including Firefox Mobile)
+  // Compact layout by available width only (Apple HIG layout.md: adapt to
+  // the space, not the device). It used to also sniff the user agent, so an
+  // iPad at 1024 pt wide got the phone layout. The class mirrors the 960 px
+  // media query for browsers that report the viewport late.
   useEffect(() => {
     const checkMobile = () => {
-      const isNarrow = window.innerWidth <= 960;
-      const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Firefox.*Mobile/i.test(
-        navigator.userAgent
-      );
-      setIsMobileViewport(isNarrow || (isMobileUA && window.innerWidth <= 1024));
+      setIsMobileViewport(window.innerWidth <= 960);
     };
 
     checkMobile();
@@ -503,36 +542,12 @@ export default function Home() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isZenMode]);
 
-  /**
-   * Tracks the OS appearance preference.
-   *
-   * Kept in state (not read once on mount) so choosing "跟隨系統" follows a
-   * sunset switch live instead of being frozen at the value seen on load.
-   */
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-
-    let media: MediaQueryList;
-    try {
-      media = window.matchMedia('(prefers-color-scheme: dark)');
-    } catch {
-      return;
-    }
-    const handleChange = (e: MediaQueryListEvent) => setPrefersDark(e.matches);
-    if (typeof media.addEventListener === 'function') {
-      media.addEventListener('change', handleChange);
-      return () => media.removeEventListener('change', handleChange);
-    }
-    // Safari < 14 only exposes the deprecated listener API.
-    media.addListener(handleChange);
-    return () => media.removeListener(handleChange);
-  }, []);
 
   // Resolved during render rather than in an effect: the applied theme is a
   // pure function of the preference and the OS setting, so deriving it keeps
   // the class in the same commit as the state that changed it (an effect would
   // paint one frame with the previous palette).
-  const theme: ThemeType = resolveTheme(themePreference, prefersDark);
+  const theme: ThemeType = resolveTheme(themePreference, prefersDark, lightPick, darkPick);
 
   // Restore saved theme, font size & last selected/played course from localStorage on mount
   useEffect(() => {
@@ -587,7 +602,22 @@ export default function Home() {
   }, []);
 
   const handleSelectTheme = (newTheme: ThemePreference) => {
+    // Leaving a held palette keeps it as that appearance's pick, so switching
+    // 一律淺色（青瓷）→ 跟隨系統 still shows 青瓷 by day.
+    if (themePreference !== 'system') {
+      (prefersDarkTheme(themePreference) ? darkPickStore : lightPickStore).set(themePreference);
+    }
     themeStore.set(newTheme);
+  };
+
+  /**
+   * A palette tile sets the palette for its appearance. Under 跟隨系統 that is
+   * all it does; when the reader holds one appearance, the tile also becomes
+   * the applied theme so the tap has a visible result.
+   */
+  const handleSelectPalette = (palette: ThemeType, dark: boolean) => {
+    (dark ? darkPickStore : lightPickStore).set(palette);
+    if (themePreference !== 'system') themeStore.set(palette);
   };
 
   const handleSelectFontSizePx = (newPx: number) => {
@@ -960,8 +990,9 @@ export default function Home() {
         className={`app-root ${theme} ${isZenMode ? 'zen-mode-root' : ''} ${isMobileViewport ? 'is-mobile-screen' : ''}`}
         style={
           {
-            '--base-font-size': `${fontSizePx}px`,
-            fontSize: `${fontSizePx}px`
+            // The site's 文字大小 setting as a multiplier on the type scale
+            // (base.css), so it stacks on the reader's system text size.
+            '--font-scale': String(fontSizePx / DEFAULT_FONT_SIZE_PX)
           } as React.CSSProperties
         }
       >
@@ -979,7 +1010,7 @@ export default function Home() {
             aria-expanded={isMobileSidebarOpen}
             aria-controls="course-drawer"
           >
-            ☰ 目錄選單
+            <Icon name="menu" /> 目錄
           </button>
           <span
             className="mobile-title clickable"
@@ -1006,7 +1037,7 @@ export default function Home() {
             onClick={() => setIsSettingsOpen(true)}
             title="開啟系統與字體設定面板"
           >
-            ⚙️ 設定
+            <Icon name="settings" /> 設定
           </button>
         </div>
 
@@ -1046,7 +1077,10 @@ export default function Home() {
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}
           theme={themePreference}
+          lightPick={themePreference !== 'system' && !prefersDarkTheme(themePreference) ? themePreference : lightPick}
+          darkPick={themePreference !== 'system' && prefersDarkTheme(themePreference) ? themePreference : darkPick}
           onSelectTheme={handleSelectTheme}
+          onSelectPalette={handleSelectPalette}
           fontSizePx={fontSizePx}
           onSelectFontSize={handleSelectFontSizePx}
           onRefreshCourses={fetchCourses}

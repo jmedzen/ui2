@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAudio } from '@/context/AudioContext';
 import BookmarkButton from './BookmarkButton';
+import Icon from './Icon';
 import { buildCoursePath } from '@/lib/catalogUrl';
 import {
   REPEAT_LABELS,
@@ -232,7 +233,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
           aria-label={isPlaying ? '暫停播放' : '繼續播放'}
           title={isPlaying ? '暫停' : '繼續播放'}
         >
-          {isPlaying ? '⏸' : '▶'}
+          <Icon name={isPlaying ? 'pause' : 'play'} />
         </button>
         <button
           className="player-floating-restore-btn"
@@ -247,7 +248,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
             </span>
           </span>
           <span className="fab-label">{isPlaying ? '播放中' : '播放器'}</span>
-          <span className="fab-arrow">▲</span>
+          <span className="fab-arrow"><Icon name="chevron-up" size={1} /></span>
         </button>
         </div>
       )}
@@ -265,7 +266,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
             className="global-player-collapse-tab"
             title="隱藏播放列"
           >
-            ▼ 隱藏
+            <Icon name="chevron-down" size={1} /> 隱藏
           </button>
         )}
 
@@ -305,7 +306,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
               )}
               {playbackError && (
                 <span className="player-error-chip" role="alert">
-                  ⚠️ {playbackError}
+                  <Icon name="alert" size={1} /> {playbackError}
                   <button type="button" className="resume-restart-btn" onClick={retryPlayback}>
                     重試
                   </button>
@@ -313,7 +314,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
               )}
               {resumeAt > 0 && currentTime < resumeAt - 2 && (
                 <span className="resume-hint-chip" title="已從上次聽到的位置接續播放">
-                  ⏱️ 從 {formatTime(resumeAt)} 續聽
+                  <Icon name="clock" size={1} /> 從 {formatTime(resumeAt)} 續聽
                   <button
                     className="resume-restart-btn"
                     onClick={() => {
@@ -331,15 +332,15 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                   tooltip (it used to read 「⚡ 網頁主機 (✅ 已快取)」). */}
               {currentTrack.activeRoute === 'direct' ? (
                 <span className="route-badge-tag route-badge-direct" aria-label="播放來源：Fayun.org 直連" title="播放來源：直接連到 fayun.org（本站正在背景預存）">
-                  🌐
+                  <Icon name="globe" size={1} />
                 </span>
               ) : currentTrack.isServerCached ? (
                 <span className="route-badge-tag route-badge-cached" aria-label="播放來源：已快取" title="播放來源：本站快取（已存好，播放最快）">
-                  ⚡
+                  <Icon name="bolt" size={1} />
                 </span>
               ) : (
                 <span className="route-badge-tag route-badge-caching" aria-label="播放來源：邊聽邊快取" title="播放來源：本站（邊聽邊存入快取）">
-                  ⏳
+                  <Icon name="hourglass" size={1} />
                 </span>
               )}
             </div>
@@ -356,7 +357,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 aria-controls="global-player-tools"
                 aria-label={isToolsOpen ? '收起速度、音量等控制' : '顯示速度、音量等控制'}
               >
-                {isToolsOpen ? '收起' : '⋯ 更多'}
+                {isToolsOpen ? '收起' : <><Icon name="more" /> 更多</>}
               </button>
               <button
                 type="button"
@@ -364,7 +365,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 onClick={toggleExpanded}
                 aria-label="隱藏播放列"
               >
-                ▼
+                <Icon name="chevron-down" />
               </button>
             </div>
           </div>
@@ -378,7 +379,8 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 title="倒退 10 秒 (← 鍵 倒退5秒)"
                 aria-label="倒退 10 秒"
               >
-                ⏪ -10s
+                <Icon name="rotate-ccw" />
+                <span className="ctrl-num">10</span>
               </button>
               <button
                 onClick={playPrev}
@@ -387,7 +389,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 title="上一集"
                 aria-label="播放上一集"
               >
-                ⏮️
+                <Icon name="skip-back" />
               </button>
               <button
                 onClick={togglePlay}
@@ -395,7 +397,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 title={isPlaying ? '暫停 (空白鍵)' : '播放 (空白鍵)'}
                 aria-label={isPlaying ? '暫停播放' : '開始播放'}
               >
-                {isPlaying ? '⏸️' : '▶️'}
+                <Icon name={isPlaying ? 'pause' : 'play'} size={1.35} />
               </button>
               <button
                 onClick={playNext}
@@ -404,7 +406,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 title="下一集"
                 aria-label="播放下一集"
               >
-                ⏭️
+                <Icon name="skip-forward" />
               </button>
               <button
                 onClick={() => seekRelative(10)}
@@ -412,7 +414,8 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 title="快進 10 秒 (→ 鍵 快進5秒)"
                 aria-label="快進 10 秒"
               >
-                +10s ⏩
+                <span className="ctrl-num">10</span>
+                <Icon name="rotate-cw" />
               </button>
             </div>
 
@@ -467,10 +470,23 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 ))}
               </div>
 
-              {/* Current speed with an up/down stepper (0.05 per step). The
+              {/* Current speed between − and + buttons (0.05 per step). The
                   number is a spinbutton, so keyboard users can focus it and use
-                  ↑/↓ (Page Up/Down for 0.25, Home/End for the range ends). */}
+                  ↑/↓ (Page Up/Down for 0.25, Home/End for the range ends). The
+                  buttons used to be stacked ▲▼ arrows 21×11 px, below Apple's
+                  20 pt desktop minimum; they are now full-size controls. */}
               <div className="speed-stepper">
+                <button
+                  type="button"
+                  className="speed-step-btn"
+                  onClick={() => setRate(stepRate(playbackRate, -1))}
+                  disabled={playbackRate <= RATE_MIN}
+                  tabIndex={-1}
+                  aria-label={`減慢 ${RATE_STEP}`}
+                  title={`減慢 ${RATE_STEP}`}
+                >
+                  <Icon name="minus" size={1} />
+                </button>
                 <span
                   className="speed-value"
                   role="spinbutton"
@@ -483,32 +499,19 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                   title="播放速度（↑↓ 微調 0.05）"
                   onKeyDown={handleRateKeyDown}
                 >
-                  {formatRate(playbackRate)}x
+                  {formatRate(playbackRate)}×
                 </span>
-                <div className="speed-stepper-arrows">
-                  <button
-                    type="button"
-                    className="speed-step-btn"
-                    onClick={() => setRate(stepRate(playbackRate, 1))}
-                    disabled={playbackRate >= RATE_MAX}
-                    tabIndex={-1}
-                    aria-label={`加快 ${RATE_STEP}`}
-                    title={`加快 ${RATE_STEP}`}
-                  >
-                    ▲
-                  </button>
-                  <button
-                    type="button"
-                    className="speed-step-btn"
-                    onClick={() => setRate(stepRate(playbackRate, -1))}
-                    disabled={playbackRate <= RATE_MIN}
-                    tabIndex={-1}
-                    aria-label={`減慢 ${RATE_STEP}`}
-                    title={`減慢 ${RATE_STEP}`}
-                  >
-                    ▼
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="speed-step-btn"
+                  onClick={() => setRate(stepRate(playbackRate, 1))}
+                  disabled={playbackRate >= RATE_MAX}
+                  tabIndex={-1}
+                  aria-label={`加快 ${RATE_STEP}`}
+                  title={`加快 ${RATE_STEP}`}
+                >
+                  <Icon name="plus" size={1} />
+                </button>
               </div>
             </div>
 
@@ -524,7 +527,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
               >
                 {/* Three distinct glyphs: 'off' and 'all' used to share 🔁 and
                     differed only by colour. */}
-                {repeatMode === 'one' ? '🔂' : repeatMode === 'all' ? '🔁' : '➡️'}
+                <Icon name={repeatMode === 'one' ? 'repeat-one' : repeatMode === 'all' ? 'repeat' : 'arrow-right'} />
               </button>
 
               <div className="sleep-timer-widget" ref={sleepWidgetRef}>
@@ -536,7 +539,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                   aria-expanded={isSleepMenuOpen}
                   aria-haspopup="menu"
                 >
-                  🌙
+                  <Icon name="moon" />
                   {sleepTimer.endsAt && (
                     <span className="sleep-countdown">{formatSleepRemaining(sleepTimer.endsAt)}</span>
                   )}
@@ -545,7 +548,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
 
                 {isSleepMenuOpen && (
                   <div className="sleep-timer-menu" role="menu">
-                    <div className="sleep-menu-title">🌙 睡眠定時器</div>
+                    <div className="sleep-menu-title"><Icon name="moon" size={1} /> 睡眠定時器</div>
                     {[10, 15, 30, 45, 60, 90].map((minutes) => (
                       <button
                         key={minutes}
@@ -578,7 +581,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                           setIsSleepMenuOpen(false);
                         }}
                       >
-                        ✕ 取消定時
+                        <Icon name="close" size={1} /> 取消定時
                       </button>
                     )}
                     {sleepTimer.endsAt && (
@@ -593,7 +596,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
 
             <div className="volume-widget">
               <button onClick={toggleMute} className="vol-btn" title="靜音 (M 鍵)" aria-label={isMuted ? '取消靜音' : '靜音'}>
-                {isMuted ? '🔇' : '🔊'}
+                <Icon name={isMuted ? 'volume-x' : 'volume'} />
               </button>
               <input
                 type="range"
@@ -617,7 +620,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
               title="下載音訊 MP3/M4A"
               aria-label={`下載本集音訊：${currentTrack.filename}`}
             >
-              ⬇️
+              <Icon name="download" />
             </a>
 
             <button
@@ -627,7 +630,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
               title="複製這一集的連結，可分享給他人"
               aria-label="複製本集連結"
             >
-              {copyState === 'copied' ? '✅' : copyState === 'failed' ? '⚠️' : '🔗'}
+              <Icon name={copyState === 'copied' ? 'check' : copyState === 'failed' ? 'alert' : 'link'} />
             </button>
             <span className="visually-hidden" role="status" aria-live="polite">
               {copyState === 'copied' ? '已複製本集連結' : copyState === 'failed' ? '無法複製連結' : ''}
@@ -638,7 +641,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
               className="toggle-btn"
               title="隱藏播放列 (可在右下角隨時展開)"
             >
-              ▼ 隱藏
+              <Icon name="chevron-down" size={1} /> 隱藏
             </button>
           </div>
         </div>

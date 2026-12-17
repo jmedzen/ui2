@@ -61,7 +61,7 @@ export default function LearningDataPanel({ children }: { children?: React.React
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice('✅ 已下載學習紀錄檔，請存到雲端硬碟或寄給自己保存。');
+    setNotice('已下載學習紀錄檔，請存到雲端硬碟或寄給自己保存。');
     trackEvent('backup_export');
   };
 
@@ -80,7 +80,7 @@ export default function LearningDataPanel({ children }: { children?: React.React
     const changed = mergeLearningData(parsed.data);
     setNotice(
       changed > 0
-        ? '✅ 已合併匯入的紀錄。兩邊都有的紀錄以較新的為準，不會蓋掉這台裝置較新的進度。'
+        ? '已合併匯入的紀錄。兩邊都有的紀錄以較新的為準，不會蓋掉這台裝置較新的進度。'
         : '這個檔案的紀錄都已經在這台裝置上，沒有需要更新的。'
     );
     trackEvent('backup_import');
@@ -89,21 +89,21 @@ export default function LearningDataPanel({ children }: { children?: React.React
 
   return (
     <div className="settings-section learning-data-section">
-      <h4 className="settings-section-title">📿 學習紀錄（進度、已聽完、收藏、筆記）</h4>
+      <h4 className="settings-section-title">學習紀錄（進度、已聽完、收藏、筆記）</h4>
       <p className="settings-section-desc">
         紀錄只存在這台裝置的瀏覽器裡。換手機、清除瀏覽資料，或在 Safari 超過 7 天沒開本站，紀錄都可能消失，建議定期備份。
       </p>
 
       <div className="learning-data-actions">
         <button type="button" className="home-action-btn primary" onClick={handleExport}>
-          ⬇️ 下載備份
+          下載備份
         </button>
         <button
           type="button"
           className="home-action-btn secondary"
           onClick={() => fileRef.current?.click()}
         >
-          ⬆️ 從備份檔還原
+          從備份檔還原
         </button>
         <button
           type="button"
@@ -111,13 +111,13 @@ export default function LearningDataPanel({ children }: { children?: React.React
           onClick={() => {
             const notes = getNotesSnapshot();
             if (notes.length === 0) {
-              setNotice('還沒有任何筆記。聽講時按播放列的 🔖 就能記下時間點與心得。');
+              setNotice('還沒有任何筆記。聽講時按播放列的 就能記下時間點與心得。');
               return;
             }
             downloadText(notesToMarkdown(notes), '玅境法軒-學習筆記.md');
           }}
         >
-          📝 匯出全部筆記
+          匯出全部筆記
         </button>
         <input
           ref={fileRef}
@@ -136,12 +136,12 @@ export default function LearningDataPanel({ children }: { children?: React.React
           ? '✓ 已從主畫面開啟，瀏覽器不會自動清除紀錄。'
           : persisted
             ? '✓ 瀏覽器已同意保留本站紀錄。'
-            : '💡 在 iPhone / iPad 的 Safari 按「分享 → 加入主畫面」，從主畫面開啟本站，紀錄就不會因 7 天未造訪而被清除。'}
+            : '在 iPhone / iPad 的 Safari 按「分享 → 加入主畫面」，從主畫面開啟本站，紀錄就不會因 7 天未造訪而被清除。'}
       </p>
 
       {usage && usage.episodes > 0 && (
         <p className="learning-data-status">
-          📥 已存 {usage.episodes} 個音檔／講義供離線使用
+          已存 {usage.episodes} 個音檔／講義供離線使用
           {usage.bytes !== null && `（本站共用約 ${Math.max(1, Math.round(usage.bytes / 1048576))} MB）`}
           <button
             type="button"

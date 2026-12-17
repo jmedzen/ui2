@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import Icon from './Icon';
 import type { CourseItem } from '@/types/course';
 import {
   buildDirectoryListing,
@@ -22,9 +23,9 @@ interface DirectoryViewProps {
 
 const FILTERS: { id: DirMediaFilter; label: string }[] = [
   { id: 'all', label: '全部' },
-  { id: 'audio', label: '🎙️ 音訊' },
-  { id: 'video', label: '🎥 影音' },
-  { id: 'pdf', label: '📚 講義' }
+  { id: 'audio', label: '音訊' },
+  { id: 'video', label: '影音' },
+  { id: 'pdf', label: '講義' }
 ];
 
 /**
@@ -97,12 +98,12 @@ export default function DirectoryView({
 
       <header className="dir-header">
         <h1 className="dir-title" id="course-title" tabIndex={-1}>
-          🗂️ {listing.title}
+          {listing.title}
         </h1>
         <p className="dir-summary">
           共 {listing.courses.length} 門課程
           {listing.counts.episodes > 0 && ` · ${listing.counts.episodes} 講`}
-          {` · 🎙️ ${listing.counts.audio} 門有音訊 · 🎥 ${listing.counts.video} 部影音 · 📚 ${listing.counts.pdf} 部講義`}
+          {` · ${listing.counts.audio} 門有音訊 · ${listing.counts.video} 部影音 · ${listing.counts.pdf} 部講義`}
         </p>
       </header>
 
@@ -155,7 +156,7 @@ export default function DirectoryView({
               <li key={c.id}>
                 <button type="button" className="dir-course-row" onClick={() => onSelectCourse(c)}>
                   <span className="dir-course-icon" aria-hidden="true">
-                    {c.video_path ? '🎬' : '📜'}
+                    <Icon name={c.video_path ? 'video' : 'audio'} size={1} />
                   </span>
                   <span className="dir-course-main">
                     <span className="dir-course-name">{c.name}</span>
@@ -166,9 +167,9 @@ export default function DirectoryView({
                     </span>
                   </span>
                   <span className="dir-course-badges">
-                    {c.audio_path && <span className="media-badge audio">🎙️ 音訊</span>}
-                    {c.video_path && <span className="media-badge video">🎥 影音</span>}
-                    {c.pdfs && c.pdfs.length > 0 && <span className="media-badge pdf">📚 講義</span>}
+                    {c.audio_path && <span className="media-badge audio">音訊</span>}
+                    {c.video_path && <span className="media-badge video">影音</span>}
+                    {c.pdfs && c.pdfs.length > 0 && <span className="media-badge pdf">講義</span>}
                   </span>
                 </button>
               </li>

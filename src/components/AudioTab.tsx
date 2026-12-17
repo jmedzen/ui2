@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Icon from './Icon';
 
 import type { AudioTrackInfo } from '@/lib/courseMedia';
 import { isEpisodeFinished, type EpisodeProgress } from '@/lib/playbackStore';
@@ -93,7 +94,7 @@ export default function AudioTab({
         <div className="toolbar-search-wrapper">
           <input
             type="text"
-            placeholder="🔍 搜尋單集檔名、卷次或集數..."
+            placeholder="搜尋單集檔名、卷次或集數..."
             value={episodeSearch}
             onChange={(e) => onSearchChange(e.target.value)}
             className="episode-search-input"
@@ -106,14 +107,14 @@ export default function AudioTab({
               title="清除搜尋"
               aria-label="清除搜尋"
             >
-              ✕
+              <Icon name="close" size={1} />
             </button>
           )}
         </div>
 
         {availableVolumes.length > 1 && (
           <div className="toolbar-volume-selector">
-            <span className="volume-select-label">📑 卷次導覽：</span>
+            <span className="volume-select-label">卷次導覽：</span>
             <select
               value={selectedVolume}
               onChange={(e) => onSelectVolume(e.target.value)}
@@ -141,14 +142,14 @@ export default function AudioTab({
             continue) is often far below the first batch. */}
         {jumpTarget && onJump && (
           <button type="button" className="episode-jump-btn" onClick={onJump}>
-            ⤓ {jumpTarget.label}（第 {jumpTarget.index + 1} 集）
+            <Icon name="chevron-down" size={1} /> {jumpTarget.label}（第 {jumpTarget.index + 1} 集）
           </button>
         )}
       </div>
 
       {isLoading ? (
         <div className="loading-state">
-          <span className="loading-spinner">🌸</span>
+          <span className="loading-spinner logo-seal" aria-hidden="true">玅</span>
           <p>正在載入音訊清單...</p>
         </div>
       ) : error ? (
@@ -194,7 +195,7 @@ export default function AudioTab({
                   <span className="episode-name">{track.filename}</span>
                   {offlineSet && offlineSet.size > 0 && isSavedOffline(track.proxyUrl, offlineSet) && (
                     <span className="episode-offline" title="已存在這台裝置，沒有網路也能聽">
-                      📥 可離線
+                      可離線
                     </span>
                   )}
                   {finished && !isCurrentlyPlayingTrack && (
@@ -228,14 +229,14 @@ export default function AudioTab({
                       className="now-playing-label"
                       aria-label={isPlaying ? `暫停第 ${track.index + 1} 集` : `繼續播放第 ${track.index + 1} 集`}
                     >
-                      {isPlaying ? '⏸ 播放中' : '▶ 已暫停'}
+                      <Icon name={isPlaying ? 'pause' : 'play'} size={1} /> {isPlaying ? '播放中' : '已暫停'}
                     </button>
                   ) : (
                     <button
                       className="play-track-btn"
                       aria-label={`播放第 ${track.index + 1} 集：${track.filename}`}
                     >
-                      ▶ 播放
+                      <Icon name="play" size={1} /> 播放
                     </button>
                   )}
                   <a
@@ -248,7 +249,7 @@ export default function AudioTab({
                     title="下載 MP3/M4A 音訊"
                     aria-label={`下載第 ${track.index + 1} 集：${track.filename}`}
                   >
-                    ⬇ 下載
+                    <Icon name="download" size={1} /> 下載
                   </a>
                 </div>
               </li>
