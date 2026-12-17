@@ -122,13 +122,14 @@
 }
 
 /* ── 1. The next step ───────────────────────────────────────────────── */
+/* Course as the title, then one tappable 「下一集」 row, then a quiet footer
+   line (course progress · 寫下心得). Three clear levels with real space
+   between them; see the comment in CourseFooter.tsx. */
 .cf-next {
   position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 18px 26px;
-  padding: 26px 30px;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 30px 22px;
   border-radius: var(--cf-radius);
   border: 1px solid var(--border-color);
   background:
@@ -149,152 +150,160 @@
   opacity: 0.85;
 }
 
-.cf-next-text {
-  min-width: 0;
-  grid-column: 2;
-}
-
-.cf-next > .cf-ring + .cf-next-text,
-.cf-next > .cf-next-text:first-child {
-  grid-column: auto;
-}
-
-.cf-next > .cf-next-text:first-child {
-  grid-column: 1 / 3;
-}
-
+/* The course name: two lines, then an ellipsis (title= has the rest). */
 .cf-next-title {
-  font-size: var(--text-title2);
-  overflow-wrap: anywhere;
-}
-
-/* The course this step belongs to, above the headline (「《…》」). Long
-   names wrap to two lines, then end in an ellipsis; title= has the rest. */
-.cf-next-course {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
-  margin-bottom: 2px;
-  font-size: var(--text-callout);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.5;
-  color: var(--text-secondary);
+  font-size: var(--text-title3);
+  letter-spacing: 0.03em;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
-.cf-next-detail {
-  margin-top: 4px;
+.cf-next-blurb {
+  margin-top: 8px;
   font-size: var(--text-footnote);
   color: var(--text-muted);
   line-height: 1.7;
 }
 
-.cf-next-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.cf-ring {
-  position: relative;
-  width: 64px;
-  height: 64px;
-  flex: none;
-}
-
-.cf-ring svg {
-  transform: rotate(-90deg);
-}
-
-.cf-ring circle {
-  fill: none;
-  stroke-width: 3;
-}
-
-.cf-ring-track {
-  stroke: var(--bg-active);
-}
-
-.cf-ring-value {
-  stroke: var(--gold-accent);
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.cf-ring-label {
-  position: absolute;
-  inset: 0;
+/* The step: round play button + what happens + one line of detail. */
+.cf-step {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-family: var(--font-serif);
-  font-size: 17px;
+  gap: 14px;
+  align-self: flex-start;
+  min-width: min(100%, 360px);
+  max-width: 100%;
+  margin-top: 16px;
+  padding: 12px 16px 12px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-active) 40%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.cf-step:hover,
+.cf-step:focus-visible {
+  border-color: color-mix(in srgb, var(--gold-accent) 55%, var(--border-color));
+  background: color-mix(in srgb, var(--bg-active) 60%, transparent);
+}
+
+.cf-step-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--gold-accent);
+  color: var(--on-gold);
+  box-shadow: 0 4px 14px var(--gold-glow);
+  transition: transform 0.2s ease;
+}
+
+.cf-step:hover .cf-step-play,
+.cf-step:focus-visible .cf-step-play {
+  transform: scale(1.05);
+}
+
+.cf-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cf-step-head {
+  font-size: var(--text-callout);
   font-weight: 700;
+  line-height: 1.35;
   color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-step-sub {
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Footer line: course progress on the left, links on the right. */
+.cf-next-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 10px;
+}
+
+.cf-next-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-footnote);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.cf-ring-label small {
-  font-size: var(--text-caption);
-  font-weight: 600;
-  color: var(--text-muted);
-  margin-left: 1px;
+.cf-next-bar {
+  width: 64px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg-active);
+  overflow: hidden;
 }
 
-.cf-btn {
+.cf-next-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--gold-accent);
+}
+
+.cf-next-links {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  gap: 18px;
+  margin-left: auto;
+}
+
+.cf-link {
   min-height: 40px;
-  padding: 9px 18px;
-  border-radius: 999px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--gold-accent);
   font: inherit;
   font-size: var(--text-footnote);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.cf-btn-primary {
-  border: 1px solid var(--gold-accent);
-  background: var(--gold-accent);
-  color: var(--on-gold);
-  box-shadow: 0 4px 14px var(--gold-glow);
-}
-
-.cf-btn-primary:hover,
-.cf-btn-primary:focus-visible {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 22px var(--gold-glow);
-  filter: brightness(1.06);
-}
-
-.cf-btn-ghost {
-  border: 1px solid var(--border-color);
-  background: transparent;
-  color: var(--text-secondary);
-}
-
-.cf-btn-ghost:hover,
-.cf-btn-ghost:focus-visible {
-  border-color: var(--gold-accent);
-  color: var(--gold-accent);
-  background: var(--gold-glow);
-}
-
-.cf-btn-ghost.is-on {
-  color: var(--gold-accent);
-  border-color: color-mix(in srgb, var(--gold-accent) 50%, var(--border-color));
+.cf-link:hover,
+.cf-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* Series: 上一部 / 下一部 as two quiet links under the card. */
 .cf-series {
   grid-column: 1 / -1;
+  margin-top: 12px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
@@ -783,7 +792,6 @@ a.cf-list-link:focus-visible .cf-list-name {
   border-radius: 14px;
 }
 
-.course-footer .cf-btn:focus-visible,
 .site-colophon .sc-top:focus-visible {
   border-radius: 999px;
 }
@@ -802,42 +810,16 @@ a.cf-list-link:focus-visible .cf-list-name {
   }
 
   .cf-next {
-    grid-template-columns: auto minmax(0, 1fr);
-    padding: 22px 20px 20px 22px;
-    gap: 16px 16px;
+    padding: 22px 18px 16px 22px;
   }
 
-  .cf-next > .cf-next-text:first-child {
-    grid-column: 1 / -1;
+  .cf-step {
+    align-self: stretch;
+    min-height: 68px;
   }
 
-  .cf-next-title {
-    font-size: var(--text-title3);
-  }
-
-  .cf-next-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-  }
-
-  .cf-next-actions .cf-btn-primary {
-    flex: 1 1 100%;
-    justify-content: center;
-    min-height: 46px;
-    font-size: var(--text-subhead);
-  }
-
-  .cf-next-actions .cf-btn-ghost {
-    flex: 1 1 0;
-    justify-content: center;
-    padding-left: 10px;
-    padding-right: 10px;
-  }
-
-  .cf-ring,
-  .cf-ring svg {
-    width: 56px;
-    height: 56px;
+  .cf-link {
+    min-height: 44px;
   }
 
   /* Related lectures: a swipeable shelf instead of a tall list. */

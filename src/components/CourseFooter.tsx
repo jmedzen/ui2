@@ -63,32 +63,6 @@ function inPlace(handler: (() => void) | undefined) {
   };
 }
 
-/** Thin ring with the course's listened share in the middle. */
-function ProgressRing({ percent }: { percent: number }) {
-  const r = 26;
-  const c = 2 * Math.PI * r;
-  const p = Math.max(0, Math.min(100, percent));
-  return (
-    <div className="cf-ring" aria-hidden="true">
-      <svg viewBox="0 0 64 64" width="64" height="64">
-        <circle className="cf-ring-track" cx="32" cy="32" r={r} />
-        <circle
-          className="cf-ring-value"
-          cx="32"
-          cy="32"
-          r={r}
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - p / 100)}
-        />
-      </svg>
-      <span className="cf-ring-label">
-        {p}
-        <small>%</small>
-      </span>
-    </div>
-  );
-}
-
 /**
  * The course page footer: what to do next, related lectures, the reader's own
  * learning, recent catalog updates, the categories, and the site colophon.
@@ -173,79 +147,88 @@ export default function CourseFooter({
   }, [catalogNews, courses, course.id]);
 
   // ── The one next step ────────────────────────────────────────────────
+  // Layout (2026-12-18 redesign, proposal B): the course is the card's title,
+  // and the step itself is one tappable row under it (round play button, what
+  // happens, one quiet line of detail). Course-level progress and the notes
+  // link sit in a small footer line. The old card stacked eyebrow, a 2-line
+  // course name, the headline and a detail line at near-equal sizes with 2–4
+  // px between them, so nothing read as the main point.
   const next = summary?.next ?? null;
   const allDone = Boolean(summary?.allDone);
   const seriesNext = series?.next ?? null;
 
   let eyebrow = '繼續研讀';
-  // Which course this step is about. The headline alone (「從第 1 集開始聽」)
-  // never said so, and a footer reached by scrolling may be far below the
-  // title; the series/extension states name another course in the headline.
-  let courseLine: string | null = `《${course.name}》`;
-  let headline: string;
-  let detail: string;
+  /** Card title: this course, or for the series/extension states what comes next. */
+  let title = course.name;
+  /** The step row: headline + one line of detail (null when there is no step). */
+  let stepHead: string | null = null;
+  let stepSub: string | null = null;
+  let stepIcon: 'play' | 'pause' = 'play';
+  let stepAction: (() => void) | null = null;
+  /** Shown under the title when there is no step row. */
+  let blurb: string | null = null;
+
   if (summary && nowPlaying) {
-    headline = `${nowPlaying.playing ? '正在聽' : '暫停於'}第 ${nowPlaying.index + 1} 集`;
-    detail = `已聽完 ${summary.finished} / ${summary.total} 集`;
+    stepHead = `${nowPlaying.playing ? '正在聽' : '暫停於'}第 ${nowPlaying.index + 1} 集`;
+    stepSub = nowPlaying.playing ? '點一下暫停' : '點一下繼續播放';
+    stepIcon = nowPlaying.playing ? 'pause' : 'play';
+    stepAction = onTogglePlay ?? null;
   } else if (summary && next) {
-    headline =
+    stepHead =
       next.reason === 'resume'
         ? `接續第 ${next.index + 1} 集`
         : next.reason === 'next'
           ? `繼續第 ${next.index + 1} 集`
           : '從第 1 集開始聽';
-    detail =
+    stepSub =
       next.reason === 'resume'
-        ? `上次聽到 ${formatClock(next.position)}，已聽完 ${summary.finished} / ${summary.total} 集`
+        ? `上次聽到 ${formatClock(next.position)}`
         : summary.untouched
-          ? `本課共 ${summary.total} 集，一集一集慢慢聽`
-          : `已聽完 ${summary.finished} / ${summary.total} 集`;
+          ? `本課共 ${summary.total} 集`
+          : `第 ${next.index + 1} / ${summary.total} 集`;
+    stepAction = () => {
+      trackEvent('resume_course');
+      onContinue();
+    };
   } else if (allDone && summary) {
     eyebrow = '本課圓滿';
-    headline = seriesNext ? `下一部：${seriesNext.name}` : `全部 ${summary.total} 集已聽完`;
-    detail = seriesNext
-      ? `系列《${series?.title}》第 ${(series?.position ?? 0) + 2} / ${series?.total} 部`
-      : '可以從第 1 集再複習一遍，或從下方挑選同類講記';
+    if (seriesNext) {
+      stepHead = `下一部：${seriesNext.name}`;
+      stepSub = `系列《${series?.title}》第 ${(series?.position ?? 0) + 2} / ${series?.total} 部`;
+    } else {
+      blurb = `全部 ${summary.total} 集已聽完，可以從第 1 集再複習一遍，或從下方挑選同類講記`;
+    }
   } else if (seriesNext) {
     eyebrow = '系列下一部';
-    courseLine = null;
-    headline = seriesNext.name;
-    detail = `系列《${series?.title}》第 ${(series?.position ?? 0) + 2} / ${series?.total} 部`;
+    title = seriesNext.name;
+    stepHead = '開始下一部';
+    stepSub = `系列《${series?.title}》第 ${(series?.position ?? 0) + 2} / ${series?.total} 部`;
   } else {
     eyebrow = '延伸研讀';
-    courseLine = null;
-    headline = `《${topicLabelOf(course)}》相關講記`;
-    detail = '從下方的同類講記繼續，或瀏覽整個分類';
+    title = `《${topicLabelOf(course)}》相關講記`;
+    blurb = '從下方的同類講記繼續，或瀏覽整個分類';
   }
 
-  const primary: { label: React.ReactNode; onClick: () => void; title?: string } | null =
-    summary && nowPlaying && onTogglePlay
-      ? {
-          label: (
-            <>
-              <Icon name={nowPlaying.playing ? 'pause' : 'play'} size={1} /> {nowPlaying.playing ? '暫停' : '繼續播放'}
-            </>
-          ),
-          onClick: onTogglePlay
-        }
-      : summary && next
-      ? {
-          label: '▶ 播放',
-          onClick: () => {
-            trackEvent('resume_course');
-            onContinue();
-          }
-        }
-      : seriesNext && onStartCourse
-        ? {
-            label: '▶ 開始下一部',
-            title: seriesNext.name,
-            onClick: () => {
-              trackEvent('series_next');
-              onStartCourse(seriesNext);
-            }
-          }
-        : null;
+  if (!stepAction && stepHead && seriesNext && onStartCourse) {
+    stepAction = () => {
+      trackEvent('series_next');
+      onStartCourse(seriesNext);
+    };
+  }
+  if (stepHead && !stepAction) {
+    // Nothing to start (e.g. no onStartCourse): say it as plain text.
+    blurb = stepSub ? `${stepHead}（${stepSub}）` : stepHead;
+    stepHead = null;
+  }
+
+  const showProgress = Boolean(summary && summary.total > 0 && (!summary.untouched || nowPlaying));
+  const progressText = summary
+    ? allDone
+      ? `已聽完全部 ${summary.total} 集`
+      : showProgress
+        ? `已聽完 ${summary.finished} / ${summary.total} 集`
+        : '一集一集慢慢聽'
+    : null;
 
   const openCourse = (c: CourseItem) => () => onOpenCourse?.(c);
   const openDir = (key: DirKey) => () => onOpenDirectory?.(key, 'all');
@@ -260,33 +243,47 @@ export default function CourseFooter({
 
       {/* 1. The one next step */}
       <section className="cf-next" aria-labelledby="cf-next-title">
-        {summary && summary.total > 0 && (!summary.untouched || nowPlaying) && <ProgressRing percent={summary.percent} />}
-        <div className="cf-next-text">
-          <span className="cf-eyebrow">{eyebrow}</span>
-          <h2 className="cf-next-title" id="cf-next-title">
-            {courseLine && (
-              <span className="cf-next-course" title={course.name}>
-                {courseLine}
-              </span>
-            )}
-            {headline}
-          </h2>
-          <p className="cf-next-detail">{detail}</p>
-        </div>
-        <div className="cf-next-actions">
-          {primary && (
-            <button type="button" className="cf-btn cf-btn-primary" onClick={primary.onClick} title={primary.title}>
-              {primary.label}
-            </button>
-          )}
-          {allDone && (
-            <button type="button" className="cf-btn cf-btn-ghost" onClick={onReview}>
-              ↺ 從頭複習
-            </button>
-          )}
-          <button type="button" className="cf-btn cf-btn-ghost" onClick={onOpenNotes}>
-            {noteCount > 0 ? `本課筆記 ${noteCount} 則` : '寫下心得'}
+        <span className="cf-eyebrow">{eyebrow}</span>
+        <h2 className="cf-next-title" id="cf-next-title" title={title}>
+          {title}
+        </h2>
+        {blurb && <p className="cf-next-blurb">{blurb}</p>}
+
+        {stepHead && stepAction && (
+          <button type="button" className="cf-step" onClick={stepAction}>
+            <span className="cf-step-play" aria-hidden="true">
+              <Icon name={stepIcon} size={1.1} />
+            </span>
+            <span className="cf-step-text">
+              <span className="cf-step-head">{stepHead}</span>
+              {stepSub && <span className="cf-step-sub">{stepSub}</span>}
+            </span>
           </button>
+        )}
+
+        <div className="cf-next-foot">
+          {progressText ? (
+            <span className="cf-next-progress">
+              {showProgress && summary && (
+                <span className="cf-next-bar" aria-hidden="true">
+                  <i style={{ width: `${summary.percent}%` }} />
+                </span>
+              )}
+              {progressText}
+            </span>
+          ) : (
+            <span />
+          )}
+          <span className="cf-next-links">
+            {allDone && (
+              <button type="button" className="cf-link" onClick={onReview}>
+                ↺ 從頭複習
+              </button>
+            )}
+            <button type="button" className="cf-link" onClick={onOpenNotes}>
+              {noteCount > 0 ? `本課筆記 ${noteCount} 則` : '寫下心得'} ›
+            </button>
+          </span>
         </div>
         {series && (series.prev || series.next) && (
           <nav className="cf-series" aria-label={`系列《${series.title}》`}>

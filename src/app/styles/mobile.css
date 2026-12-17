@@ -903,13 +903,6 @@
   }
 }
 
-.cf-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
 @media (max-width: 960px) {
   /* Seven speeds in one row under the video. */
   .video-player-card .speed-buttons {
