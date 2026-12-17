@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import Icon from './Icon';
+import { cleanEpisodeName } from '../lib/episodeName';
 import { PdfItem } from '@/types/course';
 import { canInlinePdf } from '@/lib/inlinePdf';
 import PdfCanvasViewer from './PdfCanvasViewer';
@@ -167,7 +168,7 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
           >
             {pdfs.map((pdf, i) => (
               <option key={i} value={i}>
-                {pdf.filename || `講義筆記 ${pdf.num || i + 1}`}
+                {pdf.filename ? cleanEpisodeName(pdf.filename) : `講義筆記 ${pdf.num || i + 1}`}
               </option>
             ))}
           </select>
@@ -202,7 +203,7 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
               className="pdf-btn-secondary"
               title={useNative ? '改回本站閱讀器（頁碼、縮放、整頁、夜讀）' : '改用瀏覽器內建的 PDF 檢視器（可搜尋、選取文字）'}
             >
-              <Icon name={useNative ? 'book' : 'globe'} size={1} /> {useNative ? '閱讀器' : '瀏覽器'}
+              <Icon name={useNative ? 'book' : 'globe'} size={1} /> <span className="pdf-btn-text">{useNative ? '閱讀器' : '瀏覽器'}</span>
             </button>
           )}
           <a
@@ -211,23 +212,26 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
             rel="noopener noreferrer"
             className="pdf-btn-secondary"
             title="新分頁開啟 PDF"
+            aria-label="在新分頁開啟講義"
           >
-            <Icon name="external" size={1} /> 新分頁
+            <Icon name="external" size={1} /> <span className="pdf-btn-text">新分頁</span>
           </a>
           <a
             href={proxyUrl}
             download={activePdf.filename}
             className="pdf-btn-primary"
             title="下載 PDF"
+            aria-label="下載講義"
           >
-            <Icon name="download" size={1} /> 下載
+            <Icon name="download" size={1} /> <span className="pdf-btn-text">下載</span>
           </a>
           <button
             onClick={() => setIsFullscreen(!isFullscreen)}
             className="pdf-btn-icon"
             title={isFullscreen ? '退出全螢幕' : '全螢幕預覽'}
+            aria-label={isFullscreen ? '退出全螢幕' : '全螢幕閱讀'}
           >
-            <Icon name={isFullscreen ? 'close' : 'expand'} size={1} /> {isFullscreen ? '關閉' : '全螢幕'}
+            <Icon name={isFullscreen ? 'close' : 'expand'} size={1} /> <span className="pdf-btn-text">{isFullscreen ? '關閉' : '全螢幕'}</span>
           </button>
         </div>
       </div>

@@ -170,6 +170,8 @@ function shallowEqualCourse(a: CourseItem, b: CourseItem): boolean {
 
 interface MainLayoutProps {
   isMobileSidebarOpen: boolean;
+  /** Opened from the tab bar's 搜尋: the drawer shows the search and its results only. */
+  isDrawerSearch?: boolean;
   setIsMobileSidebarOpen: (open: boolean) => void;
   courses: CourseItem[];
   selectedCourse: CourseItem | null;
@@ -225,6 +227,7 @@ function seriesPlacementFor(index: SeriesIndex, courseId: number): SeriesPlaceme
 
 function MainLayout({
   isMobileSidebarOpen,
+  isDrawerSearch = false,
   setIsMobileSidebarOpen,
   courses,
   selectedCourse,
@@ -278,7 +281,7 @@ function MainLayout({
           screen readers out of it. When it opens, focus moves into it. */}
       <div
         ref={sidebarRef}
-        className={`sidebar-wrapper ${isMobileSidebarOpen ? 'mobile-open' : ''}`}
+        className={`sidebar-wrapper ${isMobileSidebarOpen ? 'mobile-open' : ''} ${isMobileSidebarOpen && isDrawerSearch ? 'drawer-search' : ''}`}
         id="course-drawer"
         tabIndex={-1}
         aria-label="課程目錄"
@@ -442,6 +445,10 @@ export default function Home() {
     setIsSettingsOpenState(open);
   }, []);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
+  /** The drawer was opened by the tab bar's 搜尋 (search only), not 目錄. */
+  const [isDrawerSearch, setIsDrawerSearch] = useState<boolean>(false);
+  // Closing the drawer ends search mode, so 目錄 and other openers show the tree.
+  if (!isMobileSidebarOpen && isDrawerSearch) setIsDrawerSearch(false);
   const [isZenMode, setIsZenMode] = useState<boolean>(false);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(false);
   // Returning from Cloudflare Access sign-in (/admin/access redirects to
@@ -1018,6 +1025,7 @@ export default function Home() {
    */
   const handleOpenSearch = useCallback(() => {
     setIsSettingsOpen(false);
+    setIsDrawerSearch(true);
     setIsMobileSidebarOpen(true);
     const drawer = document.getElementById('course-drawer');
     if (drawer) drawer.inert = false;
@@ -1106,6 +1114,7 @@ export default function Home() {
 
         <MainLayout
           isMobileSidebarOpen={isMobileSidebarOpen}
+          isDrawerSearch={isDrawerSearch}
           setIsMobileSidebarOpen={setIsMobileSidebarOpen}
           courses={courses}
           selectedCourse={selectedCourse}
@@ -1160,14 +1169,21 @@ export default function Home() {
               isSettingsOpen
                 ? 'settings'
                 : isMobileSidebarOpen
-                  ? 'drawer'
-                  : !selectedCourse && !selectedDir
-                    ? 'home'
-                    : null
+                  ? isDrawerSearch
+                    ? 'search'
+                    : 'drawer'
+                  : selectedDir && !selectedCourse
+                    ? 'drawer'
+                    : !selectedCourse && !selectedDir
+                      ? 'home'
+                      : null
             }
             isDrawerOpen={isMobileSidebarOpen}
             onHome={handleGoHome}
-            onDrawer={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+            onDrawer={() => {
+              setIsDrawerSearch(false);
+              setIsMobileSidebarOpen(!isMobileSidebarOpen || isDrawerSearch);
+            }}
             onSearch={handleOpenSearch}
             onSettings={() => setIsSettingsOpen(true)}
           />

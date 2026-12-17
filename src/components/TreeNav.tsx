@@ -251,6 +251,8 @@ export default function TreeNav({
     setExpandedNodes({});
   };
 
+  const searching = deferredSearchQuery.trim().length > 0;
+
   const renderTreeNodes = (nodes: TreeNode[], depth = 0) => {
     return nodes.map((node) => {
       const isExpanded = expandedNodes[node.id] || deferredSearchQuery.trim().length > 0;
@@ -267,7 +269,7 @@ export default function TreeNav({
             <div className="tree-leaf-row">
               <button
                 onClick={() => node.course && handleOpenCourse(node.course)}
-                className={`tree-leaf-btn ${isSelected ? 'selected' : ''}`}
+                className={`tree-leaf-btn ${isSelected ? 'selected' : ''} ${searching ? 'with-meta' : ''}`}
                 style={{ paddingLeft: `${depth * 14 + 16}px` }}
                 data-course-id={node.course?.id}
                 aria-current={isSelected ? 'page' : undefined}
@@ -281,15 +283,39 @@ export default function TreeNav({
                     <Icon name="audio" size={1} />
                   )}
                 </span>
-                <span className={`leaf-title ${isCurrentlyPlayingCourse ? 'playing-highlight' : ''}`}>
-                  {node.label}
-                </span>
-                {hasVideo && <span className="badge-video" title="包含影音影片">影音</span>}
-                {node.course?.total_episodes ? (
-                  <span className="badge-episodes">{node.course.total_episodes}集</span>
-                ) : null}
-                {node.course?.pdfs && node.course.pdfs.length > 0 && (
-                  <span className="badge-pdf" title={`包含 ${node.course.pdfs.length} 份 PDF 講義筆記`}>講義</span>
+                {searching && node.course ? (
+                  // Search results: courses of the same name (four 《金剛般若波羅蜜經》)
+                  // only differ by year and place, so those come on a second
+                  // line, and the title is no longer squeezed by the badges.
+                  <span className="leaf-text">
+                    <span className={`leaf-title ${isCurrentlyPlayingCourse ? 'playing-highlight' : ''}`}>
+                      {node.label}
+                    </span>
+                    <span className="leaf-meta">
+                      {[
+                        node.course.time,
+                        node.course.location,
+                        node.course.total_episodes ? `${node.course.total_episodes} 集` : '',
+                        hasVideo ? '影音' : '',
+                        node.course.pdfs && node.course.pdfs.length > 0 ? '講義' : ''
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                ) : (
+                  <>
+                    <span className={`leaf-title ${isCurrentlyPlayingCourse ? 'playing-highlight' : ''}`}>
+                      {node.label}
+                    </span>
+                    {hasVideo && <span className="badge-video" title="包含影音影片">影音</span>}
+                    {node.course?.total_episodes ? (
+                      <span className="badge-episodes">{node.course.total_episodes}集</span>
+                    ) : null}
+                    {node.course?.pdfs && node.course.pdfs.length > 0 && (
+                      <span className="badge-pdf" title={`包含 ${node.course.pdfs.length} 份 PDF 講義筆記`}>講義</span>
+                    )}
+                  </>
                 )}
               </button>
               {node.course && (
@@ -394,7 +420,7 @@ export default function TreeNav({
   };
 
   return (
-    <aside className={`sidebar ${theme}`}>
+    <aside className={`sidebar ${theme} ${searching ? 'is-searching' : ''}`}>
       <div className="sidebar-header">
         <div
           className="brand"
@@ -494,6 +520,11 @@ export default function TreeNav({
           </span>
         </div>
       </div>
+
+      {/* Phones, drawer opened from 搜尋 with nothing typed yet. */}
+      {!searching && (
+        <p className="drawer-search-hint">輸入經論名稱、講述地點或年份，例如「金剛」「法雲寺」「1995」。</p>
+      )}
 
       {/* Recently Visited Courses Shortcut */}
       {recentList.length > 0 && !deferredSearchQuery.trim() && (

@@ -9,6 +9,7 @@ import {
   getCourseActivitiesSnapshot,
   subscribeCourseActivities
 } from '@/lib/courseProgress';
+import Icon from './Icon';
 import { buildCoursePath, HOME_PATH } from '@/lib/catalogUrl';
 import { buildDirPath, type DirKey, type DirMediaFilter } from '@/lib/catalogDirectory';
 import {
@@ -35,10 +36,12 @@ interface CourseFooterProps {
   series: SeriesPlacement | null;
   /** Null while the episode list is still loading or has no audio. */
   summary: CourseProgressSummary | null;
+  /** The episode of this course in the player, if any (0-based index). */
+  nowPlaying?: { index: number; playing: boolean } | null;
+  /** Pauses or resumes the player (used while this course is playing). */
+  onTogglePlay?: () => void;
   noteCount: number;
   catalogNews: CatalogNews | null;
-  isFavorite: boolean;
-  onToggleFavorite?: () => void;
   /** Starts the course's next episode (same as the progress card's button). */
   onContinue: () => void;
   /** Plays episode 1 again (the course is finished). */
@@ -98,10 +101,10 @@ export default function CourseFooter({
   courses,
   series,
   summary,
+  nowPlaying = null,
+  onTogglePlay,
   noteCount,
   catalogNews,
-  isFavorite,
-  onToggleFavorite,
   onContinue,
   onReview,
   onOpenNotes,
@@ -177,7 +180,10 @@ export default function CourseFooter({
   let eyebrow = '繼續研讀';
   let headline: string;
   let detail: string;
-  if (summary && next) {
+  if (summary && nowPlaying) {
+    headline = `${nowPlaying.playing ? '正在聽' : '暫停於'}第 ${nowPlaying.index + 1} 集`;
+    detail = `已聽完 ${summary.finished} / ${summary.total} 集`;
+  } else if (summary && next) {
     headline =
       next.reason === 'resume'
         ? `接續第 ${next.index + 1} 集`
@@ -206,8 +212,17 @@ export default function CourseFooter({
     detail = '從下方的同類講記繼續，或瀏覽整個分類';
   }
 
-  const primary: { label: string; onClick: () => void; title?: string } | null =
-    summary && next
+  const primary: { label: React.ReactNode; onClick: () => void; title?: string } | null =
+    summary && nowPlaying && onTogglePlay
+      ? {
+          label: (
+            <>
+              <Icon name={nowPlaying.playing ? 'pause' : 'play'} size={1} /> {nowPlaying.playing ? '暫停' : '繼續播放'}
+            </>
+          ),
+          onClick: onTogglePlay
+        }
+      : summary && next
       ? {
           label: '▶ 播放',
           onClick: () => {
@@ -239,7 +254,7 @@ export default function CourseFooter({
 
       {/* 1. The one next step */}
       <section className="cf-next" aria-labelledby="cf-next-title">
-        {summary && summary.total > 0 && !summary.untouched && <ProgressRing percent={summary.percent} />}
+        {summary && summary.total > 0 && (!summary.untouched || nowPlaying) && <ProgressRing percent={summary.percent} />}
         <div className="cf-next-text">
           <span className="cf-eyebrow">{eyebrow}</span>
           <h2 className="cf-next-title" id="cf-next-title">
@@ -261,16 +276,6 @@ export default function CourseFooter({
           <button type="button" className="cf-btn cf-btn-ghost" onClick={onOpenNotes}>
             {noteCount > 0 ? `本課筆記 ${noteCount} 則` : '寫下心得'}
           </button>
-          {onToggleFavorite && (
-            <button
-              type="button"
-              className={`cf-btn cf-btn-ghost ${isFavorite ? 'is-on' : ''}`}
-              onClick={onToggleFavorite}
-              aria-pressed={isFavorite}
-            >
-              {isFavorite ? '★ 已收藏' : '☆ 收藏本課'}
-            </button>
-          )}
         </div>
         {series && (series.prev || series.next) && (
           <nav className="cf-series" aria-label={`系列《${series.title}》`}>

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useAudio } from '@/context/AudioContext';
 import BookmarkButton from './BookmarkButton';
 import Icon from './Icon';
+import { episodeTitle } from '../lib/episodeName';
 import { buildCoursePath } from '@/lib/catalogUrl';
 import { useOverlayHistory } from '@/lib/useOverlayHistory';
 import { canSetMediaVolume, useCompactLayout, useScrollLock } from '@/lib/useCompactLayout';
@@ -19,6 +20,9 @@ import {
   sleepStopClock,
   stepRate
 } from '@/lib/playbackStore';
+
+/** Short words beside the repeat icon in the phone's Now Playing sheet. */
+const REPEAT_SHORT = { off: '依序播放', one: '單集循環', all: '全部循環' } as const;
 
 interface GlobalAudioPlayerProps {
   /**
@@ -327,16 +331,6 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
         <div className="mini-progress" aria-hidden="true">
           <span style={{ width: `${duration ? Math.min(100, ((dragTime ?? currentTime) / duration) * 100) : 0}%` }} />
         </div>
-        {/* Top Edge Collapse Tab */}
-        {isExpanded && (
-          <button
-            onClick={toggleExpanded}
-            className="global-player-collapse-tab"
-            title="隱藏播放列"
-          >
-            <Icon name="chevron-down" size={1} /> 隱藏
-          </button>
-        )}
 
         <div className="global-player-inner">
           {/* Course & Track Info */}
@@ -363,7 +357,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
             </div>
             <div className="title-block">
               <h4 className="track-name-text" title={currentTrack.filename}>
-                {currentTrack.filename}
+                {episodeTitle(currentTrack.index, currentTrack.filename)}
               </h4>
               {onOpenPlayingCourse ? (
                 <button
@@ -375,11 +369,11 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                   }}
                   title="前往這門課程，並捲到正在播放的這一集"
                 >
-                  {currentTrack.courseTitle} • 第 {currentTrack.index + 1} / {playlist.length} 集
+                  {currentTrack.courseTitle} • 共 {playlist.length} 集
                 </button>
               ) : (
                 <span className="course-name-text">
-                  {currentTrack.courseTitle} • 第 {currentTrack.index + 1} / {playlist.length} 集
+                  {currentTrack.courseTitle} • 共 {playlist.length} 集
                 </span>
               )}
               {playbackError && (
@@ -405,22 +399,8 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                   </button>
                 </span>
               )}
-              {/* Playback route: a server detail most listeners do not need
-                  spelled out, so it is an icon with the explanation in the
-                  tooltip (it used to read 「⚡ 網頁主機 (✅ 已快取)」). */}
-              {currentTrack.activeRoute === 'direct' ? (
-                <span className="route-badge-tag route-badge-direct" aria-label="播放來源：Fayun.org 直連" title="播放來源：直接連到 fayun.org（本站正在背景預存）">
-                  <Icon name="globe" size={1} />
-                </span>
-              ) : currentTrack.isServerCached ? (
-                <span className="route-badge-tag route-badge-cached" aria-label="播放來源：已快取" title="播放來源：本站快取（已存好，播放最快）">
-                  <Icon name="bolt" size={1} />
-                </span>
-              ) : (
-                <span className="route-badge-tag route-badge-caching" aria-label="播放來源：邊聽邊快取" title="播放來源：本站（邊聽邊存入快取）">
-                  <Icon name="hourglass" size={1} />
-                </span>
-              )}
+              {/* The playback-route badge (globe / bolt / hourglass) was a
+                  server detail with no words, so it is gone from the bar. */}
             </div>
             {/* Narrow screens only (hidden by CSS on desktop): the secondary
                 controls fold away behind 更多, and 隱藏 lives here instead of
@@ -618,6 +598,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 {/* Three distinct glyphs: 'off' and 'all' used to share 🔁 and
                     differed only by colour. */}
                 <Icon name={repeatMode === 'one' ? 'repeat-one' : repeatMode === 'all' ? 'repeat' : 'arrow-right'} />
+                <span className="sheet-label">{REPEAT_SHORT[repeatMode]}</span>
               </button>
 
               <div className="sleep-timer-widget" ref={sleepWidgetRef}>
@@ -630,6 +611,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                   aria-haspopup="menu"
                 >
                   <Icon name="moon" />
+                  {!sleepTimer.endsAt && !sleepTimer.endOfEpisode && <span className="sheet-label">睡眠定時</span>}
                   {sleepTimer.endsAt && (
                     <span className="sleep-countdown">{formatSleepRemaining(sleepTimer.endsAt)}</span>
                   )}
@@ -713,6 +695,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
               aria-label={`下載本集音訊：${currentTrack.filename}`}
             >
               <Icon name="download" />
+              <span className="sheet-label">下載本集</span>
             </a>
 
             <button
@@ -723,6 +706,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
               aria-label="複製本集連結"
             >
               <Icon name={copyState === 'copied' ? 'check' : copyState === 'failed' ? 'alert' : 'link'} />
+              <span className="sheet-label">{copyState === 'copied' ? '已複製' : '複製連結'}</span>
             </button>
             <span className="visually-hidden" role="status" aria-live="polite">
               {copyState === 'copied' ? '已複製本集連結' : copyState === 'failed' ? '無法複製連結' : ''}

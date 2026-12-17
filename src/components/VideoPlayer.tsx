@@ -2,8 +2,13 @@
 
 import React, { useRef, useState, useEffect, useMemo } from 'react';
 import Icon from './Icon';
+import { cleanEpisodeName } from '../lib/episodeName';
+import { RATE_PRESETS, formatRate } from '@/lib/playbackStore';
 import { useAudio } from '@/context/AudioContext';
 import { getOptimalMediaRoute, fetchCacheStatus, triggerBackgroundServerCache, watchServerCache } from '@/lib/speedTester';
+
+/** The audio player's speeds, plus the faster ones people use for video. */
+const VIDEO_RATES: readonly number[] = [...RATE_PRESETS, 1.5, 2];
 
 export interface VideoTrackInfo {
   index: number;
@@ -242,50 +247,12 @@ export default function VideoPlayer({
     <div className="video-player-card">
       <div className="video-header-bar">
         <div className="video-title-info">
-          <div className="video-badge-row">
-            <span className="video-badge">影音視訊</span>
-            {activeRoute === 'direct' ? (
-              <span className="route-badge-tag route-badge-direct" title="播放來源：Fayun.org 直連 (主機背景預載中)">
-                Direct Fayun (預載中)
-              </span>
-            ) : isServerCached ? (
-              <span className="route-badge-tag route-badge-cached" title="播放來源：網頁主機磁碟 (0ms 本地串流)">
-                網頁主機 (已快取)
-              </span>
-            ) : (
-              <span className="route-badge-tag route-badge-caching" title="播放來源：網頁主機 (邊聽邊快取中)">
-                網頁主機 (邊聽邊快取...)
-              </span>
-            )}
-          </div>
-          <h4 className="video-name">{currentTrack.displayName || currentTrack.filename}</h4>
+          <h4 className="video-name" title={currentTrack.filename}>
+            {cleanEpisodeName(currentTrack.displayName || currentTrack.filename)}
+          </h4>
           <span className="video-sub-info">
             {courseTitle} • 第 {currentTrackIndex + 1} / {tracks.length} 集
           </span>
-        </div>
-
-        <div className="video-header-actions">
-          <div className="speed-buttons">
-            {[0.75, 1.0, 1.25, 1.5, 2.0].map((rate) => (
-              <button
-                key={rate}
-                onClick={() => setPlaybackRate(rate)}
-                className={`speed-btn ${playbackRate === rate ? 'active' : ''}`}
-              >
-                {rate}x
-              </button>
-            ))}
-          </div>
-          <a
-            href={currentTrack.proxyUrl}
-            download={currentTrack.filename}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="download-btn"
-            title="下載影片 MP4/M4V"
-          >
-            下載影片
-          </a>
         </div>
       </div>
 
@@ -334,6 +301,36 @@ export default function VideoPlayer({
         />
       </div>
 
+      {/* Speed and download sit under the video, so the video itself is on
+          the first screen of a phone (they used to push it below the fold).
+          Same speeds and wording as the audio player. */}
+      <div className="video-header-actions">
+        <div className="speed-buttons" role="group" aria-label="影片播放速度">
+          {VIDEO_RATES.map((rate) => (
+            <button
+              key={rate}
+              type="button"
+              onClick={() => setPlaybackRate(rate)}
+              className={`speed-btn ${playbackRate === rate ? 'active' : ''}`}
+              aria-pressed={playbackRate === rate}
+              aria-label={`播放速度 ${formatRate(rate)} 倍`}
+            >
+              {formatRate(rate)}
+            </button>
+          ))}
+        </div>
+        <a
+          href={currentTrack.proxyUrl}
+          download={currentTrack.filename}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="download-btn"
+          title="下載影片 MP4/M4V"
+        >
+          <Icon name="download" size={1} /> 下載影片
+        </a>
+      </div>
+
       {/* Episode Navigation & Selection Panel */}
       {tracks.length > 1 && (
         <div className="video-episodes-panel">
@@ -359,7 +356,7 @@ export default function VideoPlayer({
               >
                 {tracks.map((t, idx) => (
                   <option key={idx} value={idx}>
-                    第 {idx + 1} 集 / 共 {tracks.length} 集 - {t.displayName || t.filename}
+                    第 {idx + 1} 集 / 共 {tracks.length} 集 - {cleanEpisodeName(t.displayName || t.filename)}
                   </option>
                 ))}
               </select>
