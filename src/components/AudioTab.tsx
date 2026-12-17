@@ -98,6 +98,8 @@ export default function AudioTab({
             value={episodeSearch}
             onChange={(e) => onSearchChange(e.target.value)}
             className="episode-search-input"
+            enterKeyHint="search"
+            autoComplete="off"
             aria-label="搜尋單集"
           />
           {episodeSearch && (

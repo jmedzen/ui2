@@ -1,5 +1,6 @@
 'use client';
 
+import { COMPACT_QUERY } from '@/lib/useCompactLayout';
 import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from 'react';
 import Icon from './Icon';
 import { CourseItem } from '@/types/course';
@@ -397,6 +398,26 @@ export default function CourseDetail({
     // write here, which would be a second path to the same key.
     if (tab === 'study' && activeTab !== 'study') trackEvent('pdf_follow');
     setActiveTab(tab);
+    revealTabContent();
+  };
+
+  /**
+   * Phones: the tab row sticks under the top bar, so a reader deep in a long
+   * episode list can switch to 講義 without scrolling back. After a switch,
+   * bring the new tab's content to the top when the tabs were scrolled past
+   * or still sat low on the first screen (an iPhone SE shows them at the
+   * bottom edge, with the content below the fold).
+   */
+  const revealTabContent = () => {
+    if (typeof window === 'undefined' || !window.matchMedia(COMPACT_QUERY).matches) return;
+    requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>('.content-card');
+      if (!card) return;
+      const top = card.getBoundingClientRect().top;
+      if (top < 0 || top > window.innerHeight * 0.45) {
+        card.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    });
   };
 
   /**

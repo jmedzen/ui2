@@ -1,0 +1,644 @@
+/* ------------------------------------------------------------------ *
+ * Phone operability (2026-12-17 mobile audit, v3.0.0)
+ *
+ * Loaded last. Each block names the audit item and the Apple HIG page it
+ * answers; the audit is the Claude Doc 「玅境法軒 手機操作適用性審計」.
+ *
+ * Layout on phones (≤ 960 px wide):
+ *   top bar (sticky) · page content (the page itself scrolls) ·
+ *   mini player (fixed) · tab bar 首頁/目錄/搜尋/設定 (fixed).
+ * Short windows (landscape, ≤ 500 px tall) drop the tab bar and keep
+ * 目錄/設定 in a slimmer top bar.
+ * ------------------------------------------------------------------ */
+
+/* Parts that exist only on phones. */
+.mobile-tab-bar,
+.mini-open-btn,
+.mini-progress,
+.player-sheet-grabber,
+.sheet-grabber,
+.player-sheet-backdrop,
+.mobile-only-text {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .app-root {
+    --nav-h: 56px;
+    --tabbar-h: calc(56px + env(safe-area-inset-bottom));
+    --mini-h: 64px;
+    --player-space: 0px;
+  }
+
+  .app-root.zen-mode-root {
+    --nav-h: 0px;
+    --tabbar-h: 0px;
+  }
+
+  .layout-wrapper.player-expanded {
+    --player-space: var(--mini-h);
+  }
+
+  /* ── H2: the page scrolls, not an inner box ─────────────────────────
+   * scroll-views.md › "Support default scrolling gestures". With the
+   * content in a fixed-height box, Safari never collapsed its toolbars and
+   * a tap on the status bar did not scroll to the top. */
+  .layout-wrapper,
+  .app-root.is-mobile-screen .layout-wrapper,
+  .layout-wrapper.player-expanded,
+  .app-root.is-mobile-screen .layout-wrapper.player-expanded {
+    display: block;
+    height: auto;
+    width: auto;
+    overflow: visible;
+    padding-bottom: calc(var(--tabbar-h) + var(--player-space));
+  }
+
+  .main-content-wrapper {
+    height: auto;
+    min-height: calc(100dvh - var(--nav-h));
+    overflow: visible;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  /* `overflow-x: hidden` on both html and body (base.css) turns body into a
+     scroll container of its own, which breaks the sticky top bar once the
+     page scrolls. `clip` cuts sideways overflow without that. */
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  /* A sheet or the drawer is open: the page behind it stays put. */
+  html.scroll-locked,
+  html.scroll-locked body {
+    overflow: hidden;
+  }
+
+  /* ── C3: left/right safe areas (landscape, Dynamic Island) ──────────
+   * layout.md › Guides and safe areas: "make sure system UI and hardware
+   * features like the Dynamic Island don't obstruct content and controls". */
+  .mobile-navbar {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .sidebar-wrapper .sidebar {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  /* ── H3: tab bar within thumb reach ─────────────────────────────────
+   * designing-for-ios.md › "easier … to reach a control when it's located
+   * in the middle or bottom area of the display"; sidebars.md › "Consider
+   * using a tab bar first". */
+  .mobile-tab-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 980; /* under the drawer's backdrop (990) and the drawer */
+    height: var(--tabbar-h);
+    padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
+    background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+    -webkit-backdrop-filter: saturate(1.4) blur(18px);
+    backdrop-filter: saturate(1.4) blur(18px);
+    border-top: 1px solid var(--border-color);
+    align-items: stretch;
+  }
+
+  .mobile-tab {
+    flex: 1 1 0;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-tab.active {
+    color: var(--gold-accent);
+  }
+
+  .mobile-tab:focus-visible {
+    outline: 2px solid var(--gold-accent);
+    outline-offset: -4px;
+    border-radius: 10px;
+  }
+
+  /* ── H5: mini player above the tab bar ──────────────────────────────
+   * One line: title, play/pause, next, open. The full controls are a sheet
+   * (Now Playing), so the bar takes 64 px instead of 143. */
+  .global-player-bar {
+    bottom: var(--tabbar-h);
+    z-index: 985;
+    padding-bottom: 0;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    box-shadow: 0 -4px 16px var(--shadow-color);
+  }
+
+  .global-player-bar:not(.tools-open) .global-player-inner {
+    flex-direction: row;
+    align-items: center;
+    min-height: var(--mini-h);
+    padding: 8px 10px 8px 14px;
+    gap: 8px;
+  }
+
+  .global-player-bar:not(.tools-open) .global-player-controls,
+  .global-player-bar:not(.tools-open) .resume-hint-chip,
+  .global-player-bar:not(.tools-open) .sheet-only {
+    display: none;
+  }
+
+  .global-player-bar.tools-open .mini-only {
+    display: none;
+  }
+
+  .global-player-info {
+    position: relative;
+  }
+
+  /* The whole title area opens the sheet; the course link inside it works
+     from the sheet. */
+  .global-player-bar:not(.tools-open) .course-name-link {
+    pointer-events: none;
+  }
+
+  .global-player-bar:not(.tools-open) .mini-open-btn {
+    display: block;
+    position: absolute;
+    inset: -8px 0 -8px -14px;
+    z-index: 1;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .player-mobile-actions {
+    position: relative;
+    z-index: 2;
+    align-items: center;
+  }
+
+  .global-player-bar:not(.tools-open) .player-more-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-color: transparent;
+    background: transparent;
+    font-size: var(--text-body);
+  }
+
+  .global-player-bar:not(.tools-open) .mini-progress {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--border-color);
+  }
+
+  .mini-progress > span {
+    display: block;
+    height: 100%;
+    background: var(--gold-accent);
+  }
+
+  /* Hidden bar: the restore button sits above the tab bar. */
+  .player-floating-group,
+  .player-floating-restore-btn {
+    bottom: calc(var(--tabbar-h) + 12px);
+    right: max(14px, env(safe-area-inset-right));
+    z-index: 985;
+  }
+
+  /* Now Playing sheet (sheets.md › grabber, swipe to dismiss). */
+  .player-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    background: var(--scrim);
+    animation: fadeIn 0.2s ease-out;
+  }
+
+  .global-player-bar.tools-open {
+    top: max(12px, env(safe-area-inset-top));
+    bottom: 0;
+    z-index: 1100;
+    border-radius: 16px 16px 0 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    background: var(--bg-card);
+    /* No blur or transform here: they would make the sheet the containing
+       block for the fixed bookmark and sleep panels below. */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    animation: sheetUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .global-player-bar.tools-open .player-sheet-grabber {
+    display: flex;
+    justify-content: center;
+    padding: 10px 0 6px;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .player-sheet-grabber > span,
+  .sheet-grabber > span {
+    width: 36px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--border-color);
+  }
+
+  .global-player-bar.tools-open .global-player-inner {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 4px max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left));
+    gap: 20px;
+  }
+
+  .global-player-bar.tools-open .track-name-text {
+    white-space: normal;
+    font-size: var(--text-title3);
+    line-height: 1.35;
+  }
+
+  .global-player-bar.tools-open .course-name-text {
+    white-space: normal;
+    font-size: var(--text-subhead);
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    text-align: left;
+  }
+
+  .global-player-bar.tools-open .main-buttons-row .ctrl-btn-lg {
+    min-height: 60px;
+  }
+
+  .global-player-bar.tools-open .main-buttons-row .ctrl-btn-sm {
+    min-height: 52px;
+  }
+
+  .global-player-bar.tools-open .global-player-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: flex-start;
+  }
+
+  .global-player-bar.tools-open .speed-control {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .global-player-bar.tools-open .speed-buttons-sm {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 6px;
+  }
+
+  .global-player-bar.tools-open .speed-buttons-sm .speed-btn-sm {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .global-player-bar.tools-open .speed-stepper {
+    flex: 0 0 auto;
+  }
+
+  .global-player-bar.tools-open .global-player-tools .toggle-btn {
+    display: inline-flex;
+    min-height: 44px;
+    padding: 0 14px;
+  }
+
+  .mobile-only-text {
+    display: inline;
+  }
+
+  .volume-widget.mute-only {
+    width: auto;
+  }
+
+  /* ── C1: popovers become panels along the bottom edge ───────────────
+   * They were anchored right:0 to a button left of centre and ran off the
+   * left edge of every portrait iPhone (−82 px on an SE). */
+  .bookmark-popover,
+  .sleep-timer-menu {
+    position: fixed;
+    top: auto;
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--kb-offset, 0px));
+    width: auto;
+    min-width: 0;
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
+    z-index: 1200;
+    border-radius: 14px;
+    box-shadow: 0 -6px 30px var(--shadow-strong);
+    transform: none;
+  }
+
+  .sleep-menu-item {
+    min-height: 44px;
+  }
+
+  /* ── C2 / M3: touch targets ─────────────────────────────────────────
+   * accessibility.md › Mobility: 44×44 pt by default, never under 28. */
+  .speed-btn,
+  .download-btn,
+  .video-nav-btn,
+  .video-grid-btn,
+  .video-dropdown-select,
+  .dir-crumb,
+  .dir-group-link,
+  .dir-child-chip,
+  .division-chip,
+  .sc-top,
+  .sc-links a,
+  .cf-series a,
+  .course-detail-pane details > summary,
+  .copyright-link,
+  .speed-btn-sm,
+  .sync-code-input,
+  .admin-entry-link,
+  .settings-save-btn {
+    min-height: 44px;
+  }
+
+  .speed-btn,
+  .speed-btn-sm,
+  .dir-crumb,
+  .video-grid-btn {
+    min-width: 44px;
+  }
+
+  .speed-btn,
+  .download-btn,
+  .video-nav-btn,
+  .video-grid-btn,
+  .dir-crumb,
+  .dir-group-link,
+  .dir-child-chip,
+  .division-chip,
+  .sc-links a,
+  .copyright-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .course-detail-pane details > summary {
+    display: flex;
+    align-items: center;
+  }
+
+  /* Sliders keep a thin track but get a 44 pt tall hit area. */
+  .progress-slider,
+  .volume-slider-sm {
+    height: 44px;
+  }
+
+  /* ── H1: no zoom when a field is focused ────────────────────────────
+   * iOS Safari zooms the page into any field under 16 px and stays zoomed. */
+  .app-root input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  .app-root select,
+  .app-root textarea {
+    font-size: max(16px, var(--text-callout));
+  }
+
+  /* ── M2: course tabs stay reachable ─────────────────────────────────
+   * The tab row sticks under the top bar; switching tabs scrolls the
+   * content up (CourseDetail). */
+  .content-card {
+    scroll-margin-top: calc(var(--nav-h) + 8px);
+  }
+
+  .content-card > .tab-navigation {
+    position: sticky;
+    top: var(--nav-h);
+    z-index: 40;
+    background: var(--bg-card);
+    margin: -16px -16px 12px;
+    padding: 8px 16px 4px;
+    border-radius: 12px 12px 0 0;
+  }
+
+  /* ── H4: handout reader fills the screen ────────────────────────────
+   * The reading window was 275 px on an SE under two toolbar rows. The card
+   * now fills the space between the bars, and the tools fit one row. */
+  .pdf-viewer-card:not(.fullscreen-mode) {
+    height: calc(100dvh - var(--nav-h) - var(--tabbar-h) - var(--player-space) - 16px);
+    min-height: 360px;
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .pdf-viewer-card .pdf-label,
+  .pdf-viewer-card .pdf-count {
+    display: none;
+  }
+
+  .pdf-header-bar {
+    gap: 8px;
+  }
+
+  .pdf-canvas-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    gap: 6px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    padding-right: 24px;
+  }
+
+  .pdf-canvas-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pdf-canvas-toolbar .pdf-tool-group {
+    flex: none;
+  }
+
+  .pdf-canvas-toolbar .pdf-tool-label {
+    display: none;
+  }
+
+  /* ── M5: settings as a bottom sheet ─────────────────────────────────
+   * sheets.md › "Support swiping to dismiss a sheet", "Include a grabber". */
+  .settings-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .settings-backdrop .settings-modal-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0;
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top))) !important;
+    border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    animation: sheetUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .settings-backdrop .sheet-grabber {
+    display: flex;
+    justify-content: center;
+    padding: 10px 0 2px;
+    touch-action: none;
+    flex-shrink: 0;
+  }
+
+  .settings-backdrop .modal-resize-handle-right,
+  .settings-backdrop .modal-resize-handle-corner {
+    display: none;
+  }
+
+  /* ── M7: rows that scroll sideways say so ───────────────────────────
+   * scroll-views.md › "Make it apparent when content is scrollable". */
+  .course-meta-tags,
+  .cf-cards {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    padding-right: 28px;
+  }
+}
+
+/* The tab bar replaces the top bar's 目錄 and 設定 where it shows. */
+@media (max-width: 960px) and (min-height: 501px) {
+  .mobile-tab-bar {
+    display: flex;
+  }
+
+  .mobile-navbar .mobile-menu-btn,
+  .mobile-navbar .mobile-settings-btn {
+    display: none !important;
+  }
+
+  .mobile-navbar {
+    justify-content: center;
+  }
+}
+
+/* ── C3: short windows (iPhone landscape) ─────────────────────────────
+ * Content got 197 px between a 56 px top bar and a 143 px player, and the
+ * drawer's course tree 55 px. Slimmer bars, no tab bar, and the whole
+ * drawer scrolls as one. */
+@media (max-width: 960px) and (max-height: 500px) {
+  .app-root {
+    --nav-h: 44px;
+    --tabbar-h: 0px;
+    --mini-h: 52px;
+  }
+
+  .mobile-navbar,
+  .app-root.is-mobile-screen .mobile-navbar {
+    height: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .global-player-bar {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .global-player-bar:not(.tools-open) .global-player-inner {
+    min-height: var(--mini-h);
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .global-player-bar.tools-open {
+    top: 0;
+    border-radius: 0;
+  }
+
+  .sidebar-wrapper {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .sidebar-wrapper .sidebar {
+    height: auto;
+    min-height: 100%;
+  }
+
+  .sidebar-wrapper .tree-container {
+    flex: none;
+    overflow: visible;
+  }
+
+  .pdf-viewer-card:not(.fullscreen-mode) {
+    min-height: 0;
+  }
+
+  /* One row for the file picker and its actions. */
+  .pdf-header-bar {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .pdf-header-bar .pdf-selector {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .pdf-header-bar .pdf-actions {
+    width: auto;
+    flex: none;
+  }
+}
+
+@keyframes sheetUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .global-player-bar.tools-open,
+  .settings-backdrop .settings-modal-card {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .mobile-tab-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--bg-card);
+  }
+}
