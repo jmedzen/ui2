@@ -11,6 +11,8 @@ import ListErrorState from './ListErrorState';
 import type { AutoRetryState } from '@/lib/useAutoRetry';
 
 interface AudioTabProps {
+  /** The course title; episode names drop it where they repeat it. */
+  courseTitle?: string;
   tracks: AudioTrackInfo[];
   /** Tracks remaining after the volume filter and the search box. */
   filteredTracks: AudioTrackInfo[];
@@ -91,8 +93,10 @@ export default function AudioTab({
   onClearFilters,
   hasMore,
   onLoadMore,
-  loadMoreRef
+  loadMoreRef,
+  courseTitle
 }: AudioTabProps) {
+  const jumpRowVisible = useRowOnScreen(jumpTarget ? `episode-${jumpTarget.index}` : null, visibleTracks.length);
   return (
     <div className="audio-tab-content">
       <div className="track-list-toolbar">
@@ -148,7 +152,13 @@ export default function AudioTab({
         {/* 969 episodes load 100 at a time, so the one playing (or the one to
             continue) is often far below the first batch. */}
         {jumpTarget && onJump && (
-          <button type="button" className="episode-jump-btn" onClick={onJump}>
+          <button
+            type="button"
+            className={`episode-jump-btn ${jumpRowVisible ? 'target-visible' : ''}`}
+            onClick={onJump}
+            aria-hidden={jumpRowVisible || undefined}
+            tabIndex={jumpRowVisible ? -1 : undefined}
+          >
             <Icon name="chevron-down" size={1} /> {jumpTarget.label}（第 {jumpTarget.index + 1} 集）
           </button>
         )}
@@ -199,7 +209,7 @@ export default function AudioTab({
                   {track.volume && (
                     <span className="track-volume-pill">{track.volume}</span>
                   )}
-                  <span className="episode-name" title={track.filename}>{cleanEpisodeName(track.filename)}</span>
+                  <span className="episode-name" title={track.filename}>{cleanEpisodeName(track.filename, courseTitle)}</span>
                   {offlineSet && offlineSet.size > 0 && isSavedOffline(track.proxyUrl, offlineSet) && (
                     <span className="episode-offline" title="已存在這台裝置，沒有網路也能聽">
                       可離線
@@ -278,4 +288,27 @@ export default function AudioTab({
       )}
     </div>
   );
+}
+
+/**
+ * v3.0.7: whether the episode row the 「跳到」 button points at is on screen
+ * (between the sticky top bars and the bottom player). While it is, the
+ * button has nothing to do and steps aside. `listSize` re-checks once more
+ * rows are rendered.
+ */
+function useRowOnScreen(rowId: string | null, listSize: number): boolean {
+  // Tagged with the row it describes, so a new target starts as off screen.
+  const [state, setState] = React.useState<{ id: string | null; on: boolean }>({ id: null, on: false });
+  React.useEffect(() => {
+    if (!rowId || typeof IntersectionObserver === 'undefined') return;
+    const row = document.getElementById(rowId);
+    if (!row) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setState({ id: rowId, on: entry.isIntersecting }),
+      { rootMargin: '-140px 0px -160px 0px', threshold: 0.6 }
+    );
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [rowId, listSize]);
+  return rowId !== null && state.id === rowId && state.on;
 }

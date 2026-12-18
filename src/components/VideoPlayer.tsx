@@ -2,7 +2,7 @@
 
 import React, { useRef, useState, useEffect, useMemo } from 'react';
 import Icon from './Icon';
-import { cleanEpisodeName } from '../lib/episodeName';
+import { episodeTitle } from '../lib/episodeName';
 import { RATE_PRESETS, formatRate } from '@/lib/playbackStore';
 import { useAudio } from '@/context/AudioContext';
 import { getOptimalMediaRoute, fetchCacheStatus, triggerBackgroundServerCache, watchServerCache } from '@/lib/speedTester';
@@ -248,10 +248,10 @@ export default function VideoPlayer({
       <div className="video-header-bar">
         <div className="video-title-info">
           <h4 className="video-name" title={currentTrack.filename}>
-            {cleanEpisodeName(currentTrack.displayName || currentTrack.filename)}
+            {episodeTitle(currentTrackIndex, currentTrack.displayName || currentTrack.filename, courseTitle)}
           </h4>
           <span className="video-sub-info">
-            {courseTitle} • 第 {currentTrackIndex + 1} / {tracks.length} 集
+            {courseTitle} • 共 {tracks.length} 集
           </span>
         </div>
       </div>
@@ -305,20 +305,25 @@ export default function VideoPlayer({
           the first screen of a phone (they used to push it below the fold).
           Same speeds and wording as the audio player. */}
       <div className="video-header-actions">
-        <div className="speed-buttons" role="group" aria-label="影片播放速度">
-          {VIDEO_RATES.map((rate) => (
-            <button
-              key={rate}
-              type="button"
-              onClick={() => setPlaybackRate(rate)}
-              className={`speed-btn ${playbackRate === rate ? 'active' : ''}`}
-              aria-pressed={playbackRate === rate}
-              aria-label={`播放速度 ${formatRate(rate)} 倍`}
-            >
-              {formatRate(rate)}
-            </button>
-          ))}
-        </div>
+        {/* v3.0.7: one compact menu instead of a row of seven chips. */}
+        <label className="video-speed-select">
+          <Icon name="bolt" size={1} />
+          <span>速度</span>
+          <select
+            value={String(playbackRate)}
+            onChange={(e) => setPlaybackRate(Number(e.target.value))}
+            aria-label="影片播放速度"
+          >
+            {!VIDEO_RATES.includes(playbackRate) && (
+              <option value={String(playbackRate)}>{formatRate(playbackRate)}×</option>
+            )}
+            {VIDEO_RATES.map((rate) => (
+              <option key={rate} value={String(rate)}>
+                {formatRate(rate)}×
+              </option>
+            ))}
+          </select>
+        </label>
         <a
           href={currentTrack.proxyUrl}
           download={currentTrack.filename}
@@ -356,7 +361,7 @@ export default function VideoPlayer({
               >
                 {tracks.map((t, idx) => (
                   <option key={idx} value={idx}>
-                    第 {idx + 1} 集 / 共 {tracks.length} 集 - {cleanEpisodeName(t.displayName || t.filename)}
+                    {episodeTitle(idx, t.displayName || t.filename, courseTitle)}
                   </option>
                 ))}
               </select>

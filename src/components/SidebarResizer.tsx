@@ -45,6 +45,13 @@ export default function SidebarResizer({ width, onChange, getSidebar }: SidebarR
     };
   }, [dragging]);
 
+  /** The width on screen: the stored one, or the automatic one when none is stored (0). */
+  const currentWidth = () => {
+    if (width > 0) return width;
+    const sidebar = getSidebar();
+    return sidebar ? Math.round(sidebar.getBoundingClientRect().width) : DEFAULT_SIDEBAR_WIDTH;
+  };
+
   const widthAt = (clientX: number) => {
     const sidebar = getSidebar();
     const left = sidebar ? sidebar.getBoundingClientRect().left : 0;
@@ -55,7 +62,7 @@ export default function SidebarResizer({ width, onChange, getSidebar }: SidebarR
     if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    pendingRef.current = width;
+    pendingRef.current = currentWidth();
     setDragging(true);
   };
 
@@ -84,7 +91,7 @@ export default function SidebarResizer({ width, onChange, getSidebar }: SidebarR
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const next = sidebarWidthForKey(e.key, e.shiftKey, width, window.innerWidth);
+    const next = sidebarWidthForKey(e.key, e.shiftKey, currentWidth(), window.innerWidth);
     if (next === null) return;
     e.preventDefault();
     onChange(next);
@@ -99,7 +106,7 @@ export default function SidebarResizer({ width, onChange, getSidebar }: SidebarR
       aria-controls="course-drawer"
       aria-valuemin={MIN_SIDEBAR_WIDTH}
       aria-valuemax={MAX_SIDEBAR_WIDTH}
-      aria-valuenow={width}
+      aria-valuenow={width > 0 ? width : undefined}
       title="拖曳調整目錄寬度（雙擊還原）"
       tabIndex={0}
       onPointerDown={handlePointerDown}

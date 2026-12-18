@@ -304,7 +304,7 @@ test('Daily picks are wired into the home page', async (t) => {
     const search = home.indexOf('className="home-search"');
     const updates = home.indexOf('<RecentUpdates');
     const divisions = home.indexOf('經論分類與核心講記');
-    const daily = home.indexOf('今日隨機推薦');
+    const daily = home.indexOf('今日推薦');
     assert.ok(search > 0 && updates > 0 && divisions > 0 && daily > 0, 'all sections must exist');
     assert.ok(search < updates && updates < divisions && divisions < daily, 'sections in reading order');
     // The 核心經典講記推薦 cards repeated the category chips and were removed.

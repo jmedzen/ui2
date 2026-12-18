@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
       { source: '/course/:id/ep/:ep', destination: '/' },
       // Directory pages (主分類 / 子分類 / 主題), drawn from the catalog in the
       // browser like a course page.
+      { source: '/dir', destination: '/' },
       { source: '/dir/:main', destination: '/' },
       { source: '/dir/:main/:sub', destination: '/' },
       { source: '/dir/:main/:sub/:topic', destination: '/' }

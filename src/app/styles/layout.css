@@ -69,7 +69,8 @@
    capped at 60% of the window so the content pane stays usable. The mobile
    drawer rules override all three. */
 .sidebar-wrapper {
-  width: min(var(--sidebar-width, 380px), 60vw);
+  /* No stored width: 26% of the window, between 260 and 380 px (v3.0.7). */
+  width: min(var(--sidebar-width, clamp(260px, 26vw, 380px)), 60vw);
   min-width: 260px;
   max-width: 640px;
   flex-shrink: 0;

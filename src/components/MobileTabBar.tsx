@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Icon from './Icon';
 
 interface MobileTabBarProps {
@@ -50,8 +50,10 @@ export default function MobileTabBar({
     </button>
   );
 
+  const collapsed = useCollapseOnScroll(isDrawerOpen);
+
   return (
-    <nav className="mobile-tab-bar" aria-label="主要導覽">
+    <nav className={`mobile-tab-bar ${collapsed ? 'collapsed' : ''}`} aria-label="主要導覽">
       {item('home', 'home', '首頁', onHome, current === 'home')}
       {item('drawer', 'menu', '目錄', onDrawer, current === 'drawer', {
         'aria-expanded': isDrawerOpen,
@@ -61,4 +63,51 @@ export default function MobileTabBar({
       {item('settings', 'settings', '設定', onSettings, current === 'settings')}
     </nav>
   );
+}
+
+/**
+ * v3.0.7: while the reader scrolls down a page, the tab bar slides away and
+ * the mini player drops into its place, giving the content back about 56 pt;
+ * any upward scroll, the top of the page or the end of the page brings it
+ * back (the same rule Safari uses for its own toolbar). The class also goes
+ * on <html> so the mini player's CSS can follow. Only phone CSS reacts to it.
+ */
+function useCollapseOnScroll(disabled: boolean): boolean {
+  const [collapsed, setCollapsed] = useState(false);
+
+  const shown = collapsed && !disabled;
+
+  useEffect(() => {
+    if (disabled) return;
+    let lastY = window.scrollY;
+    let travel = 0;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const dy = y - lastY;
+      lastY = y;
+      // Opposite direction: start counting again.
+      travel = Math.sign(dy) === Math.sign(travel) ? travel + dy : dy;
+      const nearTop = y < 80;
+      const nearEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 40;
+      if (nearTop || nearEnd || travel < -12) setCollapsed(false);
+      else if (travel > 24) setCollapsed(true);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [disabled]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('tabbar-collapsed', shown);
+    return () => document.documentElement.classList.remove('tabbar-collapsed');
+  }, [shown]);
+
+  return shown;
 }

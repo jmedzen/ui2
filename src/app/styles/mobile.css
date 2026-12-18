@@ -468,20 +468,12 @@
     gap: 8px;
   }
 
+  /* v3.0.7: no hidden sideways scrolling. Row one holds the page controls
+   * and a 縮放 button; zoom, fit, rotate and 夜讀 open as a second row. */
   .pdf-canvas-toolbar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    justify-content: flex-start;
+    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 6px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-    padding-right: 24px;
-  }
-
-  .pdf-canvas-toolbar::-webkit-scrollbar {
-    display: none;
   }
 
   .pdf-canvas-toolbar .pdf-tool-group {
@@ -490,6 +482,46 @@
 
   .pdf-canvas-toolbar .pdf-tool-label {
     display: none;
+  }
+
+  .pdf-canvas-toolbar .pdf-tool-pages {
+    order: 1;
+  }
+
+  .pdf-canvas-toolbar .pdf-tool-more {
+    order: 2;
+    display: inline-flex;
+    gap: 4px;
+    padding: 0 12px;
+  }
+
+  .pdf-canvas-toolbar .pdf-tool-zoom,
+  .pdf-canvas-toolbar .pdf-tool-fit,
+  .pdf-canvas-toolbar .pdf-tool-extra {
+    display: none;
+    order: 3;
+  }
+
+  .pdf-canvas-toolbar.more-open .pdf-tool-zoom,
+  .pdf-canvas-toolbar.more-open .pdf-tool-fit,
+  .pdf-canvas-toolbar.more-open .pdf-tool-extra {
+    display: flex;
+  }
+
+  .pdf-canvas-toolbar.more-open .pdf-tool-zoom {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .pdf-canvas-toolbar.more-open .pdf-tool-zoom .pdf-zoom-select {
+    flex: 1;
+    max-width: 12em;
+  }
+
+  .pdf-canvas-toolbar.more-open .pdf-tool-fit,
+  .pdf-canvas-toolbar.more-open .pdf-tool-extra {
+    flex: 1;
+    justify-content: center;
   }
 
   /* ── M5: settings as a bottom sheet ─────────────────────────────────

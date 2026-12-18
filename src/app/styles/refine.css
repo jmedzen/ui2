@@ -1,0 +1,423 @@
+/**
+ * v3.0.7 UI/UX refinements (2026-12-18 audit, 17 items).
+ *
+ * Loaded last so these rules win over components.css, hig.css and mobile.css.
+ * Everything here is CSS in the browser: no extra Worker request, D1 read or
+ * R2 operation (Cloudflare Free plan).
+ */
+
+/* ── 3. Course facts: chips on wide screens, one quiet line on phones ── */
+.course-meta-line {
+  display: none;
+}
+
+/* ── 9. Downloads are a side action, never the loudest button ────────── */
+.home-action-btn.quiet {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  font-weight: 500;
+}
+
+.home-action-btn.quiet:hover {
+  color: var(--gold-accent);
+  border-color: var(--border-color);
+}
+
+@media (max-width: 960px) {
+  .course-header-card .course-meta-tags,
+  .course-header-card .course-guide .course-level {
+    display: none;
+  }
+
+  .course-meta-line {
+    display: block;
+    margin: 6px 0 0;
+    color: var(--text-secondary);
+    font-size: var(--text-footnote);
+    line-height: 1.5;
+  }
+
+  /* An empty guide paragraph (level moved into the line) takes no room. */
+  .course-header-card .course-guide:not(:has(.course-guide-path, .course-guide-text)) {
+    display: none;
+  }
+
+  .course-header-card .course-progress-card {
+    margin-top: 10px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .course-header-card .course-progress-actions .home-action-btn.quiet {
+    width: auto;
+    margin: 0 auto;
+    padding: 4px 12px;
+    font-size: var(--text-footnote);
+  }
+}
+
+/* ── 4. Phones: the tab bar steps aside while reading down a page ──── */
+@media (max-width: 960px) and (min-height: 501px) {
+  .mobile-tab-bar {
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .mobile-tab-bar.collapsed {
+    transform: translateY(100%);
+  }
+
+  /* The mini player takes the tab bar's place, above the home indicator. */
+  .tabbar-collapsed .global-player-bar:not(.tools-open) {
+    bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@media (max-width: 960px) and (min-height: 501px) and (prefers-reduced-motion: reduce) {
+  .mobile-tab-bar {
+    transition: none;
+  }
+}
+
+/* ── 12. Nothing new: one quiet line, not an empty dashed box ───────── */
+.home-updates-quiet {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: var(--text-footnote);
+}
+
+.home-updates-quiet-title {
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-right: 8px;
+}
+
+.home-updates-quiet .home-updates-scanned {
+  margin-left: 2px;
+}
+
+/* ── 5. Phone home: the hero fits the first screen with room to spare ─ */
+@media (max-width: 960px) {
+  /* The subtitle sets the tone; the full credit to fayun.org stays in the footer. */
+  .home-hero-card .home-hero-intro {
+    display: none;
+  }
+
+  .home-hero-card {
+    padding: 20px 18px;
+  }
+
+  .home-hero-subtitle {
+    line-height: 1.6;
+  }
+
+  .home-hero-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .home-hero-actions .home-action-btn {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* Four counts as four columns: number over label, never wrapping. */
+  .home-hero-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin-top: 16px;
+    padding-top: 12px;
+    text-align: center;
+    font-size: var(--text-caption);
+  }
+
+  .home-hero-stats strong {
+    display: block;
+    margin: 0;
+    font-size: var(--text-body);
+  }
+}
+
+/* Where the tab bar shows, its 目錄 already opens the whole tree. */
+@media (max-width: 960px) and (min-height: 501px) {
+  .home-hero-actions .home-action-btn.mobile-only {
+    display: none;
+  }
+}
+
+/* ── 6. Phone top bar: the page's own title once its heading scrolls away ── */
+.mobile-title-page {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--text-subhead);
+  cursor: pointer;
+  animation: fadeTitleIn 0.2s ease;
+}
+
+@keyframes fadeTitleIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-title-page {
+    animation: none;
+  }
+}
+
+/* ── 7. Video speed: one compact menu beside 下載影片 ─────────────────── */
+.video-speed-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 10px;
+  min-height: 34px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  font-size: var(--text-footnote);
+  white-space: nowrap;
+}
+
+.video-speed-select > span,
+.video-speed-select > svg {
+  flex-shrink: 0;
+}
+
+.video-speed-select select {
+  min-height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.video-speed-select:focus-within {
+  outline: 2px solid var(--gold-accent);
+  outline-offset: 1px;
+}
+
+.video-speed-select select:focus {
+  outline: none;
+}
+
+.video-player-card .video-header-actions {
+  flex-wrap: nowrap;
+}
+
+@media (pointer: coarse) {
+  .video-speed-select,
+  .video-speed-select select {
+    min-height: 44px;
+    font-size: 16px; /* no iOS focus zoom */
+  }
+}
+
+@media (max-width: 960px) {
+  .video-player-card .video-header-actions > * {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+
+/* ── 7. Desktop player: one speed control (value + − / +); presets open
+ *       from the value. The phone's Now Playing sheet keeps its preset row. */
+.speed-stepper.rate-widget {
+  position: relative;
+  overflow: visible;
+}
+
+.speed-stepper.rate-widget > .speed-step-btn:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.speed-stepper.rate-widget > .speed-step-btn:last-of-type {
+  border-radius: 0 4px 4px 0;
+}
+
+.speed-stepper .speed-value {
+  cursor: pointer;
+}
+
+.rate-menu {
+  min-width: 150px;
+  right: 50%;
+  transform: translateX(50%);
+}
+
+.rate-menu .sleep-menu-item.active {
+  color: var(--gold-accent);
+  font-weight: 700;
+}
+
+@media (min-width: 961px) {
+  .global-player-bar .speed-buttons-sm {
+    display: none;
+  }
+}
+
+/* ── 8. A hovered episode no longer looks like the one playing ─────── */
+.episode-item:hover {
+  border-color: var(--border-color);
+  background: var(--bg-hover);
+  transform: none;
+}
+
+.episode-item.playing,
+.episode-item.playing:hover {
+  border-color: var(--gold-accent);
+  background: var(--gold-glow);
+  box-shadow: inset 4px 0 0 var(--gold-accent);
+}
+
+/* Phones: the playing row's button is the same 44 pt square as the others,
+ * so its title wraps like every other row. */
+@media (max-width: 960px) {
+  .now-playing-label {
+    min-width: 44px;
+    min-height: 44px;
+    padding-left: 0;
+    padding-right: 0;
+    justify-content: center;
+  }
+
+  .now-playing-label .episode-btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* ── 8. Desktop player: words beside 循環 and 睡眠 where there is room ── */
+@media (min-width: 1200px) {
+  .global-player-bar:not(.tools-open) .player-extra-controls .player-tool-btn .sheet-label {
+    display: inline;
+    margin-left: 4px;
+    font-size: var(--text-caption);
+    white-space: nowrap;
+  }
+}
+
+/* ── 10. 「跳到正在播放」 only when that episode is off screen ───────────── */
+.episode-jump-btn.target-visible {
+  visibility: hidden;
+}
+
+/* Phones: a floating pill above the mini player instead of a whole row. */
+@media (max-width: 960px) {
+  .episode-jump-btn {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--tabbar-h) + var(--player-space) + 12px);
+    z-index: 970;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    padding: 0 16px;
+    background: var(--bg-card);
+    box-shadow: 0 4px 16px var(--shadow-strong);
+    transition: opacity 0.2s ease, bottom 0.25s ease;
+  }
+
+  .episode-jump-btn.target-visible {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .tabbar-collapsed .episode-jump-btn {
+    bottom: calc(var(--player-space) + env(safe-area-inset-bottom) + 12px);
+  }
+}
+
+/* ── 14–15. 資訊 tab: plain heading; the category path is a pair of links ── */
+.info-card h3 {
+  color: var(--text-primary);
+}
+
+.info-path {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.info-path > svg {
+  color: var(--text-muted);
+}
+
+.info-path-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--gold-accent);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--gold-accent) 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.info-path-link:hover {
+  text-decoration-color: currentColor;
+}
+
+@media (pointer: coarse) {
+  .info-path-link {
+    min-height: 44px;
+  }
+}
+
+/* The 縮放 toggle is a phone control; wide screens show every tool. */
+@media (min-width: 961px) {
+  .pdf-canvas-toolbar .pdf-tool-more {
+    display: none;
+  }
+}
+
+/* ── 13. Narrow desktops (961–1179 px): everything in the player bar fits ── */
+@media (min-width: 961px) and (max-width: 1179px) {
+  .global-player-inner {
+    gap: 12px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .global-player-tools {
+    gap: 8px;
+  }
+
+  /* Mute stays; the slider repeats the system volume. */
+  .global-player-bar .volume-slider-sm {
+    display: none;
+  }
+}
+
+/* A narrow sidebar keeps 設定 on one line. */
+.sidebar-header .settings-open-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.global-player-tools .toggle-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
