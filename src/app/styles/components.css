@@ -1805,6 +1805,30 @@
   gap: 4px;
 }
 
+/* The 縮放 toggle only exists on phones (see mobile.css). */
+.pdf-tool-more {
+  display: none;
+}
+
+/* v3.0.7: in a narrow reading pane (sidebar open on a 1024 px screen), the
+   fit buttons drop their words so the whole toolbar stays on one row. */
+.pdf-canvas-shell {
+  container-type: inline-size;
+}
+
+@container (max-width: 680px) {
+  .pdf-tool-btn.labeled .pdf-tool-label {
+    display: none;
+  }
+  .pdf-canvas-toolbar {
+    gap: 6px 10px;
+  }
+  .pdf-zoom-select {
+    min-width: 0;
+    width: 6.4em;
+  }
+}
+
 .pdf-tool-btn {
   display: inline-flex;
   align-items: center;

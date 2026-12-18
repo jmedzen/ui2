@@ -56,6 +56,21 @@ export function buildDirPath(key: DirKey): string {
 }
 
 /** Reads a directory key back from a pathname, or null for any other page. */
+/**
+ * Stands for a /dir/… address that does not parse (a mistyped or truncated
+ * link). No catalog key is 「-」, so the page says 找不到這個目錄 instead of
+ * quietly showing the home page (v3.0.7).
+ */
+export const MISSING_DIR: DirKey = { main: '-' };
+
+/** parseDirPath, but a malformed /dir/… address gives MISSING_DIR, not null. */
+export function dirFromPathname(pathname: string): DirKey | null {
+  const parsed = parseDirPath(pathname);
+  if (parsed) return parsed;
+  const first = (pathname || '').split(/[?#]/)[0].split('/')[1];
+  return first === DIR_PATH_PREFIX.slice(1) ? MISSING_DIR : null;
+}
+
 export function parseDirPath(pathname: string): DirKey | null {
   const path = (pathname || '').split(/[?#]/)[0].replace(/\/+$/, '');
   const segments = path.split('/').slice(1);

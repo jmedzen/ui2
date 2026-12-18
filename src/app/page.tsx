@@ -12,7 +12,7 @@ import DirectoryView from '@/components/DirectoryView';
 import {
   buildDirectoryListing,
   buildDirPath,
-  parseDirPath,
+  dirFromPathname,
   type DirKey,
   type DirMediaFilter
 } from '@/lib/catalogDirectory';
@@ -44,13 +44,14 @@ import {
 import { buildCoursePath, currentCatalogLocation } from '@/lib/catalogUrl';
 import { createStringStore } from '@/lib/stringStore';
 import SidebarResizer from '@/components/SidebarResizer';
-import { SIDEBAR_WIDTH_KEY, DEFAULT_SIDEBAR_WIDTH, parseSidebarWidth, clampSidebarWidth } from '@/lib/sidebarWidth';
+import { SIDEBAR_WIDTH_KEY, parseSidebarWidth, clampSidebarWidth } from '@/lib/sidebarWidth';
 import { pushRecentCourse } from '@/lib/recentCourses';
 import { useServiceWorker } from '@/lib/useServiceWorker';
 import { useAutoUpdate } from '@/lib/useAutoUpdate';
 import { useOverlayHistory, isOverlayHistoryEntry } from '@/lib/useOverlayHistory';
 import { useScrollLock } from '@/lib/useCompactLayout';
 import MobileTabBar from '@/components/MobileTabBar';
+import { useScrolledPastTitle } from '@/lib/useScrolledPastTitle';
 import { trackDailyVisit, trackEvent } from '@/lib/usageStats';
 import { useAutoSync } from '@/lib/useAutoSync';
 import { parseCatalogNews, sameCatalogNews, type CatalogNews } from '@/lib/recentUpdates';
@@ -132,10 +133,14 @@ const fontSizeStore = createStringStore<number>({
     String(Math.min(MAX_FONT_SIZE_PX, Math.max(MIN_FONT_SIZE_PX, Math.round(value))))
 });
 
-/** Desktop sidebar width chosen by dragging its right edge. */
+/**
+ * Desktop sidebar width chosen by dragging its right edge. 0 means the reader
+ * never chose one: CSS then sizes it to the window (v3.0.7), so a 1024 px
+ * screen is not 37% sidebar.
+ */
 const sidebarWidthStore = createStringStore<number>({
   key: SIDEBAR_WIDTH_KEY,
-  fallback: DEFAULT_SIDEBAR_WIDTH,
+  fallback: 0,
   parse: parseSidebarWidth,
   serialize: (value) => String(clampSidebarWidth(value))
 });
@@ -277,7 +282,7 @@ function MainLayout({
   return (
     <div
       className={`layout-wrapper ${hasExpandedPlayer ? 'player-expanded' : 'player-collapsed'} ${isZenMode ? 'zen-focus-mode' : ''} ${isMobileViewport ? 'is-mobile-screen' : ''}`}
-      style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
+      style={sidebarWidth > 0 ? ({ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties) : undefined}
     >
       {/* Left Sidebar Tree Navigation */}
       {/* On phones the closed drawer sits off screen: `inert` keeps Tab and
@@ -617,7 +622,7 @@ export default function Home() {
       // and returning readers never saw the home page.
       const fromUrl = currentCatalogLocation();
       const targetId = fromUrl.courseId;
-      const dirFromUrl = parseDirPath(window.location.pathname);
+      const dirFromUrl = dirFromPathname(window.location.pathname);
       if (dirFromUrl) {
         // Same external-system case as the course below: a /dir/… link.
         // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -692,7 +697,7 @@ export default function Home() {
 
     const handlePopState = () => {
       const location = currentCatalogLocation();
-      const dir = parseDirPath(window.location.pathname);
+      const dir = dirFromPathname(window.location.pathname);
       setSelectedDir((prev) =>
         dir ? (prev && buildDirPath(prev.key) === buildDirPath(dir) ? prev : { key: dir, filter: 'all' }) : null
       );
@@ -957,6 +962,10 @@ export default function Home() {
     () => (selectedDir ? buildDirectoryListing(courses, selectedDir.key)?.title ?? null : null),
     [courses, selectedDir]
   );
+  /** Phones: the top bar shows the open course's or directory's name once its heading scrolls away. */
+  const pageHeading = selectedCourse?.name ?? dirTitle ?? null;
+  const showHeadingInBar = useScrolledPastTitle(pageHeading);
+
   useEffect(() => {
     if (baseTitleRef.current === null) baseTitleRef.current = document.title;
     const desired = selectedCourse
@@ -1086,21 +1095,32 @@ export default function Home() {
           >
             <Icon name="menu" /> 目錄
           </button>
-          <span
-            className="mobile-title clickable"
-            onClick={handleGoHome}
-            role="button"
-            tabIndex={0}
-            title="點擊回到玅境法軒首頁"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleGoHome();
-              }
-            }}
-          >
-            玅境法軒
-          </span>
+          {showHeadingInBar && pageHeading ? (
+            <button
+              type="button"
+              className="mobile-title mobile-title-page"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              title="回到頁首"
+            >
+              {pageHeading}
+            </button>
+          ) : (
+            <span
+              className="mobile-title clickable"
+              onClick={handleGoHome}
+              role="button"
+              tabIndex={0}
+              title="點擊回到玅境法軒首頁"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleGoHome();
+                }
+              }}
+            >
+              玅境法軒
+            </span>
+          )}
           {isOfflineReady && (
             <span className="offline-ready-badge" title="已啟用離線快取：聽過的講記可在無網路時重聽">
               離線

@@ -80,6 +80,8 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
   };
   const [hoverPos, setHoverPos] = useState<number>(0);
   const [isSleepMenuOpen, setIsSleepMenuOpen] = useState<boolean>(false);
+  /** Desktop: the preset speeds open from the speed value instead of sitting in the bar. */
+  const [isRateMenuOpen, setIsRateMenuOpen] = useState<boolean>(false);
   /**
    * Whether the secondary controls (speed, repeat, sleep, volume, download) are
    * shown on a narrow screen. On a phone they used to be always visible, which
@@ -123,6 +125,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
     if (drag && drag.dy > 80) setIsToolsOpen(false);
   };
   const sleepWidgetRef = useRef<HTMLDivElement | null>(null);
+  const rateWidgetRef = useRef<HTMLDivElement | null>(null);
   /** Result of the last 🔗 press, shown briefly on the button. */
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
@@ -173,6 +176,25 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
       window.removeEventListener('pointerdown', handlePointer);
     };
   }, [isSleepMenuOpen]);
+
+  // The speed menu closes the same way.
+  useEffect(() => {
+    if (!isRateMenuOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsRateMenuOpen(false);
+    };
+    const handlePointer = (e: PointerEvent) => {
+      if (rateWidgetRef.current && !rateWidgetRef.current.contains(e.target as Node)) {
+        setIsRateMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    window.addEventListener('pointerdown', handlePointer);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('pointerdown', handlePointer);
+    };
+  }, [isRateMenuOpen]);
 
   // Escape closes the phone's Now Playing sheet (unless a menu inside is open).
   useEffect(() => {
@@ -249,6 +271,12 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
 
   /** Keyboard for the speed spinbutton (WAI-ARIA spinbutton pattern). */
   const handleRateKeyDown = (e: React.KeyboardEvent<HTMLSpanElement>) => {
+    // Enter / Space open the preset speeds (v3.0.7).
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setIsRateMenuOpen((v) => !v);
+      return;
+    }
     let next: number | null = null;
     if (e.key === 'ArrowUp') next = stepRate(playbackRate, 1);
     else if (e.key === 'ArrowDown') next = stepRate(playbackRate, -1);
@@ -357,7 +385,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
             </div>
             <div className="title-block">
               <h4 className="track-name-text" title={currentTrack.filename}>
-                {episodeTitle(currentTrack.index, currentTrack.filename)}
+                {episodeTitle(currentTrack.index, currentTrack.filename, currentTrack.courseTitle)}
               </h4>
               {onOpenPlayingCourse ? (
                 <button
@@ -545,7 +573,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                   ↑/↓ (Page Up/Down for 0.25, Home/End for the range ends). The
                   buttons used to be stacked ▲▼ arrows 21×11 px, below Apple's
                   20 pt desktop minimum; they are now full-size controls. */}
-              <div className="speed-stepper">
+              <div className="speed-stepper rate-widget" ref={rateWidgetRef}>
                 <button
                   type="button"
                   className="speed-step-btn"
@@ -566,11 +594,32 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                   aria-valuemax={RATE_MAX}
                   aria-valuenow={playbackRate}
                   aria-valuetext={`${formatRate(playbackRate)} 倍`}
-                  title="播放速度（↑↓ 微調 0.05）"
+                  title="播放速度：點一下選常用速度，↑↓ 微調 0.05"
                   onKeyDown={handleRateKeyDown}
+                  onClick={() => setIsRateMenuOpen((v) => !v)}
                 >
                   {formatRate(playbackRate)}×
                 </span>
+                {isRateMenuOpen && (
+                  <div className="sleep-timer-menu rate-menu" role="menu" aria-label="常用播放速度">
+                    <div className="sleep-menu-title">播放速度</div>
+                    {RATE_PRESETS.map((rate) => (
+                      <button
+                        key={rate}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={playbackRate === rate}
+                        className={`sleep-menu-item ${playbackRate === rate ? 'active' : ''}`}
+                        onClick={() => {
+                          setRate(rate);
+                          setIsRateMenuOpen(false);
+                        }}
+                      >
+                        {formatRate(rate)}×{rate === 1 ? '（正常）' : ''}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <button
                   type="button"
                   className="speed-step-btn"

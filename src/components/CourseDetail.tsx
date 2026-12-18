@@ -885,6 +885,7 @@ export default function CourseDetail({
   /** The episode list, shown alone or beside the handout. */
   const audioTabElement = (
     <AudioTab
+      courseTitle={course.name}
       playCounts={playCounts}
       offlineSet={offlineSet}
       tracks={audioTracks}
@@ -942,7 +943,7 @@ export default function CourseDetail({
   return (
     <div className="course-detail-pane">
       {/* Course Top Title & Information Card */}
-      <div className="shadow-card">
+      <div className="shadow-card course-header-card">
         <div className="course-header-top-row">
           <div className="breadcrumb">
             <span
@@ -1023,6 +1024,21 @@ export default function CourseDetail({
             <span className="meta-tag pdf-badge">{course.pdfs.length} 份講義</span>
           )}
         </div>
+
+        {/* v3.0.7: phones show the same facts as one quiet line instead of
+            two rows of chips, so the tabs and the episode list come up sooner. */}
+        <p className="course-meta-line">
+          {[
+            `建議程度：${guide.level}`,
+            course.location || '法雲寺',
+            course.time || '典藏',
+            `${audioTracks.length || course.total_episodes || 0} 集`,
+            hasVideo ? '有影音' : '',
+            course.pdfs && course.pdfs.length > 0 ? `${course.pdfs.length} 份講義` : ''
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
 
         {series && (
           <nav className="course-series-nav" aria-label="系列課程">
@@ -1138,10 +1154,12 @@ export default function CourseDetail({
                 <span className="course-offline-status"><Icon name="check" size={1} /> 接下來 {upcomingTracks.length} 集已可離線收聽</span>
               ) : (
                 upcomingTracks.length > 0 &&
-                canSaveOffline && (
+                canSaveOffline &&
+                // Not before the reader has started: 「從第 1 集開始」 is the one step that matters then.
+                (!courseSummary.untouched || nowPlaying) && (
                   <button
                     type="button"
-                    className="home-action-btn secondary"
+                    className="home-action-btn quiet"
                     onClick={() => void handleSaveOffline()}
                     title="存到這台裝置，沒有網路（例如通勤、山上）也能聽"
                   >
@@ -1387,7 +1405,7 @@ export default function CourseDetail({
           {activeTab === 'info' && (
             <div className="info-tab-content">
               <div className="info-card">
-                <h3>{course.name} 典藏詳細資料</h3>
+                <h3>課程資料</h3>
                 <div className="info-grid">
                   <div className="info-item">
                     <span className="info-label">主講法師</span>
@@ -1407,7 +1425,32 @@ export default function CourseDetail({
                   </div>
                   <div className="info-item">
                     <span className="info-label">分類目錄</span>
-                    <span className="info-value">{course.main_menu_title} ➔ {course.sub_menu_title}</span>
+                    {/* v3.0.7: each level opens its directory page; no emoji arrow. */}
+                    <span className="info-value info-path">
+                      {onOpenDirectory ? (
+                        <button
+                          type="button"
+                          className="info-path-link"
+                          onClick={() => onOpenDirectory({ main: course.main_menu }, 'all')}
+                        >
+                          {course.main_menu_title}
+                        </button>
+                      ) : (
+                        course.main_menu_title
+                      )}
+                      <Icon name="chevron-right" size={1} />
+                      {onOpenDirectory ? (
+                        <button
+                          type="button"
+                          className="info-path-link"
+                          onClick={() => onOpenDirectory({ main: course.main_menu, sub: course.sub_menu }, 'all')}
+                        >
+                          {course.sub_menu_title}
+                        </button>
+                      ) : (
+                        course.sub_menu_title
+                      )}
+                    </span>
                   </div>
                 </div>
 

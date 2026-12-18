@@ -6,6 +6,8 @@ import path from 'node:path';
 import {
   buildDirPath,
   parseDirPath,
+  dirFromPathname,
+  MISSING_DIR,
   buildDirectoryListing,
   courseMatchesMedia
 } from '../src/lib/catalogDirectory';
@@ -92,4 +94,13 @@ test('Directory pages', async (t) => {
       assert.ok(config.includes(src), src);
     }
   });
+});
+
+test('v3.0.7: a malformed /dir address shows 找不到, other paths stay null', () => {
+  assert.deepStrictEqual(dirFromPathname('/dir/%E4%BD%9B%E6%B3%95'), MISSING_DIR);
+  assert.deepStrictEqual(dirFromPathname('/dir'), MISSING_DIR);
+  assert.strictEqual(dirFromPathname('/course/31'), null);
+  assert.strictEqual(dirFromPathname('/'), null);
+  assert.deepStrictEqual(dirFromPathname('/dir/abc'), { main: 'abc' });
+  assert.strictEqual(buildDirectoryListing([], MISSING_DIR), null);
 });

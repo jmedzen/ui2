@@ -145,7 +145,7 @@ function PdfPage({
 }
 
 /** Small line icons for the toolbar (emoji render unevenly across systems). */
-function Icon({ name }: { name: 'prev' | 'next' | 'minus' | 'plus' | 'fitWidth' | 'fitPage' | 'rotate' | 'moon' }) {
+function Icon({ name }: { name: 'prev' | 'next' | 'minus' | 'plus' | 'fitWidth' | 'fitPage' | 'rotate' | 'moon' | 'zoom' | 'close' }) {
   const paths: Record<typeof name, React.ReactNode> = {
     prev: <path d="M14.5 6 8.5 12l6 6" />,
     next: <path d="m9.5 6 6 6-6 6" />,
@@ -169,7 +169,14 @@ function Icon({ name }: { name: 'prev' | 'next' | 'minus' | 'plus' | 'fitWidth' 
         <path d="M20 4v7h-7" />
       </>
     ),
-    moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+    moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />,
+    zoom: (
+      <>
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="m20 20-4.4-4.4M8.5 11h5M11 8.5v5" />
+      </>
+    ),
+    close: <path d="M6 6l12 12M18 6 6 18" />
   };
   return (
     <svg
@@ -222,6 +229,8 @@ export default function PdfCanvasViewer({ url, title }: PdfCanvasViewerProps) {
   const [page, setPage] = useState<number>(() => readPdfPage(url));
   /** Text in the page box while the reader is typing; null shows the current page. */
   const [pageDraft, setPageDraft] = useState<string | null>(null);
+  /** Phones: zoom, fit, rotate and 夜讀 sit in a second row opened on demand. */
+  const [moreTools, setMoreTools] = useState(false);
   /** Page to bring into view once the pages are laid out (restore, 整頁, or rotate). */
   const scrollTargetRef = useRef<number | null>(page > 1 ? page : null);
   const anchorRef = useRef<ZoomAnchor | null>(null);
@@ -528,7 +537,7 @@ export default function PdfCanvasViewer({ url, title }: PdfCanvasViewerProps) {
   return (
     <div className="pdf-canvas-shell" onKeyDown={onKeyDown}>
       {doc && (
-        <div className="pdf-canvas-toolbar" role="toolbar" aria-label="講義閱讀工具">
+        <div className={`pdf-canvas-toolbar ${moreTools ? 'more-open' : ''}`} role="toolbar" aria-label="講義閱讀工具">
           <div className="pdf-tool-group pdf-tool-pages" aria-label="頁碼">
             <button
               type="button"
@@ -580,6 +589,18 @@ export default function PdfCanvasViewer({ url, title }: PdfCanvasViewerProps) {
               <Icon name="next" />
             </button>
           </div>
+
+          {/* Phones: one row of page controls; the rest opens as a second row. */}
+          <button
+            type="button"
+            className={`pdf-tool-btn pdf-tool-more labeled ${moreTools ? 'active' : ''}`}
+            onClick={() => setMoreTools((v) => !v)}
+            aria-expanded={moreTools}
+            aria-label={moreTools ? '收起縮放與版面工具' : '顯示縮放與版面工具'}
+          >
+            <Icon name={moreTools ? 'close' : 'zoom'} />
+            <span className="pdf-tool-more-label">{moreTools ? '收起' : '縮放'}</span>
+          </button>
 
           <div className="pdf-tool-group pdf-tool-zoom" aria-label="縮放">
             <button

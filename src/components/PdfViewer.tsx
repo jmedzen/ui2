@@ -168,7 +168,7 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
           >
             {pdfs.map((pdf, i) => (
               <option key={i} value={i}>
-                {pdf.filename ? cleanEpisodeName(pdf.filename) : `講義筆記 ${pdf.num || i + 1}`}
+                {pdf.filename ? cleanEpisodeName(pdf.filename, courseTitle) : `講義筆記 ${pdf.num || i + 1}`}
               </option>
             ))}
           </select>
@@ -219,7 +219,7 @@ export default function PdfViewer({ pdfs, courseTitle, followIndex = null, follo
           <a
             href={proxyUrl}
             download={activePdf.filename}
-            className="pdf-btn-primary"
+            className="pdf-btn-secondary"
             title="下載 PDF"
             aria-label="下載講義"
           >

@@ -295,6 +295,7 @@ export default function TreeNav({
                       {[
                         node.course.time,
                         node.course.location,
+                        node.course.sub_menu_title,
                         node.course.total_episodes ? `${node.course.total_episodes} 集` : '',
                         hasVideo ? '影音' : '',
                         node.course.pdfs && node.course.pdfs.length > 0 ? '講義' : ''
@@ -603,7 +604,12 @@ export default function TreeNav({
 
       <nav className="tree-container">
         {treeData.length > 0 ? (
-          <ul className="tree-root-list">{renderTreeNodes(treeData)}</ul>
+          // v3.0.7: search results as one flat list (the branch goes in each
+          // row's second line); three levels of indent took a quarter of a
+          // phone's width and wrapped every year/place line.
+          <ul className={`tree-root-list ${searching ? 'search-results-flat' : ''}`}>
+            {searching ? renderTreeNodes(flattenLeaves(treeData)) : renderTreeNodes(treeData)}
+          </ul>
         ) : (
           <div className="no-search-results">
             {searchQuery.trim()
@@ -625,4 +631,17 @@ export default function TreeNav({
       </footer>
     </aside>
   );
+}
+
+/** Every course row under `nodes`, in tree order, without the branches. */
+function flattenLeaves(nodes: TreeNode[]): TreeNode[] {
+  const out: TreeNode[] = [];
+  const walk = (list: TreeNode[]) => {
+    for (const n of list) {
+      if (n.type === 'course') out.push(n);
+      else if (n.children) walk(n.children);
+    }
+  };
+  walk(nodes);
+  return out;
 }

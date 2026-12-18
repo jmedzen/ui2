@@ -41,7 +41,8 @@ test('the resize handle is desktop-only and grows on hover', () => {
   const page = fs.readFileSync('src/app/page.tsx', 'utf-8');
   assert.match(page, /!isMobileViewport && !isZenMode && \(\s*<SidebarResizer/);
   const css = fs.readFileSync('src/app/styles/layout.css', 'utf-8');
-  assert.match(css, /width: min\(var\(--sidebar-width, 380px\), 60vw\)/);
+  // v3.0.7: with no stored width the sidebar follows the window (26%, 260–380 px).
+  assert.match(css, /width: min\(var\(--sidebar-width, clamp\(260px, 26vw, 380px\)\), 60vw\)/);
   assert.match(css, /\.sidebar-resizer:hover \.sidebar-resizer-line[\s\S]*?width: 6px/);
   assert.match(css, /\.app-root\.is-mobile-screen \.sidebar-resizer/);
 });

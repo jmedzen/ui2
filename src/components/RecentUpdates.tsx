@@ -38,6 +38,18 @@ export default function RecentUpdates({ news, courses, onSelectCourse }: RecentU
   );
   const shown = expanded ? rows : rows.slice(0, INITIAL_SHOWN);
 
+  // v3.0.7: with nothing new, one quiet line instead of a whole empty box
+  // high on the home page.
+  if (rows.length === 0) {
+    return (
+      <p className="home-updates-quiet" role="note">
+        <span className="home-updates-quiet-title">最近更新</span>
+        目前沒有新上架的影音
+        {news.scannedAt && <span className="home-updates-scanned">（最近刷新：{scanLabel(news.scannedAt)}）</span>}
+      </p>
+    );
+  }
+
   return (
     <section className="home-updates-section" aria-labelledby="home-updates-title">
       <div className="section-header section-header-row">
@@ -47,33 +59,29 @@ export default function RecentUpdates({ news, courses, onSelectCourse }: RecentU
         {news.scannedAt && <span className="home-updates-scanned">最近刷新：{scanLabel(news.scannedAt)}</span>}
       </div>
 
-      {rows.length === 0 ? (
-        <p className="home-updates-empty">目前沒有新上架的影音。下次比對發現新內容時，會附上日期與內容摘要列在這裡。</p>
-      ) : (
-        <ol className="home-updates-list">
-          {shown.map(({ update, course, summary }) => (
-            <li key={`${update.course_id}-${update.kind}-${update.at}`} className="home-update-item">
-              <time className="home-update-date" dateTime={updateDate(update.at)}>
-                {updateDate(update.at)}
-              </time>
-              <div className="home-update-body">
-                <div className="home-update-head">
-                  <span className={`home-update-kind kind-${update.kind}`}>{KIND_LABEL[update.kind]}</span>
-                  {course ? (
-                    <button type="button" className="home-update-name" onClick={() => onSelectCourse(course)}>
-                      {update.name}
-                    </button>
-                  ) : (
-                    <span className="home-update-name">{update.name}</span>
-                  )}
-                </div>
-                <p className="home-update-meta">{[update.category, update.topic].filter(Boolean).join(' · ')}</p>
-                {summary && <p className="home-update-summary">{summary}</p>}
+      <ol className="home-updates-list">
+        {shown.map(({ update, course, summary }) => (
+          <li key={`${update.course_id}-${update.kind}-${update.at}`} className="home-update-item">
+            <time className="home-update-date" dateTime={updateDate(update.at)}>
+              {updateDate(update.at)}
+            </time>
+            <div className="home-update-body">
+              <div className="home-update-head">
+                <span className={`home-update-kind kind-${update.kind}`}>{KIND_LABEL[update.kind]}</span>
+                {course ? (
+                  <button type="button" className="home-update-name" onClick={() => onSelectCourse(course)}>
+                    {update.name}
+                  </button>
+                ) : (
+                  <span className="home-update-name">{update.name}</span>
+                )}
               </div>
-            </li>
-          ))}
-        </ol>
-      )}
+              <p className="home-update-meta">{[update.category, update.topic].filter(Boolean).join(' · ')}</p>
+              {summary && <p className="home-update-summary">{summary}</p>}
+            </div>
+          </li>
+        ))}
+      </ol>
 
       {rows.length > INITIAL_SHOWN && (
         <button type="button" className="home-action-btn secondary home-updates-more" onClick={() => setExpanded((v) => !v)}>

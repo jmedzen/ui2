@@ -296,7 +296,7 @@ export default function HomePortal({
             <span className="resume-card-eyebrow">繼續上次的研讀</span>
             <h2 className="resume-card-course" title={resumeCourse.name}>{resumeCourse.name}</h2>
             <p className="resume-card-episode">
-              {cleanEpisodeName(recentProgress.filename)}
+              {cleanEpisodeName(recentProgress.filename, resumeCourse.name)}
               <span className="resume-card-time">
                 {recentProgress.finished
                   ? ' · ✓ 已聽完，接著聽下一集'
@@ -598,9 +598,9 @@ export default function HomePortal({
       {hasCatalog && dailyPicks.length > 0 && (
         <section className="home-daily-section">
           <div className="section-header">
-            <h2 className="section-title">今日隨機推薦</h2>
+            <h2 className="section-title">今日推薦</h2>
             <span className="section-subtitle">
-              每日更新一次的三部講記 · 為您與今日的因緣挑選
+              每天換三部講記，今天之內都相同
             </span>
           </div>
 
