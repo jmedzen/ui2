@@ -71,6 +71,7 @@ export interface WorkersEnv {
   /** Cross-device sync limits (audit S1); see syncCode.ts. */
   SYNC_MAX_VAULTS?: string;
   SYNC_MAX_NEW_PER_DAY?: string;
+  SYNC_MAX_NEW_PER_IP?: string;
   /** Daily scan + repair schedule (stage 5); see dailySchedule.ts. */
   DAILY_MAINTENANCE?: string;
   DAILY_MAINTENANCE_TIME?: string;

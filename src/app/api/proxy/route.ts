@@ -478,12 +478,15 @@ export async function GET(request: NextRequest) {
     const startingNewDownload = r2
       ? true
       : diskCache && !isCached(cacheFilePath) && !isDownloadInFlight(cacheFilePath);
+    // R2 fills are queued further down, once the upstream has answered with
+    // media: a made-up path must not reach the queue (audit 2026-12-18, N2).
+    let queueFillAfterUpstream = false;
     if (startingNewDownload) {
       if (!checkCacheMissDownloadLimit(request)) {
         // Playback still proceeds; only the background caching is skipped.
         console.warn('[Proxy] Cache-miss download budget exhausted; serving without caching.');
       } else if (r2) {
-        queueR2Fill(r2, r2Key, targetUrl);
+        queueFillAfterUpstream = true;
       } else {
         void cacheRemoteMedia(targetUrl, cacheFilePath);
       }
@@ -527,6 +530,7 @@ export async function GET(request: NextRequest) {
     if (isActiveDocumentType(rawContentType)) {
       return new NextResponse('Remote asset not found (Returned active document)', { status: 404 });
     }
+    if (queueFillAfterUpstream && r2) queueR2Fill(r2, r2Key, targetUrl);
 
     const resHeaders = new Headers();
     const effectiveType = rawContentType || contentType;

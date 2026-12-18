@@ -191,6 +191,19 @@ test('proxy validation matches the route, and unknown actions fall back to OpenN
   });
 });
 
+test('N2: a miss is queued only after the upstream answered with media', async () => {
+  const missing = (url: string) =>
+    url.includes('missing') ? new Response('nope', { status: 404 }) : new Response('<html>', { headers: { 'content-type': 'text/html' } });
+  await withWorkers(missing, async (h) => {
+    const notFound = await h.run(new Request(proxyUrl(`path=${encodeURIComponent('/media/missing-1.mp3')}`)));
+    assert.strictEqual(notFound?.status, 404);
+    const html = await h.run(new Request(proxyUrl(`path=${encodeURIComponent('/media/page.mp3')}`)));
+    assert.strictEqual(html?.status, 404);
+    await Promise.all(h.pending);
+    assert.strictEqual((h.db.prepare('SELECT COUNT(*) AS n FROM media_fill').get() as { n: number }).n, 0);
+  });
+});
+
 test('upstream active documents are refused', async () => {
   await withWorkers(() => new Response('<html>', { headers: { 'content-type': 'text/html' } }), async (h) => {
     const res = await h.run(new Request(proxyUrl(`url=${encodeURIComponent(UPSTREAM)}`)));

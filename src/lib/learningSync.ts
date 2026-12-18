@@ -150,7 +150,7 @@ async function doSync(attempt = 0): Promise<SyncResult> {
     }
     const pushed = await call({ op: 'push', code, data: local, version });
     if (pushed.status === 409 && attempt < 2) return doSync(attempt + 1);
-    if (pushed.status === 429) {
+    if (pushed.status === 429 && pushed.data.code !== 'SYNC_IP_DAILY_LIMIT') {
       // Another device just wrote; the next round picks it up.
       return { ok: true, changedLocal, pushed: false };
     }

@@ -245,14 +245,38 @@ const FILL_RETRY_AFTER_S = 24 * 60 * 60;
 const PERMANENT_SKIPS = new Set(['too-large', 'no-length', 'encoded', 'content-type']);
 
 /**
+ * Most fills waiting at once (audit 2026-12-18, N2). The cron copies one file
+ * a minute, so a longer queue only delays real lectures behind junk: anyone
+ * can request a made-up media path, and every such miss used to add a row.
+ * Rows given up on (failures ≥ FILL_MAX_FAILURES) do not count.
+ */
+export const FILL_QUEUE_MAX = 200;
+
+/**
  * Records a cache miss for the cron to fill. One D1 write the first time a
  * file is missed; later misses of a queued or failed file write nothing.
+ * Callers queue only after the upstream answered 200/206 with media, so a
+ * path that does not exist never reaches the queue. When FILL_QUEUE_MAX
+ * fills are already waiting the miss is dropped (the file is still served,
+ * just not cached); the count reads at most that many index entries.
  */
-export async function enqueueFill(cache: WorkersMediaCache, key: string, url: string, now = nowSeconds()): Promise<void> {
+export async function enqueueFill(
+  cache: WorkersMediaCache,
+  key: string,
+  url: string,
+  now = nowSeconds(),
+  maxQueued = FILL_QUEUE_MAX
+): Promise<void> {
   if (!cache.db) return;
+  // SQLite needs the WHERE clause on an INSERT … SELECT that has an upsert.
   await cache.db
-    .prepare('INSERT INTO media_fill (key, url, queued_at) VALUES (?1, ?2, ?3) ON CONFLICT(key) DO NOTHING')
-    .bind(key, url, now)
+    .prepare(
+      `INSERT INTO media_fill (key, url, queued_at)
+       SELECT ?1, ?2, ?3
+       WHERE (SELECT COUNT(*) FROM (SELECT 1 FROM media_fill WHERE failures < ?5 LIMIT ?4)) < ?4
+       ON CONFLICT(key) DO NOTHING`
+    )
+    .bind(key, url, now, maxQueued, FILL_MAX_FAILURES)
     .run();
 }
 
