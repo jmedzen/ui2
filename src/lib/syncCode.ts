@@ -54,6 +54,21 @@ export const MAX_SYNC_BYTES = 384 * 1024;
 export const SYNC_MAX_VAULTS = 300;
 /** Most new vaults per Taipei day (SYNC_MAX_NEW_PER_DAY var). */
 export const SYNC_MAX_NEW_PER_DAY = 40;
+/**
+ * Most new vaults one IP address may create per Taipei day (SYNC_MAX_NEW_PER_IP
+ * var; audit 2026-12-18, N1). Without it one caller could take the whole
+ * day's SYNC_MAX_NEW_PER_DAY and, within about eight days, all SYNC_MAX_VAULTS,
+ * locking every new reader out of sync. A reader sets up one code, so 3 leaves
+ * room for a mistake or a household sharing one connection.
+ */
+export const SYNC_MAX_NEW_PER_IP = 3;
+/**
+ * A vault still at its first version (never written again after it was
+ * created) that no device has used for this long is deleted by the daily
+ * maintenance, so codes created and abandoned do not hold a place for 90 days.
+ * A device that still has the code simply creates it again on its next sync.
+ */
+export const SYNC_UNUSED_NEW_DAYS = 7;
 /** A vault no device has used for this long is deleted by the daily maintenance. */
 export const SYNC_RETENTION_DAYS = 90;
 /** `last_seen` is refreshed at most this often, to keep pulls free of D1 writes. */

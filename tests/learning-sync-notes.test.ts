@@ -143,6 +143,57 @@ test('sync limits: daily creations, total vaults, byte size, 90-day cleanup (aud
   });
 });
 
+test('N1: one IP may create only a few vaults a day; abandoned new vaults go after 7 days', async () => {
+  await withD1(async (db) => {
+    const store = new Map<string, string>();
+    const g = globalThis as { caches?: unknown };
+    const original = g.caches;
+    g.caches = {
+      default: {
+        match: async (k: string) => (store.has(k) ? new Response(store.get(k)) : undefined),
+        put: async (k: string, r: Response) => void store.set(k, await r.text())
+      }
+    };
+    try {
+      const from = (ip: string, body: unknown) =>
+        syncPost(
+          new Request('https://ui2.example/api/sync', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+            body: JSON.stringify(body)
+          })
+        );
+      const data = { fayun_x: '1' };
+      for (let i = 0; i < 3; i += 1) assert.equal((await from('9.9.9.9', { op: 'push', code: generateSyncCode(), data })).status, 200);
+      const refused = await from('9.9.9.9', { op: 'push', code: generateSyncCode(), data });
+      assert.equal(refused.status, 429);
+      assert.equal((await refused.json()).code, 'SYNC_IP_DAILY_LIMIT');
+      assert.equal((await from('9.9.9.10', { op: 'push', code: generateSyncCode(), data })).status, 200, 'another IP');
+      assert.equal((db.prepare('SELECT COUNT(*) AS n FROM sync_vault').get() as { n: number }).n, 4);
+    } finally {
+      g.caches = original;
+    }
+
+    // Cleanup: a vault never written after creation and unused for 7 days goes;
+    // one that was written again, or used recently, stays.
+    db.prepare('DELETE FROM sync_vault').run();
+    const abandoned = generateSyncCode();
+    const used = generateSyncCode();
+    const fresh = generateSyncCode();
+    for (const code of [abandoned, used, fresh]) await syncPost(post({ op: 'push', code, data: { fayun_x: '1' } }));
+    db.prepare('UPDATE sync_vault SET updated_at = 0').run();
+    await syncPost(post({ op: 'push', code: used, data: { fayun_x: '2' }, version: 1 }));
+    const eightDaysAgo = Date.now() - 8 * 86_400_000;
+    db.prepare('UPDATE sync_vault SET last_seen = ?').run(eightDaysAgo);
+    db.prepare('UPDATE sync_vault SET last_seen = ? WHERE version = 1 AND rowid = (SELECT MAX(rowid) FROM sync_vault)').run(Date.now());
+    await pruneSyncVaults(fakeD1(db), 90);
+    const exists = async (code: string) => (await (await syncPost(post({ op: 'pull', code }))).json()).exists;
+    assert.equal(await exists(abandoned), false);
+    assert.equal(await exists(used), true);
+    assert.equal(await exists(fresh), true);
+  });
+});
+
 test('sync route without D1 answers 503', async () => {
   const res = await syncPost(post({ op: 'pull', code: generateSyncCode() }));
   assert.equal(res.status, 503);

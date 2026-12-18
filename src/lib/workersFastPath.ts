@@ -195,12 +195,6 @@ async function proxyGet(
         }
       }
 
-      // Miss: queue the file for the cron to copy into R2 (audit M2), within budget.
-      if (fillBudget.take(clientKey(request), options.now ?? Date.now()).ok) {
-        ctx.waitUntil(enqueueFill(r2, key, targetUrl).catch((error) => console.error('[Proxy] enqueue failed:', error)));
-      } else {
-        console.warn('[Proxy] Cache-miss download budget exhausted; serving without caching.');
-      }
     }
 
     const reqHeaders = upstreamRequestHeaders();
@@ -246,6 +240,18 @@ async function proxyGet(
     if (contentRange) resHeaders.set('Content-Range', contentRange);
     const acceptRanges = response.headers.get('accept-ranges');
     if (acceptRanges) resHeaders.set('Accept-Ranges', acceptRanges);
+
+    // Miss: queue the file for the cron to copy into R2 (audit M2), within
+    // budget. Only now, once the upstream has answered 200/206 with media: a
+    // made-up path used to be queued before anything checked it existed,
+    // which let anyone fill the queue with junk (audit 2026-12-18, N2).
+    if (r2) {
+      if (fillBudget.take(clientKey(request), options.now ?? Date.now()).ok) {
+        ctx.waitUntil(enqueueFill(r2, key, targetUrl).catch((error) => console.error('[Proxy] enqueue failed:', error)));
+      } else {
+        console.warn('[Proxy] Cache-miss download budget exhausted; serving without caching.');
+      }
+    }
 
     return new Response(response.body, { status: response.status, headers: resHeaders });
   } catch (error) {

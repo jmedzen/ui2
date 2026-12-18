@@ -364,6 +364,22 @@ test('M2: a miss is queued once and the cron fills it; a file that cannot be sto
   });
 });
 
+test('N2: the fill queue stops growing at its cap; files given up on do not count', async () => {
+  await asWorkers({}, async (h) => {
+    const cache = cacheFor(h);
+    await enqueueFill(cache, 'media/a.m4a', UPSTREAM, 1000, 2);
+    await enqueueFill(cache, 'media/b.m4a', UPSTREAM, 1000, 2);
+    await enqueueFill(cache, 'media/c.m4a', UPSTREAM, 1000, 2);
+    const keys = () => (h.db.prepare('SELECT key FROM media_fill ORDER BY key').all() as { key: string }[]).map((r) => r.key);
+    assert.deepStrictEqual(keys(), ['media/a.m4a', 'media/b.m4a'], 'full queue: the miss is dropped');
+    h.db.prepare("UPDATE media_fill SET failures = 3 WHERE key = 'media/a.m4a'").run();
+    await enqueueFill(cache, 'media/c.m4a', UPSTREAM, 1000, 2);
+    assert.deepStrictEqual(keys(), ['media/a.m4a', 'media/b.m4a', 'media/c.m4a']);
+    await enqueueFill(cache, 'media/b.m4a', UPSTREAM, 2000, 5);
+    assert.strictEqual(keys().length, 3, 'a queued file is not added twice');
+  });
+});
+
 test('M2: a claim cut off by the platform counts as a failure and is retaken later', async () => {
   await asWorkers({}, async (h) => {
     const cache = cacheFor(h);

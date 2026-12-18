@@ -5,6 +5,7 @@ import { workersDb, workersEnv, type D1Database } from '@/lib/platform';
 import {
   MAX_SYNC_BYTES,
   SYNC_MAX_NEW_PER_DAY,
+  SYNC_MAX_NEW_PER_IP,
   SYNC_MAX_VAULTS,
   SYNC_SEEN_INTERVAL_MS,
   isValidSyncCode,
@@ -73,6 +74,49 @@ async function creationAllowed(db: D1Database, now: number): Promise<'ok' | 'ful
   return 'ok';
 }
 
+interface EdgeCache {
+  match(request: Request | string): Promise<Response | undefined>;
+  put(request: Request | string, response: Response): Promise<void>;
+}
+
+const IP_COUNT_ORIGIN = 'https://sync-new.internal';
+
+/**
+ * Per-IP daily count of created vaults (audit 2026-12-18, N1), kept in the
+ * data centre's Cache API: free, no D1 rows. Not atomic and per data centre,
+ * so a determined caller gets a little past it; the global limits above stay
+ * the hard bound. Requests without CF-Connecting-IP (local dev, tests) or
+ * without a cache are not counted.
+ */
+function ipCounter(request: Request, now: number): { cache: EdgeCache; key: string } | null {
+  const ip = (request.headers.get('cf-connecting-ip') || '').trim();
+  const cache = (globalThis as { caches?: { default?: EdgeCache } }).caches?.default;
+  if (!ip || !cache) return null;
+  return { cache, key: `${IP_COUNT_ORIGIN}/${taipeiDay(now)}/${encodeURIComponent(ip)}` };
+}
+
+async function ipCreations(counter: { cache: EdgeCache; key: string } | null): Promise<number> {
+  if (!counter) return 0;
+  try {
+    const hit = await counter.cache.match(counter.key);
+    return hit ? Number(await hit.text()) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function recordIpCreation(counter: { cache: EdgeCache; key: string } | null, previous: number): Promise<void> {
+  if (!counter) return;
+  try {
+    await counter.cache.put(
+      counter.key,
+      new Response(String(previous + 1), { headers: { 'Cache-Control': 'max-age=172800', 'Content-Type': 'text/plain' } })
+    );
+  } catch {
+    // Best effort: never fail a sync because of the counter.
+  }
+}
+
 /**
  * Cross-device sync of learning records (learning audit item 7).
  *
@@ -104,7 +148,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!isValidSyncCode(code)) return reply(400, { error: '同步碼格式不正確。', code: 'SYNC_BAD_CODE' });
 
   try {
-    return await handle(db, body, await syncCodeId(code));
+    return await handle(db, body, await syncCodeId(code), request);
   } catch (error) {
     // A D1 failure (daily quota, size limit) used to surface as a bare 500.
     console.error('[sync] D1 error:', error);
@@ -115,7 +159,8 @@ export async function POST(request: Request): Promise<NextResponse> {
 async function handle(
   db: D1Database,
   body: { op?: unknown; data?: unknown; version?: unknown },
-  id: string
+  id: string,
+  request: Request
 ): Promise<NextResponse> {
   const now = Date.now();
   const row = await db
@@ -142,6 +187,14 @@ async function handle(
   }
 
   if (!row) {
+    const counter = ipCounter(request, now);
+    const fromThisIp = await ipCreations(counter);
+    if (fromThisIp >= positiveInt(workersEnv()?.SYNC_MAX_NEW_PER_IP, SYNC_MAX_NEW_PER_IP)) {
+      return reply(429, {
+        error: '這個網路今天新開的同步碼已達上限，請明天再試，或輸入已有的同步碼。',
+        code: 'SYNC_IP_DAILY_LIMIT'
+      });
+    }
     const allowed = await creationAllowed(db, now);
     if (allowed !== 'ok') {
       return reply(503, {
@@ -158,6 +211,7 @@ async function handle(
       .bind(id, json, now, now, now)
       .run()) as { meta?: { changes?: number } } | undefined;
     if (!inserted?.meta || inserted.meta.changes !== 0) {
+      await recordIpCreation(counter, fromThisIp);
       await db
         .prepare('INSERT INTO sync_daily (day, created) VALUES (?1, 1) ON CONFLICT(day) DO UPDATE SET created = created + 1')
         .bind(taipeiDay(now))
