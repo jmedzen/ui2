@@ -75,5 +75,6 @@ test('episode search also matches the episode number; the player copies an episo
 
 test('the continue card comes before the hero on the home page', () => {
   const home = read('src/components/HomePortal.tsx');
-  assert.ok(home.indexOf('home-resume-card') < home.indexOf('Hero Welcome Banner'));
+  assert.ok(home.indexOf('home-resume-card') > 0);
+  assert.ok(home.indexOf('home-resume-card') < home.indexOf('home-hero-slim'));
 });

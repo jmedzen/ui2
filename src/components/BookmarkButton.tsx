@@ -96,6 +96,7 @@ export default function BookmarkButton({ className = '' }: { className?: string 
         data-bookmark-button=""
       >
         <Icon name={savedAt !== null ? 'check' : 'bookmark'} />
+        <span className="sheet-label bookmark-label">加書籤</span>
       </button>
       <span className="visually-hidden" role="status" aria-live="polite">
         {savedAt !== null ? `已在 ${formatClock(savedAt)} 加上書籤` : ''}

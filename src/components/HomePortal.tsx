@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useCallback, useDeferredValue, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useDeferredValue, useState, useSyncExternalStore } from 'react';
 import Icon from './Icon';
 import { CourseItem } from '@/types/course';
 import {
@@ -12,8 +12,6 @@ import {
   pickDailyPicks,
   pickDailySaying,
   sayingText,
-  describeCourse,
-  dayLabelFromIndex,
   DAILY_PICK_COUNT
 } from '@/lib/dailyPicks';
 import { useIsHydrated, useDayIndex } from '@/lib/useDailyPicks';
@@ -58,120 +56,23 @@ function formatResumeClock(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+/** 「美國法雲寺・1996・8 講」: where, when and how long, in one line. */
+function pickMeta(course: CourseItem): string {
+  const year = course.time ? String(course.time).replace(/\s*年$/, '') : '';
+  return [course.location, year, course.total_episodes > 0 ? `${course.total_episodes} 講` : '']
+    .filter(Boolean)
+    .join('・');
+}
+
 export default function HomePortal({
   courses,
   onSelectCourse,
-  onOpenMobileMenu,
   onResume,
   favorites = [],
   nextCourseFor,
   onStartCourse,
   catalogNews = EMPTY_NEWS
 }: HomePortalProps) {
-  // Find flagship courses.
-  //
-  // `courses.find(c => name.includes(term))` returned whatever came first in
-  // catalog order, which is not the flagship: 瑜伽師地論 resolved to a 58-episode
-  // excerpt (id 104) although 本地分 has 478 episodes and 503 PDFs, and
-  // 修止觀法門 resolved to a 1-episode audio clip instead of 修習止觀坐禪法要 (47).
-  // Pick the most substantial match instead: an exact title wins, otherwise the
-  // match with the most episodes (PDFs break ties).
-  const pickFlagship = useCallback(
-    (term: string, extra?: (c: CourseItem) => boolean) => {
-      const matches = courses.filter(
-        (c) => (c.name || '').includes(term) && (!extra || extra(c))
-      );
-      if (matches.length === 0) return null;
-      const exact = matches.find((c) => (c.name || '').trim() === term);
-      if (exact) return exact;
-      return [...matches].sort(
-        (a, b) =>
-          (b.total_episodes || 0) - (a.total_episodes || 0) ||
-          (b.pdfs?.length || 0) - (a.pdfs?.length || 0)
-      )[0];
-    },
-    [courses]
-  );
-
-  const yogaCourse = useMemo(
-    () => pickFlagship('瑜伽師地論') || courses[0] || null,
-    [pickFlagship, courses]
-  );
-
-  const diamondCourse = useMemo(
-    () => pickFlagship('金剛般若波羅蜜經') || pickFlagship('金剛'),
-    [pickFlagship]
-  );
-
-  const prajnaCourse = useMemo(
-    () => pickFlagship('摩訶般若波羅蜜經'),
-    [pickFlagship]
-  );
-
-  const ahanCourse = useMemo(
-    () => pickFlagship('雜阿含經') || pickFlagship('阿含'),
-    [pickFlagship]
-  );
-
-  const sastraCourse = useMemo(
-    () => pickFlagship('大智度論'),
-    [pickFlagship]
-  );
-
-  const samathaCourse = useMemo(
-    () => pickFlagship('修習止觀坐禪法要') || pickFlagship('修止觀法門') || pickFlagship('坐禪'),
-    [pickFlagship]
-  );
-
-  // Core featured courses list
-  const featuredCourses = useMemo(() => {
-    const list: { course: CourseItem; tag: string; desc: string }[] = [];
-
-    // 《瑜伽師地論》 is not repeated here: the hero button and the 論藏 card
-    // already lead to it, and a third card for it pushed the others down.
-    if (diamondCourse) {
-      list.push({
-        course: diamondCourse,
-        tag: '般若經藏 · 真空妙有',
-        desc: '開演一切法無我、無人、無眾生、無壽者之究竟離相空觀，悟入無生法忍。'
-      });
-    }
-
-    if (prajnaCourse) {
-      list.push({
-        course: prajnaCourse,
-        tag: '根本大經 · 菩薩廣行',
-        desc: '大乘般若根本大部經典，深入詮釋二道五菩提、六波羅蜜多與諸法實相。'
-      });
-    }
-
-    if (ahanCourse) {
-      list.push({
-        course: ahanCourse,
-        tag: '原始正法 · 根本解脫',
-        desc: '佛陀原始法教根本，如實觀察五蘊、十二處、十八界之無常、苦、空、無我。'
-      });
-    }
-
-    if (sastraCourse) {
-      list.push({
-        course: sastraCourse,
-        tag: '龍樹大論 · 空宗寶典',
-        desc: '龍樹菩薩釋大般若經之無盡寶藏，抉擇性空幻有，引導學人圓滿大乘佛道。'
-      });
-    }
-
-    if (samathaCourse) {
-      list.push({
-        course: samathaCourse,
-        tag: '止觀雙運 · 實修指南',
-        desc: '詳盡指導奢摩他（止）與毘婆舍那（觀）修習次第，入定離障、開顯聖智。'
-      });
-    }
-
-    return list;
-  }, [diamondCourse, prajnaCourse, ahanCourse, sastraCourse, samathaCourse]);
-
   // Total statistics. The bundled catalog is always present at first paint, so
   // these are real counts; the previous hardcoded fallbacks (684/478/413) would
   // have masked a genuinely empty database.
@@ -240,9 +141,6 @@ export default function HomePortal({
   };
 
   const totalCourses = courses.length;
-  const totalAudioCourses = useMemo(() => courses.filter((c) => Boolean(c.audio_path)).length, [courses]);
-  const totalVideoCourses = useMemo(() => courses.filter((c) => Boolean(c.video_path)).length, [courses]);
-  const totalPdfCourses = useMemo(() => courses.filter((c) => c.pdfs && c.pdfs.length > 0).length, [courses]);
   const hasCatalog = totalCourses > 0;
 
   /**
@@ -257,23 +155,12 @@ export default function HomePortal({
   const dayIndex = useDayIndex();
   const dailyPicks = useMemo(() => {
     if (!isHydrated || !hasCatalog) return [];
-    // Exclude the flagship courses (the featured cards and the hero's
-    // 《瑜伽師地論》) so the rotating trio never repeats one already on the page.
-    const flagshipIds = featuredCourses.map((entry) => entry.course.id);
-    if (yogaCourse) flagshipIds.push(yogaCourse.id);
-    return pickDailyPicks(courses, dayIndex, DAILY_PICK_COUNT, { excludeIds: flagshipIds });
-  }, [isHydrated, courses, dayIndex, hasCatalog, featuredCourses, yogaCourse]);
+    return pickDailyPicks(courses, dayIndex, DAILY_PICK_COUNT);
+  }, [isHydrated, courses, dayIndex, hasCatalog]);
 
   const dailySaying = useMemo(
     () => (isHydrated && hasCatalog ? pickDailySaying(courses, dayIndex) : null),
     [isHydrated, hasCatalog, courses, dayIndex]
-  );
-
-  // Pure function of the day index, so the label rolls over at midnight with
-  // the picks and never reads the clock during render.
-  const dailyPicksLabel = useMemo(
-    () => (isHydrated ? dayLabelFromIndex(dayIndex) : ''),
-    [isHydrated, dayIndex]
   );
 
   return (
@@ -347,20 +234,12 @@ export default function HomePortal({
         </section>
       )}
 
-      {/* Hero Welcome Banner */}
+      {/* Title and search. The intro and the collection counts moved to
+          設定 › 關於本站 (v3.1.0); the sidebar already searches on desktop,
+          so the search box here is for phones (CSS hides it at ≥961px). */}
       {hasCatalog && (
-      <section className="home-hero-card">
-
+      <section className="home-hero-card home-hero-slim">
         <h1 className="home-hero-title">玅境長老經典講記典藏庫</h1>
-
-        <p className="home-hero-subtitle">
-          弘揚佛陀大乘第一義諦正法 · 宣演般若空性與瑜伽止觀 · 永續清淨法音無償流通
-        </p>
-
-        <p className="home-hero-intro">
-          本站彙整法雲資訊網（<a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer" className="copyright-link">fayun.org</a>）珍藏之玅境長老歷年講經開示，收錄完整原始音訊、影音講記與高清講義手稿筆記，提供十方僧俗大眾沉浸修習、止觀雙運。
-        </p>
-
         <div className="home-search" role="search">
           <input
             type="search"
@@ -433,34 +312,6 @@ export default function HomePortal({
           )}
         </div>
 
-        <div className="home-hero-actions">
-          {yogaCourse && (
-            <button
-              className="home-action-btn primary"
-              onClick={() => onSelectCourse(yogaCourse)}
-              title="立即進入長老一生弘化之重心典藏《瑜伽師地論》"
-            >
-              開始研讀核心講記：《瑜伽師地論》
-            </button>
-          )}
-
-          {onOpenMobileMenu && (
-            <button
-              className="home-action-btn secondary mobile-only"
-              onClick={onOpenMobileMenu}
-              title="展開目錄檢視所有經論課程"
-            >
-              展開 {totalCourses} 門全站目錄
-            </button>
-          )}
-        </div>
-        {/* Collection size, one quiet line (the four stat cards took a whole row). */}
-        <ul className="home-hero-stats" aria-label="典藏數量">
-          <li><strong>{totalCourses}</strong> 門課程</li>
-          <li><strong>{totalAudioCourses}</strong> 門有原音</li>
-          <li><strong>{totalVideoCourses}</strong> 部有影音</li>
-          <li><strong>{totalPdfCourses}</strong> 部有講義</li>
-        </ul>
       </section>
       )}
 
@@ -504,171 +355,40 @@ export default function HomePortal({
         <LearningPaths courses={courses} onSelectCourse={onSelectCourse} onStartCourse={onStartCourse} />
       )}
 
-      {/* Main study categories */}
-      {hasCatalog && (
-      <section className="home-divisions-section">
-        <div className="section-header">
-          <h2 className="section-title">經論分類與核心講記</h2>
-          <span className="section-subtitle">點選代表經典，直接進入研讀</span>
-        </div>
-
-        <div className="home-divisions-grid">
-          <div className="division-card">
-            <div className="division-header">
-              <span className="division-icon"><Icon name="book" /></span>
-              <div>
-                <h3 className="division-name">佛法經論（經藏）</h3>
-                <span className="division-meta">佛陀親說根本大乘經</span>
-              </div>
-            </div>
-            <p className="division-desc">
-              收錄金剛經、摩訶般若波羅蜜經、阿含經、法華經、維摩詰經、藥師經等多部經典，抉擇無上菩提道。
-            </p>
-            <div className="division-links">
-              {diamondCourse && (
-                <button className="division-chip" onClick={() => onSelectCourse(diamondCourse)}>
-                  《金剛經》
-                </button>
-              )}
-              {prajnaCourse && (
-                <button className="division-chip" onClick={() => onSelectCourse(prajnaCourse)}>
-                  《摩訶般若波羅蜜經》
-                </button>
-              )}
-              {ahanCourse && (
-                <button className="division-chip" onClick={() => onSelectCourse(ahanCourse)}>
-                  《雜阿含經》
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="division-card">
-            <div className="division-header">
-              <span className="division-icon"><Icon name="document" /></span>
-              <div>
-                <h3 className="division-name">釋論發微（論藏）</h3>
-                <span className="division-meta">菩薩造論顯明正理</span>
-              </div>
-            </div>
-            <p className="division-desc">
-              收錄瑜伽師地論、大智度論、攝大乘論、中論、百法明門論，以深細智慧建立正見、遣除凡情執著。
-            </p>
-            <div className="division-links">
-              {yogaCourse && (
-                <button className="division-chip" onClick={() => onSelectCourse(yogaCourse)}>
-                  《瑜伽師地論》
-                </button>
-              )}
-              {sastraCourse && (
-                <button className="division-chip" onClick={() => onSelectCourse(sastraCourse)}>
-                  《大智度論》
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="division-card">
-            <div className="division-header">
-              <span className="division-icon"><Icon name="lotus" /></span>
-              <div>
-                <h3 className="division-name">禪修止觀（實修）</h3>
-                <span className="division-meta">定慧等持身心寂滅</span>
-              </div>
-            </div>
-            <p className="division-desc">
-              長老親述坐禪實修指引、奢摩他入定法門、毘婆舍那如實觀察，引導行者遠離掉舉惛沈、生起無漏正智。
-            </p>
-            <div className="division-links">
-              {samathaCourse && (
-                <button className="division-chip" onClick={() => onSelectCourse(samathaCourse)}>
-                  《修止觀法門》
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-      )}
-
-
-      {/* Today's Rotating Picks. The separate core-recommendation cards were
-          removed in the 2026-12 home clean-up: they repeated the chips of the
-          study categories above. */}
+      {/* Today's three picks: title and one line each, the whole row opens the course. */}
       {hasCatalog && dailyPicks.length > 0 && (
-        <section className="home-daily-section">
+        <section className="home-daily-section" aria-labelledby="home-daily-title">
           <div className="section-header">
-            <h2 className="section-title">今日推薦</h2>
-            <span className="section-subtitle">
-              每天換三部講記，今天之內都相同
-            </span>
+            <h2 className="section-title" id="home-daily-title">今日推薦</h2>
           </div>
-
-          <div className="featured-grid">
+          <div className="home-pick-list">
             {dailyPicks.map((course) => (
-              <div
+              <button
                 key={course.id}
-                className="featured-course-card daily-pick-card"
+                type="button"
+                className="home-pick"
                 onClick={() => onSelectCourse(course)}
-                role="button"
-                tabIndex={0}
-                title={`進入研讀《${course.name}》`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onSelectCourse(course);
-                  }
-                }}
               >
-                <div className="featured-card-top">
-                  <span className="featured-icon"><Icon name={course.video_path ? 'video' : 'audio'} /></span>
-                  <span className="featured-tag">{course.topic_title || '典藏講記'}</span>
-                </div>
-
-                <h3 className="featured-title">{course.name}</h3>
-
-                <p className="featured-desc">{describeCourse(course)}</p>
-
-                <div className="featured-meta-row">
-                  <span className="featured-meta-item">{course.location || '法雲寺禪學院'}</span>
-                  {course.time && (
-                    <span className="featured-meta-item">
-                      {/年/.test(String(course.time)) ? course.time : `${course.time} 年`}
-                    </span>
-                  )}
-                  {course.total_episodes > 0 && (
-                    <span className="featured-meta-item">{course.total_episodes} 講</span>
-                  )}
-                </div>
-
-                <div className="featured-footer">
-                  <div className="featured-badges">
-                    {course.total_episodes > 0 && <span className="media-badge audio">音訊</span>}
-                    {course.video_path && <span className="media-badge video">影音</span>}
-                    {course.pdfs && course.pdfs.length > 0 && <span className="media-badge pdf">講義</span>}
-                  </div>
-                  <span className="featured-enter-btn">開始研讀 ➜</span>
-                </div>
-              </div>
+                <span className="home-pick-icon" aria-hidden="true">
+                  <Icon name={course.video_path ? 'video' : 'audio'} />
+                </span>
+                <span className="home-pick-body">
+                  <span className="home-pick-title">{course.name}</span>
+                  <span className="home-pick-meta">{pickMeta(course)}</span>
+                </span>
+                <span className="home-pick-chevron" aria-hidden="true">›</span>
+              </button>
             ))}
           </div>
-
-          <p className="daily-picks-note">
-            <span className="daily-picks-badge">每日 00:00 更新</span>
-            {dailyPicksLabel && <span className="daily-picks-date">今日：{dailyPicksLabel}</span>}
-            <span className="daily-picks-hint">所有課程皆可於左側目錄自由瀏覽</span>
-          </p>
         </section>
       )}
 
-
-      {/* Site footer: sister sites and the copyright notice. */}
+      {/* Site footer: kept on every page so readers have somewhere to go next. */}
       <footer className="home-site-footer">
-        <SiteColophon ornament>
+        <SiteColophon>
           <p className="sc-fine">
-            本站所收錄之經論講述錄音、影音講記及 PDF 講義，其智慧財產權與著作權均屬法雲資訊網（<a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer" className="copyright-link">fayun.org</a>）及相關著作權人所有。
+            講記著作權屬法雲資訊網（<a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer" className="copyright-link">fayun.org</a>）及相關著作權人 · v{packageInfo.version}
           </p>
-          <p className="sc-fine">純為非營利弘法與十方學修無償流通 · 願正法久住 · 普利人天 · v{packageInfo.version}</p>
         </SiteColophon>
       </footer>
     </div>

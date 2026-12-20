@@ -38,17 +38,8 @@ export default function RecentUpdates({ news, courses, onSelectCourse }: RecentU
   );
   const shown = expanded ? rows : rows.slice(0, INITIAL_SHOWN);
 
-  // v3.0.7: with nothing new, one quiet line instead of a whole empty box
-  // high on the home page.
-  if (rows.length === 0) {
-    return (
-      <p className="home-updates-quiet" role="note">
-        <span className="home-updates-quiet-title">最近更新</span>
-        目前沒有新上架的影音
-        {news.scannedAt && <span className="home-updates-scanned">（最近刷新：{scanLabel(news.scannedAt)}）</span>}
-      </p>
-    );
-  }
+  // v3.1.0: with nothing new the section is left out altogether.
+  if (rows.length === 0) return null;
 
   return (
     <section className="home-updates-section" aria-labelledby="home-updates-title">

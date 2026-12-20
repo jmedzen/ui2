@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useMemo, useDeferredValue, useSyncExternalStore } from 'react';
 import { CourseItem, TreeNode, ThemeType } from '@/types/course';
 import Icon from './Icon';
+import MoreMenu from './MoreMenu';
 import { useAudio } from '@/context/AudioContext';
 import { isFavorite, type FavoriteRecord } from '@/lib/playbackStore';
 import { courseMatchesQuery } from '@/lib/courseSearch';
@@ -473,7 +474,8 @@ export default function TreeNav({
           )}
         </div>
 
-        {/* Media Filter Pills */}
+        {/* Media Filter Pills, with 展開 / 摺疊 behind 「⋯」 beside them (v3.1.0). */}
+        <div className="filter-row">
         <div className="media-filter-pills">
           <button
             className={`filter-pill ${mediaFilter === 'all' ? 'active' : ''}`}
@@ -504,22 +506,25 @@ export default function TreeNav({
             講義
           </button>
         </div>
-
-
-
-        <div className="tree-actions">
-          <button onClick={expandAll} className="action-btn">
-            全部展開
-          </button>
-          <button onClick={collapseAll} className="action-btn">
-            全部折疊
-          </button>
-          <span className="total-badge">
-            {mediaFilter !== 'all' || deferredSearchQuery.trim()
-              ? `${filteredCount} / ${courses.length} 門課程`
-              : `${courses.length} 門課程`}
-          </span>
+          <MoreMenu
+            className="tree-more"
+            label="目錄選項"
+            items={[
+              { label: '全部展開', icon: 'chevron-down', onSelect: expandAll },
+              { label: '全部摺疊', icon: 'chevron-up', onSelect: collapseAll }
+            ]}
+          />
         </div>
+
+        {/* The count only while a filter or search narrows the tree; the
+            branches carry their own counts. */}
+        {(mediaFilter !== 'all' || deferredSearchQuery.trim()) && (
+          <div className="tree-actions">
+            <span className="total-badge">
+              {filteredCount} / {courses.length} 門課程
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Phones, drawer opened from 搜尋 with nothing typed yet. */}

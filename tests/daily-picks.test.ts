@@ -300,14 +300,16 @@ test('Daily pick card content', async (t) => {
 test('Daily picks are wired into the home page', async (t) => {
   const home = fs.readFileSync(path.join(process.cwd(), 'src', 'components', 'HomePortal.tsx'), 'utf-8');
 
-  await t.test('the home page reads top to bottom: search, 最近更新, categories, daily picks', () => {
+  await t.test('the home page reads top to bottom: search, 最近更新, paths, daily picks', () => {
     const search = home.indexOf('className="home-search"');
     const updates = home.indexOf('<RecentUpdates');
-    const divisions = home.indexOf('經論分類與核心講記');
+    const paths = home.indexOf('<LearningPaths');
     const daily = home.indexOf('今日推薦');
-    assert.ok(search > 0 && updates > 0 && divisions > 0 && daily > 0, 'all sections must exist');
-    assert.ok(search < updates && updates < divisions && divisions < daily, 'sections in reading order');
-    // The 核心經典講記推薦 cards repeated the category chips and were removed.
+    assert.ok(search > 0 && updates > 0 && paths > 0 && daily > 0, 'all sections must exist');
+    assert.ok(search < updates && updates < paths && paths < daily, 'sections in reading order');
+    // v3.1.0: the category cards repeated the sidebar tree and were removed,
+    // as the 核心經典講記推薦 cards were before them.
+    assert.strictEqual(home.indexOf('經論分類與核心講記'), -1);
     assert.strictEqual(home.indexOf('核心經典講記推薦'), -1);
   });
 
@@ -318,7 +320,8 @@ test('Daily picks are wired into the home page', async (t) => {
     assert.match(home, /const isHydrated = useIsHydrated\(\);/);
   });
 
-  await t.test('cards reuse the featured card layout', () => {
-    assert.match(home, /className="featured-course-card daily-pick-card"/);
+  await t.test('each pick is one button row: title and one line of facts', () => {
+    assert.match(home, /className="home-pick"/);
+    assert.match(home, /\{pickMeta\(course\)\}/);
   });
 });

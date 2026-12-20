@@ -218,23 +218,17 @@ test('Whole-site leak hardening', async (t) => {
     assert.match(src, /typeof row\.name === 'string'/, 'name must be a string');
   });
 
-  await t.test('HomePortal pickers guard name access and rank by substance', () => {
+  await t.test('HomePortal never reads c.name unguarded', () => {
     const src = read('src/components/HomePortal.tsx');
-
-    // Unguarded `c.name.includes` threw on one malformed row.
+    // Unguarded `c.name.includes` threw on one malformed row. (The flagship
+    // pickers that used it went with the category cards in v3.1.0.)
     assert.doesNotMatch(src, /c\.name\.includes\(/);
-    assert.match(src, /\(c\.name \|\| ''\)\.includes\(/);
-
-    // Flagship selection must not be "first in catalog order".
-    assert.match(src, /const pickFlagship = useCallback\(/);
-    assert.match(src, /\(b\.total_episodes \|\| 0\) - \(a\.total_episodes \|\| 0\)/);
-    assert.match(src, /const yogaCourse = useMemo\(\s*\n\s*\(\) => pickFlagship\('瑜伽師地論'\)/);
   });
 
   await t.test('HomePortal does not double the 年 suffix', () => {
     const src = read('src/components/HomePortal.tsx');
-    // 10 rows already carry 年; appending unconditionally rendered "1997年 年".
-    assert.match(src, /\/年\/\.test\(String\(course\.time\)\) \? course\.time : `\$\{course\.time\} 年`/);
+    // 10 rows already carry 年; the one-line meta drops it rather than add one ("1997年 年").
+    assert.match(src, /String\(course\.time\)\.replace\(\/\\s\*年\$\/, ''\)/);
   });
 
   await t.test('media cache releases the upstream body on the error path', () => {

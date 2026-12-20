@@ -117,9 +117,10 @@ test('UI, Mobile Configuration & Theme Integrity Suite', async (t) => {
     const homePortalPath = path.join(process.cwd(), 'src', 'components', 'HomePortal.tsx');
     assert.ok(fs.existsSync(homePortalPath), 'HomePortal.tsx must exist');
     const homeContent = fs.readFileSync(homePortalPath, 'utf-8');
-    assert.ok(homeContent.includes('瑜伽師地論'), 'HomePortal must feature 瑜伽師地論 entrance');
-    assert.ok(homeContent.includes('home-hero-card'), 'HomePortal must contain hero banner');
-    assert.ok(homeContent.includes('home-divisions-grid'), 'HomePortal must contain 4 Dharma divisions');
+    assert.ok(homeContent.includes('home-hero-card'), 'HomePortal must contain the title block');
+    assert.ok(homeContent.includes('<LearningPaths'), 'HomePortal must offer the study paths');
+    // v3.1.0: the category cards repeated the sidebar tree and the 目錄 tab.
+    assert.ok(!homeContent.includes('home-divisions-grid'), 'HomePortal no longer repeats the categories');
 
     const css = readAllStyles();
     assert.ok(css.includes('.brand:hover'), 'Must define .brand:hover for return to home visual affordance');

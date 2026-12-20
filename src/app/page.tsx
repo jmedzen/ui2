@@ -1180,6 +1180,7 @@ export default function Home() {
           onSelectFontSize={handleSelectFontSizePx}
           onRefreshCourses={fetchCourses}
           initialTab={settingsInitialTab}
+          courses={courses}
         />
 
         {/* Global Floating Audio Player */}

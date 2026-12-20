@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Icon from './Icon';
-import { cleanEpisodeName } from '../lib/episodeName';
+import { cleanEpisodeName, commonEpisodePrefix, episodePrefixLabel, episodeRowName } from '../lib/episodeName';
 
 import type { AudioTrackInfo } from '@/lib/courseMedia';
 import { isEpisodeFinished, type EpisodeProgress } from '@/lib/playbackStore';
@@ -62,6 +62,9 @@ function formatClock(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+/** Lists this long or shorter get no search box: the whole list fits on a screen or two. */
+export const EPISODE_SEARCH_MIN = 13;
+
 /**
  * The 音訊錄音 tab: search, volume filter, and the batched episode list.
  *
@@ -97,9 +100,21 @@ export default function AudioTab({
   courseTitle
 }: AudioTabProps) {
   const jumpRowVisible = useRowOnScreen(jumpTarget ? `episode-${jumpTarget.index}` : null, visibleTracks.length);
+  // v3.1.0: names cleaned once, and the beginning they all share said once
+  // above the list instead of on every row.
+  const cleanNames = React.useMemo(
+    () => new Map(tracks.map((t) => [t.index, cleanEpisodeName(t.filename, courseTitle)])),
+    [tracks, courseTitle]
+  );
+  const sharedPrefix = React.useMemo(() => commonEpisodePrefix([...cleanNames.values()]), [cleanNames]);
+  const showSearch = tracks.length >= EPISODE_SEARCH_MIN || episodeSearch !== '';
+  const isFiltered = episodeSearch.trim() !== '' || selectedVolume !== 'all';
+  const showToolbar = showSearch || availableVolumes.length > 1 || Boolean(jumpTarget && onJump);
   return (
     <div className="audio-tab-content">
+      {showToolbar && (
       <div className="track-list-toolbar">
+        {showSearch && (
         <div className="toolbar-search-wrapper">
           <input
             type="text"
@@ -122,6 +137,7 @@ export default function AudioTab({
             </button>
           )}
         </div>
+        )}
 
         {availableVolumes.length > 1 && (
           <div className="toolbar-volume-selector">
@@ -145,9 +161,11 @@ export default function AudioTab({
           </div>
         )}
 
-        <span className="track-count-info">
-          顯示 {filteredTracks.length} / {tracks.length} 集
-        </span>
+        {isFiltered && (
+          <span className="track-count-info">
+            顯示 {filteredTracks.length} / {tracks.length} 集
+          </span>
+        )}
 
         {/* 969 episodes load 100 at a time, so the one playing (or the one to
             continue) is often far below the first batch. */}
@@ -163,6 +181,13 @@ export default function AudioTab({
           </button>
         )}
       </div>
+      )}
+
+      {sharedPrefix && !isLoading && !error && (
+        <p className="episodes-common-prefix" title={sharedPrefix}>
+          {episodePrefixLabel(sharedPrefix)}
+        </p>
+      )}
 
       {isLoading ? (
         <div className="loading-state">
@@ -209,7 +234,9 @@ export default function AudioTab({
                   {track.volume && (
                     <span className="track-volume-pill">{track.volume}</span>
                   )}
-                  <span className="episode-name" title={track.filename}>{cleanEpisodeName(track.filename, courseTitle)}</span>
+                  <span className="episode-name" title={track.filename}>
+                    {episodeRowName(cleanNames.get(track.index) ?? cleanEpisodeName(track.filename, courseTitle), sharedPrefix, track.index)}
+                  </span>
                   {offlineSet && offlineSet.size > 0 && isSavedOffline(track.proxyUrl, offlineSet) && (
                     <span className="episode-offline" title="已存在這台裝置，沒有網路也能聽">
                       可離線

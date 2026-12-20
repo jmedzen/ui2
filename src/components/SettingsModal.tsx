@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   DARK_THEMES,
   LIGHT_THEMES,
@@ -8,7 +8,7 @@ import {
   themeModeOf,
   type ThemePreference
 } from '@/lib/themePreference';
-import type { ThemeType } from '@/types/course';
+import type { CourseItem, ThemeType } from '@/types/course';
 import Icon from './Icon';
 import SiteUrlPanel from './SiteUrlPanel';
 import LearningDataPanel from './LearningDataPanel';
@@ -58,6 +58,8 @@ interface SettingsModalProps {
   onRefreshCourses?: () => Promise<void>;
   /** Tab shown when the dialog opens. 'logs' after returning from the Access sign-in. */
   initialTab?: 'preferences' | 'logs';
+  /** The catalog, for the collection counts under 關於本站. */
+  courses?: CourseItem[];
 }
 
 export default function SettingsModal({
@@ -71,8 +73,19 @@ export default function SettingsModal({
   fontSizePx,
   onSelectFontSize,
   onRefreshCourses,
-  initialTab = 'preferences'
+  initialTab = 'preferences',
+  courses = []
 }: SettingsModalProps) {
+  // 關於本站: the counts that used to sit under the home page title.
+  const collection = useMemo(
+    () => ({
+      total: courses.length,
+      audio: courses.filter((c) => Boolean(c.audio_path)).length,
+      video: courses.filter((c) => Boolean(c.video_path)).length,
+      pdf: courses.filter((c) => c.pdfs && c.pdfs.length > 0).length
+    }),
+    [courses]
+  );
   const [activeTab, setActiveTab] = useState<'preferences' | 'logs'>(initialTab);
   const mode = themeModeOf(theme);
   // Each time the dialog opens it starts on the requested tab (adjusting state
@@ -840,6 +853,24 @@ export default function SettingsModal({
               <LearningDataPanel>
                 <SyncPanel />
               </LearningDataPanel>
+
+              <div className="settings-section about-section">
+                <h4 className="settings-section-title">關於本站</h4>
+                <p className="settings-section-desc about-tagline">
+                  弘揚佛陀大乘第一義諦正法 · 宣演般若空性與瑜伽止觀 · 永續清淨法音無償流通
+                </p>
+                <p className="about-intro">
+                  本站彙整法雲資訊網（<a href="https://www.fayun.org" target="_blank" rel="noopener noreferrer" className="copyright-link">fayun.org</a>）珍藏之玅境長老歷年講經開示，收錄完整原始音訊、影音講記與高清講義手稿筆記，提供十方僧俗大眾沉浸修習、止觀雙運。
+                </p>
+                {collection.total > 0 && (
+                  <ul className="about-stats" aria-label="典藏數量">
+                    <li><strong>{collection.total}</strong> 門課程</li>
+                    <li><strong>{collection.audio}</strong> 門有原音</li>
+                    <li><strong>{collection.video}</strong> 部有影音</li>
+                    <li><strong>{collection.pdf}</strong> 部有講義</li>
+                  </ul>
+                )}
+              </div>
 
               <div className="settings-section copyright-section">
                 <h4 className="settings-section-title">著作權與典藏法源申告 (Copyright)</h4>
