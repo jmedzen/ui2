@@ -3,6 +3,7 @@
 import { COMPACT_QUERY } from '@/lib/useCompactLayout';
 import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from 'react';
 import Icon from './Icon';
+import MoreMenu, { type MoreMenuItem } from './MoreMenu';
 import { CourseItem } from '@/types/course';
 import { useAudio } from '@/context/AudioContext';
 import { getKeyedStringStore } from '@/lib/stringStore';
@@ -641,6 +642,27 @@ export default function CourseDetail({
     });
   };
 
+  /** 「⋯」 beside 收藏 (v3.1.0): 禪境專注 and 下載接下來 N 集 used to be buttons of their own. */
+  const offlineBusy = offlineStatus?.courseId === course.id && offlineStatus.busy;
+  const courseMenuItems: MoreMenuItem[] = [];
+  if (onToggleZenMode) {
+    courseMenuItems.push({
+      label: isZenMode ? '退出禪境專注' : '禪境專注',
+      hint: isZenMode ? 'Esc' : '全螢幕研經聽法',
+      icon: isZenMode ? 'close' : 'expand',
+      onSelect: onToggleZenMode
+    });
+  }
+  if (canSaveOffline && upcomingTracks.length > 0 && !upcomingSaved) {
+    courseMenuItems.push({
+      label: `下載接下來 ${upcomingTracks.length} 集`,
+      hint: '存到這台裝置，沒有網路也能聽',
+      icon: 'download',
+      disabled: offlineBusy,
+      onSelect: () => void handleSaveOffline()
+    });
+  }
+
   /**
    * The handout of the episode in the player (when it is from this course),
    * so the handout tab can follow the audio.
@@ -974,24 +996,18 @@ export default function CourseDetail({
           <div className="course-header-actions">
             {onToggleFavorite && (
               <button
-                className={`course-favorite-btn ${isFavorite ? 'active' : ''}`}
+                className={`course-favorite-btn icon-only ${isFavorite ? 'active' : ''}`}
                 onClick={onToggleFavorite}
                 title={isFavorite ? '從「我的收藏」移除本課程' : '加入「我的收藏」快速回訪'}
+                aria-label={isFavorite ? '已收藏，點一下移除' : '收藏本課程'}
                 aria-pressed={Boolean(isFavorite)}
               >
                 <Icon name={isFavorite ? 'star-filled' : 'star'} size={1} />
-                {isFavorite ? '已收藏' : '收藏'}
               </button>
             )}
-            {onToggleZenMode && (
-              <button
-                className={`zen-focus-toggle-btn ${isZenMode ? 'active' : ''}`}
-                onClick={onToggleZenMode}
-                title={isZenMode ? '退出禪境專注模式 (Esc)' : '一鍵開啟禪境專注模式 (全螢幕研經聽法)'}
-              >
-                <Icon name={isZenMode ? 'close' : 'expand'} size={1} />
-                {isZenMode ? '退出專注 (Esc)' : '禪境專注'}
-              </button>
+            {/* v3.1.0: low-use course actions fold behind 「⋯」. */}
+            {courseMenuItems.length > 0 && (
+              <MoreMenu className="course-more" label="更多課程動作" items={courseMenuItems} />
             )}
           </div>
         </div>
@@ -999,51 +1015,29 @@ export default function CourseDetail({
         {/* Focus target when a course opens, so screen readers announce it. */}
         <h1 className="course-title" id="course-title" tabIndex={-1}>{course.name}</h1>
 
-        <p className="course-guide">
-          <span className={`course-level level-${guide.level}`} title={guide.levelNote}>
-            建議程度：{guide.level}
-          </span>
-          {guide.pathNote && <span className="course-guide-path">{guide.pathNote}</span>}
-          {guide.text && <span className="course-guide-text">{guide.text}</span>}
-        </p>
-
-        <div className="course-meta-tags">
-          <span className="meta-tag teacher">主講：玅境長老</span>
-          <span className="meta-tag venue">地點：{course.location || '法雲寺'}</span>
-          <span className="meta-tag time">日期：{course.time || '典藏'}</span>
-          {/* Once discovery finishes, the discovered count is the truth: the
-              catalog's total_episodes can be stale (478 vs 969 for 本地分),
-              and the audio tab already shows the discovered number. */}
-          <span className="meta-tag episodes">
-            音訊集數：{audioTracks.length || course.total_episodes || 0} 集
-          </span>
-          {hasVideo && (
-            <span className="meta-tag video-badge-tag">有影音講記</span>
-          )}
-          {course.pdfs && course.pdfs.length > 0 && (
-            <span className="meta-tag pdf-badge">{course.pdfs.length} 份講義</span>
-          )}
-        </div>
-
-        {/* v3.0.7: phones show the same facts as one quiet line instead of
-            two rows of chips, so the tabs and the episode list come up sooner. */}
+        {/* v3.1.0: one quiet line on every screen. 主講 is the same for every
+            course and the episode count is on the 音訊 tab, so neither repeats here. */}
         <p className="course-meta-line">
-          {[
-            `建議程度：${guide.level}`,
-            course.location || '法雲寺',
-            course.time || '典藏',
-            `${audioTracks.length || course.total_episodes || 0} 集`,
-            hasVideo ? '有影音' : '',
-            course.pdfs && course.pdfs.length > 0 ? `${course.pdfs.length} 份講義` : ''
-          ]
+          <span className={`course-level level-${guide.level}`} title={guide.levelNote}>
+            {guide.level}
+          </span>
+          {[course.location || '法雲寺', course.time || '典藏', hasVideo ? '有影音' : '']
             .filter(Boolean)
-            .join(' · ')}
+            .map((part) => (
+              <span key={part} className="course-meta-part">{part}</span>
+            ))}
         </p>
+        {(guide.pathNote || guide.text) && (
+          <p className="course-guide">
+            {guide.pathNote && <span className="course-guide-path">{guide.pathNote}</span>}
+            {guide.text && <span className="course-guide-text">{guide.text}</span>}
+          </p>
+        )}
 
         {series && (
           <nav className="course-series-nav" aria-label="系列課程">
-            <span className="course-series-label">
-              系列《{series.title}》第 {series.position + 1} / {series.total} 部
+            <span className="course-series-label" title={`系列《${series.title}》`}>
+              系列 {series.position + 1} / {series.total}
             </span>
             {series.prev && onOpenCourse && (
               <button
@@ -1074,16 +1068,13 @@ export default function CourseDetail({
             <div className="course-progress-info">
               <span className="course-progress-count">
                 {nowPlaying
-                  ? `${nowPlaying.playing ? '正在聽' : '暫停於'}第 ${nowPlaying.index + 1} 集・已聽完 ${courseSummary.finished} / ${courseSummary.total} 集`
+                  ? `第 ${nowPlaying.index + 1} 集・已聽完 ${courseSummary.finished} / ${courseSummary.total}`
                   : courseSummary.allDone
                   ? `✓ 全部 ${courseSummary.total} 集已聽完`
                   : courseSummary.untouched
                     ? `共 ${courseSummary.total} 集，尚未開始`
                     : `已聽完 ${courseSummary.finished} / ${courseSummary.total} 集`}
               </span>
-              {(!courseSummary.untouched || nowPlaying) && (
-                <span className="course-progress-percent">{courseSummary.percent}%</span>
-              )}
               <div
                 className="course-progress-bar"
                 role="progressbar"
@@ -1152,21 +1143,7 @@ export default function CourseDetail({
                 <span className="course-offline-status" role="status">{offlineStatus.text}</span>
               ) : upcomingSaved ? (
                 <span className="course-offline-status"><Icon name="check" size={1} /> 接下來 {upcomingTracks.length} 集已可離線收聽</span>
-              ) : (
-                upcomingTracks.length > 0 &&
-                canSaveOffline &&
-                // Not before the reader has started: 「從第 1 集開始」 is the one step that matters then.
-                (!courseSummary.untouched || nowPlaying) && (
-                  <button
-                    type="button"
-                    className="home-action-btn quiet"
-                    onClick={() => void handleSaveOffline()}
-                    title="存到這台裝置，沒有網路（例如通勤、山上）也能聽"
-                  >
-                    <Icon name="download" size={1} /> 下載接下來 {upcomingTracks.length} 集
-                  </button>
-                )
-              )}
+              ) : null}
             </div>
           </div>
         )}
@@ -1211,6 +1188,8 @@ export default function CourseDetail({
               <span className="tab-count">{isLoadingVideo ? '載入中' : videoTracks.length}</span>
             </button>
           )}
+          {/* No handouts: no 講義 tab (v3.1.0). Shown while the list loads or fails. */}
+          {(pdfTracks.length > 0 || isLoadingPdf || pdfError !== null || primaryTab === 'pdf') && (
           <button
             className={`tab-btn ${primaryTab === 'pdf' ? 'active' : ''}`}
             role="tab"
@@ -1222,8 +1201,9 @@ export default function CourseDetail({
           >
             <Icon name="document" />
             <span className="tab-label">講義</span>
-            <span className="tab-count">{pdfTracks.length}</span>
+            {pdfTracks.length > 0 && <span className="tab-count">{pdfTracks.length}</span>}
           </button>
+          )}
           <button
             className={`tab-btn ${primaryTab === 'notes' ? 'active' : ''}`}
             role="tab"

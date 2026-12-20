@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAudio } from '@/context/AudioContext';
 import BookmarkButton from './BookmarkButton';
 import Icon from './Icon';
-import { episodeTitle } from '../lib/episodeName';
+import { cleanEpisodeName, commonEpisodePrefix, playerEpisodeTitle } from '../lib/episodeName';
 import { buildCoursePath } from '@/lib/catalogUrl';
 import { useOverlayHistory } from '@/lib/useOverlayHistory';
 import { canSetMediaVolume, useCompactLayout, useScrollLock } from '@/lib/useCompactLayout';
@@ -82,6 +82,8 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
   const [isSleepMenuOpen, setIsSleepMenuOpen] = useState<boolean>(false);
   /** Desktop: the preset speeds open from the speed value instead of sitting in the bar. */
   const [isRateMenuOpen, setIsRateMenuOpen] = useState<boolean>(false);
+  /** Desktop bar (v3.1.0): bookmark, repeat, sleep timer, download and link fold behind 「⋯」. */
+  const [isDeskMoreOpen, setIsDeskMoreOpen] = useState<boolean>(false);
   /**
    * Whether the secondary controls (speed, repeat, sleep, volume, download) are
    * shown on a narrow screen. On a phone they used to be always visible, which
@@ -126,6 +128,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
   };
   const sleepWidgetRef = useRef<HTMLDivElement | null>(null);
   const rateWidgetRef = useRef<HTMLDivElement | null>(null);
+  const deskMoreRef = useRef<HTMLDivElement | null>(null);
   /** Result of the last 🔗 press, shown briefly on the button. */
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
@@ -195,6 +198,27 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
       window.removeEventListener('pointerdown', handlePointer);
     };
   }, [isRateMenuOpen]);
+
+  // 「⋯」 on the desktop bar closes on a click outside it or on Escape.
+  useEffect(() => {
+    if (!isDeskMoreOpen) return;
+    const handlePointer = (e: PointerEvent) => {
+      if (deskMoreRef.current && !deskMoreRef.current.contains(e.target as Node)) {
+        setIsDeskMoreOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSleepMenuOpen && !document.querySelector('.bookmark-popover')) {
+        setIsDeskMoreOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handlePointer);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointer);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [isDeskMoreOpen, isSleepMenuOpen]);
 
   // Escape closes the phone's Now Playing sheet (unless a menu inside is open).
   useEffect(() => {
@@ -290,6 +314,14 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
     setRate(next);
   };
 
+  // v3.1.0: the beginning every episode of the course shares is left out of
+  // the bar's title, as in the episode list (「第 1 集・1a」).
+  const playingCourseTitle = currentTrack?.courseTitle;
+  const sharedPrefix = useMemo(
+    () => commonEpisodePrefix(playlist.map((t) => cleanEpisodeName(t.filename, playingCourseTitle))),
+    [playlist, playingCourseTitle]
+  );
+
   // Hidden (bar and floating button) while a lecture video plays
   // (lib/audioBarVisibility); it returns once the video pauses or ends.
   if (!currentTrack || isVideoPlaying) return null;
@@ -339,7 +371,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
       {/* Main Persistent Bottom Player Bar */}
       <div
         ref={sheetRef}
-        className={`global-player-bar ${isExpanded ? 'expanded' : 'minimized'} ${isToolsOpen ? 'tools-open' : ''}`}
+        className={`global-player-bar ${isExpanded ? 'expanded' : 'minimized'} ${isToolsOpen ? 'tools-open' : ''} ${isDeskMoreOpen ? 'desk-more-open' : ''}`}
         role={isSheetOpen ? 'dialog' : 'region'}
         aria-modal={isSheetOpen || undefined}
         aria-label={isSheetOpen ? '正在播放' : '音訊播放器'}
@@ -385,7 +417,7 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
             </div>
             <div className="title-block">
               <h4 className="track-name-text" title={currentTrack.filename}>
-                {episodeTitle(currentTrack.index, currentTrack.filename, currentTrack.courseTitle)}
+                {playerEpisodeTitle(currentTrack.index, currentTrack.filename, currentTrack.courseTitle, sharedPrefix)}
               </h4>
               {onOpenPlayingCourse ? (
                 <button
@@ -618,6 +650,27 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                         {formatRate(rate)}×{rate === 1 ? '（正常）' : ''}
                       </button>
                     ))}
+                    {/* Desktop hides the − / + beside the value (v3.1.0); the fine steps live here. */}
+                    <div className="rate-menu-steps">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="sleep-menu-item"
+                        onClick={() => setRate(stepRate(playbackRate, -1))}
+                        disabled={playbackRate <= RATE_MIN}
+                      >
+                        <Icon name="minus" size={1} /> 慢 {RATE_STEP}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="sleep-menu-item"
+                        onClick={() => setRate(stepRate(playbackRate, 1))}
+                        disabled={playbackRate >= RATE_MAX}
+                      >
+                        <Icon name="plus" size={1} /> 快 {RATE_STEP}
+                      </button>
+                    </div>
                   </div>
                 )}
                 <button
@@ -631,87 +684,6 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
                 >
                   <Icon name="plus" size={1} />
                 </button>
-              </div>
-            </div>
-
-            <div className="player-extra-controls">
-              <span className="desktop-only-inline">
-                <BookmarkButton />
-              </span>
-              <button
-                onClick={cycleRepeatMode}
-                className={`player-tool-btn repeat-${repeatMode} ${repeatMode !== 'off' ? 'active' : ''}`}
-                title={`循環模式：${REPEAT_LABELS[repeatMode]}（點擊切換）`}
-                aria-label={`循環模式：${REPEAT_LABELS[repeatMode]}`}
-              >
-                {/* Three distinct glyphs: 'off' and 'all' used to share 🔁 and
-                    differed only by colour. */}
-                <Icon name={repeatMode === 'one' ? 'repeat-one' : repeatMode === 'all' ? 'repeat' : 'arrow-right'} />
-                <span className="sheet-label">{REPEAT_SHORT[repeatMode]}</span>
-              </button>
-
-              <div className="sleep-timer-widget" ref={sleepWidgetRef}>
-                <button
-                  onClick={() => setIsSleepMenuOpen((prev) => !prev)}
-                  className={`player-tool-btn ${sleepTimer.endsAt || sleepTimer.endOfEpisode ? 'active' : ''}`}
-                  title="睡眠定時器：時間到自動停止播放"
-                  aria-label="睡眠定時器"
-                  aria-expanded={isSleepMenuOpen}
-                  aria-haspopup="menu"
-                >
-                  <Icon name="moon" />
-                  {!sleepTimer.endsAt && !sleepTimer.endOfEpisode && <span className="sheet-label">睡眠定時</span>}
-                  {sleepTimer.endsAt && (
-                    <span className="sleep-countdown">{formatSleepRemaining(sleepTimer.endsAt)}</span>
-                  )}
-                  {sleepTimer.endOfEpisode && <span className="sleep-countdown">集末</span>}
-                </button>
-
-                {isSleepMenuOpen && (
-                  <div className="sleep-timer-menu" role="menu">
-                    <div className="sleep-menu-title"><Icon name="moon" size={1} /> 睡眠定時器</div>
-                    {[10, 15, 30, 45, 60, 90].map((minutes) => (
-                      <button
-                        key={minutes}
-                        role="menuitem"
-                        className="sleep-menu-item"
-                        onClick={() => {
-                          setSleepMinutes(minutes);
-                          setIsSleepMenuOpen(false);
-                        }}
-                      >
-                        {minutes} 分鐘後停止
-                      </button>
-                    ))}
-                    <button
-                      role="menuitem"
-                      className="sleep-menu-item"
-                      onClick={() => {
-                        setSleepEndOfEpisode();
-                        setIsSleepMenuOpen(false);
-                      }}
-                    >
-                      本集播完即停
-                    </button>
-                    {(sleepTimer.endsAt || sleepTimer.endOfEpisode) && (
-                      <button
-                        role="menuitem"
-                        className="sleep-menu-item cancel"
-                        onClick={() => {
-                          cancelSleepTimer();
-                          setIsSleepMenuOpen(false);
-                        }}
-                      >
-                        <Icon name="close" size={1} /> 取消定時
-                      </button>
-                    )}
-                    {sleepTimer.endsAt && (
-                      <div className="sleep-menu-hint">
-                        將於 {sleepStopClock(sleepTimer.endsAt)} 停止播放
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
 
@@ -734,32 +706,133 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
               )}
             </div>
 
-            <a
-              href={currentTrack.proxyUrl}
-              download={currentTrack.filename}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="download-btn-sm"
-              title="下載音訊 MP3/M4A"
-              aria-label={`下載本集音訊：${currentTrack.filename}`}
-            >
-              <Icon name="download" />
-              <span className="sheet-label">下載本集</span>
-            </a>
+            {/* Desktop: these fold behind 「⋯」 (simplify.css); phones keep
+                them in the sheet as before (the wrapper is display: contents). */}
+            <div className="desk-more-widget" ref={deskMoreRef}>
+              <button
+                type="button"
+                className={`player-tool-btn desk-more-btn ${sleepTimer.endsAt || sleepTimer.endOfEpisode ? 'active' : ''}`}
+                onClick={() => setIsDeskMoreOpen((open) => !open)}
+                aria-expanded={isDeskMoreOpen}
+                aria-controls="player-more-group"
+                aria-label="更多：書籤、播放順序、睡眠定時、下載、複製連結"
+                title="更多"
+              >
+                <Icon name="more" />
+                {sleepTimer.endsAt && <span className="sleep-countdown">{formatSleepRemaining(sleepTimer.endsAt)}</span>}
+                {sleepTimer.endOfEpisode && <span className="sleep-countdown">集末</span>}
+              </button>
+              <div className="player-more-group" id="player-more-group">
+              <div className="player-extra-controls">
+                <span className="desktop-only-inline">
+                  <BookmarkButton />
+                </span>
+                <button
+                  onClick={cycleRepeatMode}
+                  className={`player-tool-btn repeat-${repeatMode} ${repeatMode !== 'off' ? 'active' : ''}`}
+                  title={`循環模式：${REPEAT_LABELS[repeatMode]}（點擊切換）`}
+                  aria-label={`循環模式：${REPEAT_LABELS[repeatMode]}`}
+                >
+                  {/* Three distinct glyphs: 'off' and 'all' used to share 🔁 and
+                      differed only by colour. */}
+                  <Icon name={repeatMode === 'one' ? 'repeat-one' : repeatMode === 'all' ? 'repeat' : 'arrow-right'} />
+                  <span className="sheet-label">{REPEAT_SHORT[repeatMode]}</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={copyEpisodeLink}
-              className="download-btn-sm"
-              title="複製這一集的連結，可分享給他人"
-              aria-label="複製本集連結"
-            >
-              <Icon name={copyState === 'copied' ? 'check' : copyState === 'failed' ? 'alert' : 'link'} />
-              <span className="sheet-label">{copyState === 'copied' ? '已複製' : '複製連結'}</span>
-            </button>
-            <span className="visually-hidden" role="status" aria-live="polite">
-              {copyState === 'copied' ? '已複製本集連結' : copyState === 'failed' ? '無法複製連結' : ''}
-            </span>
+                <div className="sleep-timer-widget" ref={sleepWidgetRef}>
+                  <button
+                    onClick={() => setIsSleepMenuOpen((prev) => !prev)}
+                    className={`player-tool-btn ${sleepTimer.endsAt || sleepTimer.endOfEpisode ? 'active' : ''}`}
+                    title="睡眠定時器：時間到自動停止播放"
+                    aria-label="睡眠定時器"
+                    aria-expanded={isSleepMenuOpen}
+                    aria-haspopup="menu"
+                  >
+                    <Icon name="moon" />
+                    {!sleepTimer.endsAt && !sleepTimer.endOfEpisode && <span className="sheet-label">睡眠定時</span>}
+                    {sleepTimer.endsAt && (
+                      <span className="sleep-countdown">{formatSleepRemaining(sleepTimer.endsAt)}</span>
+                    )}
+                    {sleepTimer.endOfEpisode && <span className="sleep-countdown">集末</span>}
+                  </button>
+
+                  {isSleepMenuOpen && (
+                    <div className="sleep-timer-menu" role="menu">
+                      <div className="sleep-menu-title"><Icon name="moon" size={1} /> 睡眠定時器</div>
+                      {[10, 15, 30, 45, 60, 90].map((minutes) => (
+                        <button
+                          key={minutes}
+                          role="menuitem"
+                          className="sleep-menu-item"
+                          onClick={() => {
+                            setSleepMinutes(minutes);
+                            setIsSleepMenuOpen(false);
+                          }}
+                        >
+                          {minutes} 分鐘後停止
+                        </button>
+                      ))}
+                      <button
+                        role="menuitem"
+                        className="sleep-menu-item"
+                        onClick={() => {
+                          setSleepEndOfEpisode();
+                          setIsSleepMenuOpen(false);
+                        }}
+                      >
+                        本集播完即停
+                      </button>
+                      {(sleepTimer.endsAt || sleepTimer.endOfEpisode) && (
+                        <button
+                          role="menuitem"
+                          className="sleep-menu-item cancel"
+                          onClick={() => {
+                            cancelSleepTimer();
+                            setIsSleepMenuOpen(false);
+                          }}
+                        >
+                          <Icon name="close" size={1} /> 取消定時
+                        </button>
+                      )}
+                      {sleepTimer.endsAt && (
+                        <div className="sleep-menu-hint">
+                          將於 {sleepStopClock(sleepTimer.endsAt)} 停止播放
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <a
+                href={currentTrack.proxyUrl}
+                download={currentTrack.filename}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="download-btn-sm"
+                title="下載音訊 MP3/M4A"
+                aria-label={`下載本集音訊：${currentTrack.filename}`}
+              >
+                <Icon name="download" />
+                <span className="sheet-label">下載本集</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={copyEpisodeLink}
+                className="download-btn-sm"
+                title="複製這一集的連結，可分享給他人"
+                aria-label="複製本集連結"
+              >
+                <Icon name={copyState === 'copied' ? 'check' : copyState === 'failed' ? 'alert' : 'link'} />
+                <span className="sheet-label">{copyState === 'copied' ? '已複製' : '複製連結'}</span>
+              </button>
+              <span className="visually-hidden" role="status" aria-live="polite">
+                {copyState === 'copied' ? '已複製本集連結' : copyState === 'failed' ? '無法複製連結' : ''}
+              </span>
+
+              </div>
+            </div>
 
             <button
               onClick={() => {
@@ -768,8 +841,9 @@ export default function GlobalAudioPlayer({ onOpenPlayingCourse }: GlobalAudioPl
               }}
               className="toggle-btn"
               title="隱藏播放列 (可在右下角隨時展開)"
+              aria-label="隱藏播放列"
             >
-              <Icon name="chevron-down" size={1} /> 隱藏<span className="mobile-only-text">播放列</span>
+              <Icon name="chevron-down" size={1} /> <span className="toggle-btn-label">隱藏<span className="mobile-only-text">播放列</span></span>
             </button>
           </div>
         </div>

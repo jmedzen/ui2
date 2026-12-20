@@ -5,8 +5,6 @@ import { SITE_NAME, SITE_SUBTITLE } from '@/lib/siteName';
 import { RELATED_SITES } from '@/lib/relatedSites';
 
 interface SiteColophonProps {
-  /** Draw the hairline-and-seal ornament above (pages without one of their own). */
-  ornament?: boolean;
   /** Internal links (首頁, 本課分類, …), shown under the related sites. */
   links?: React.ReactNode;
   /** Element to focus after 回到頂端 (e.g. the course title). */
@@ -28,28 +26,25 @@ export function scrollPageToTop(focusId?: string) {
 }
 
 /**
- * The site's closing block, shared by the course page and the home page:
- * 回到頂端, the site name, the sister sites, internal links and fine print.
+ * The site's closing block, shared by the course page and the home page.
+ * v3.1.0 compact layout: one row with the seal, the site name and 回到頂端,
+ * then the three sister sites, then the fine print. Kept on every page so a
+ * reader who reaches the end still has somewhere to go.
  */
-export default function SiteColophon({ ornament, links, topFocusId, children }: SiteColophonProps) {
+export default function SiteColophon({ links, topFocusId, children }: SiteColophonProps) {
   return (
     <div className="site-colophon">
-      {ornament && (
-        <div className="cf-ornament" aria-hidden="true">
-          <span className="cf-ornament-line" />
-          <span className="cf-seal">玅</span>
-          <span className="cf-ornament-line" />
+      <div className="sc-head">
+        <span className="cf-seal" aria-hidden="true">玅</span>
+        <div className="sc-brand">
+          <span className="sc-brand-name">{SITE_NAME}</span>
+          <span className="sc-brand-sub">{SITE_SUBTITLE}</span>
         </div>
-      )}
-      <button type="button" className="sc-top" onClick={() => scrollPageToTop(topFocusId)}>
-        <span aria-hidden="true">↑</span> 回到頂端
-      </button>
-      <div className="sc-brand">
-        <span className="sc-brand-name">{SITE_NAME}</span>
-        <span className="sc-brand-sub">{SITE_SUBTITLE}</span>
+        <button type="button" className="sc-top" onClick={() => scrollPageToTop(topFocusId)}>
+          <span aria-hidden="true">↑</span> 回到頂端
+        </button>
       </div>
       <nav className="sc-sites" aria-label="相關網站">
-        <span className="sc-sites-label">相關網站</span>
         <ul>
           {RELATED_SITES.map((site) => (
             <li key={site.url}>

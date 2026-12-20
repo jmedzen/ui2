@@ -1,0 +1,676 @@
+/**
+ * v3.1.0 UI simplification (2026-12-20): each fact shown once, empty blocks
+ * left out, low-use controls behind 「⋯」.
+ *
+ * Loaded after refine.css so these rules win. CSS only in the browser: no
+ * extra Worker request, D1 read or R2 operation (Cloudflare Free plan).
+ */
+
+/* ── Shared 「⋯」 menu (components/MoreMenu.tsx) ─────────────────────── */
+.more-menu {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.more-menu-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.more-menu-btn:hover,
+.more-menu-btn.active {
+  color: var(--gold-accent);
+  border-color: var(--gold-accent);
+}
+
+.more-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 60;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  box-shadow: 0 10px 30px var(--shadow-strong, rgba(0, 0, 0, 0.18));
+}
+
+.more-menu-list.align-end {
+  right: 0;
+}
+
+.more-menu-list.align-start {
+  left: 0;
+}
+
+.more-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-subhead);
+  text-align: left;
+  cursor: pointer;
+}
+
+.more-menu-item:hover:not(:disabled),
+.more-menu-item:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+
+.more-menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.more-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.more-menu-hint {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+/* ── Home: title + (phone) search, no card ─────────────────────────────── */
+.home-hero-card.home-hero-slim {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 4px 0 0;
+  overflow: visible;
+}
+
+.home-hero-slim .home-hero-title {
+  margin-bottom: 0;
+}
+
+.home-hero-slim .home-search {
+  margin-top: 12px;
+}
+
+@media (min-width: 961px) {
+  /* The sidebar search is always there on wide screens. */
+  .home-hero-slim .home-search {
+    display: none;
+  }
+}
+
+/* 從這裡開始: each path is one tappable card. */
+.learning-path-card {
+  position: relative;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  gap: 4px;
+  padding: 16px 40px 16px 18px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.learning-path-card:hover,
+.learning-path-card:focus-visible {
+  border-color: var(--gold-accent);
+  background: var(--bg-hover);
+}
+
+.learning-path-card-title {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.learning-path-card-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.learning-path-card-chevron {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.3em;
+  color: var(--text-muted);
+}
+
+/* 今日推薦: three quiet rows. */
+.home-pick-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-card);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.home-pick:hover,
+.home-pick:focus-visible {
+  border-color: var(--gold-accent);
+  background: var(--bg-hover);
+}
+
+.home-pick-icon {
+  color: var(--gold-accent);
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+.home-pick-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-pick-title {
+  font-weight: 700;
+  font-size: var(--text-callout);
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.home-pick-meta {
+  font-size: var(--text-footnote);
+  color: var(--text-secondary);
+}
+
+.home-pick-chevron {
+  color: var(--text-muted);
+  font-size: 1.3em;
+}
+
+@media (max-width: 1179px) {
+  .home-pick-list {
+    grid-template-columns: 1fr;
+    gap: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--bg-card);
+  }
+
+  .home-pick {
+    border: none;
+    border-radius: 0;
+  }
+
+  .home-pick + .home-pick {
+    border-top: 1px solid var(--border-color);
+  }
+}
+
+/* ── 關於本站 (設定) ────────────────────────────────────────────────── */
+.about-tagline {
+  color: var(--gold-accent);
+}
+
+.about-intro {
+  margin: 8px 0 12px;
+  font-size: var(--text-subhead);
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+
+.about-stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: var(--text-footnote);
+  color: var(--text-secondary);
+}
+
+.about-stats strong {
+  font-family: var(--font-serif);
+  font-size: var(--text-callout);
+  color: var(--text-primary);
+  margin-right: 2px;
+}
+
+/* ── Footer (components/SiteColophon.tsx): compact, on every page ────── */
+.site-colophon {
+  align-items: stretch;
+  gap: 14px;
+  padding: 20px 0 18px;
+  border-top: 1px solid var(--border-color);
+  text-align: left;
+}
+
+.sc-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sc-head .cf-seal {
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.sc-brand {
+  flex: 1;
+  align-items: flex-start;
+  gap: 0;
+  margin-top: 0;
+  min-width: 0;
+}
+
+.sc-brand-name {
+  font-size: var(--text-callout);
+  letter-spacing: 0.08em;
+  margin-right: 0;
+}
+
+.sc-brand-sub {
+  letter-spacing: 0.04em;
+}
+
+.sc-top {
+  border: none;
+  background: none;
+  padding: 6px 4px;
+  color: var(--gold-accent);
+  font-weight: 500;
+}
+
+.sc-top:hover,
+.sc-top:focus-visible {
+  transform: none;
+  text-decoration: underline;
+}
+
+.sc-sites {
+  max-width: none;
+  align-items: stretch;
+  margin-top: 0;
+}
+
+.sc-sites ul {
+  gap: 10px;
+  border: none;
+  background: none;
+  border-radius: 0;
+  overflow: visible;
+  padding: 0;
+  margin: 0;
+}
+
+.sc-sites li + li {
+  border-left: none;
+}
+
+.sc-sites a {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.sc-site-name {
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.sc-fine {
+  align-self: center;
+  max-width: none;
+  text-align: center;
+}
+
+.home-site-footer {
+  margin-top: 8px;
+}
+
+@media (max-width: 960px) {
+  .sc-sites ul {
+    gap: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .sc-sites a {
+    border: none;
+    border-radius: 0;
+    background: none;
+    padding: 12px 16px;
+  }
+
+  .sc-sites li + li {
+    border-top: 1px solid var(--border-color);
+  }
+}
+
+/* ── Course page: one line of facts, quiet header actions ───────────── */
+.course-header-card .course-meta-tags {
+  display: none;
+}
+
+.course-meta-line,
+.course-header-card .course-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-footnote);
+  line-height: 1.5;
+}
+
+.course-meta-line .course-level {
+  display: inline-block;
+  margin-right: 10px;
+}
+
+.course-meta-part + .course-meta-part::before {
+  content: '・';
+  color: var(--text-muted);
+}
+
+.course-header-card .course-series-nav {
+  margin-top: 6px;
+}
+
+.course-favorite-btn.icon-only {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+
+.course-header-actions {
+  align-items: center;
+}
+
+/* ── Episode list: the shared name once, quiet row actions ──────────── */
+.episodes-common-prefix {
+  margin: 4px 2px 10px;
+  font-size: var(--text-footnote);
+  color: var(--text-muted);
+}
+
+.episode-actions .play-track-btn .episode-btn-label,
+.episode-actions .download-track-link .episode-btn-label {
+  display: none;
+}
+
+.episode-item {
+  cursor: pointer;
+}
+
+@media (min-width: 961px) and (hover: hover) {
+  /* 下載 shows on the row under the pointer (and on keyboard focus). */
+  .episode-item .download-track-link {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .episode-item:hover .download-track-link,
+  .episode-item:focus-within .download-track-link,
+  .episode-item.playing .download-track-link {
+    opacity: 1;
+  }
+}
+
+/* ── Sidebar: 展開/摺疊 behind 「⋯」, count only while filtering ─────── */
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-row .media-filter-pills {
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-row .more-menu-btn {
+  width: 40px;
+  height: 40px;
+}
+
+.tree-actions {
+  justify-content: flex-end;
+}
+
+.media-filter-pills {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+}
+
+.media-filter-pills .filter-pill {
+  border-color: transparent;
+  background: transparent;
+  min-height: 36px;
+}
+
+.media-filter-pills .filter-pill.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+  box-shadow: 0 1px 2px var(--shadow-color, rgba(0, 0, 0, 0.08));
+}
+
+@media (max-width: 960px) {
+  .media-filter-pills .filter-pill {
+    min-height: 44px;
+  }
+}
+
+/* ── Desktop player bar: 9 controls, the rest behind 「⋯」 ────────────── */
+.desk-more-widget,
+.player-more-group {
+  display: contents;
+}
+
+.desk-more-btn {
+  display: none;
+}
+
+.rate-menu-steps {
+  display: none;
+}
+
+/* 「加書籤」 is spelled out only in the desktop 「⋯」 panel. */
+.bookmark-label {
+  display: none;
+}
+
+@media (min-width: 961px) {
+  .global-player-info .status-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  /* − / + beside the speed: the menu on the value has the fine steps. */
+  .global-player-tools .speed-stepper .speed-step-btn {
+    display: none;
+  }
+
+  .rate-menu-steps {
+    display: flex;
+    gap: 4px;
+    border-top: 1px solid var(--border-color);
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+
+  .rate-menu-steps .sleep-menu-item {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .desk-more-widget {
+    display: block;
+    position: relative;
+  }
+
+  .desk-more-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .player-more-group {
+    display: none;
+  }
+
+  .global-player-bar.desk-more-open .player-more-group {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    min-width: 200px;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    box-shadow: 0 10px 30px var(--shadow-strong, rgba(0, 0, 0, 0.18));
+  }
+
+  .desk-more-open .player-more-group .player-extra-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .desk-more-open .player-more-group .player-tool-btn,
+  .desk-more-open .player-more-group .download-btn-sm,
+  .desk-more-open .player-more-group .desktop-only-inline > * {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: none;
+    background: transparent;
+  }
+
+  .desk-more-open .player-more-group .player-tool-btn:hover,
+  .desk-more-open .player-more-group .download-btn-sm:hover {
+    background: var(--bg-hover);
+  }
+
+  .global-player-bar.desk-more-open .player-more-group .player-tool-btn .sheet-label,
+  .global-player-bar.desk-more-open .player-more-group .sheet-label {
+    display: inline;
+    font-size: var(--text-subhead);
+    color: var(--text-primary);
+  }
+
+  .desk-more-open .player-more-group .desktop-only-inline {
+    display: block;
+  }
+
+  /* The sleep menu opens beside the panel, not over it. */
+  .desk-more-open .player-more-group .sleep-timer-menu {
+    right: calc(100% + 12px);
+    bottom: 0;
+    left: auto;
+    top: auto;
+  }
+
+  /* Volume: the icon; the slider slides out under the pointer. */
+  .volume-widget .volume-slider-sm {
+    width: 0;
+    opacity: 0;
+    transition: width 0.15s ease, opacity 0.15s ease;
+  }
+
+  .volume-widget:hover .volume-slider-sm,
+  .volume-widget:focus-within .volume-slider-sm {
+    width: 84px;
+    opacity: 1;
+  }
+
+  .global-player-tools .toggle-btn .toggle-btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 961px) {
+  .global-player-bar.desk-more-open .player-more-group .bookmark-label {
+    display: inline;
+  }
+
+  .desk-more-open .player-more-group .player-tool-btn,
+  .desk-more-open .player-more-group .download-btn-sm {
+    color: var(--text-primary);
+    font-size: var(--text-subhead);
+  }
+}
+
+@media (min-width: 961px) {
+  /* 依序播放 (repeat off) is a normal choice in the panel, not a dimmed one. */
+  .global-player-bar.desk-more-open .player-more-group .player-tool-btn.repeat-off,
+  .global-player-bar.desk-more-open .player-more-group .player-tool-btn.repeat-off .sheet-label {
+    color: var(--text-primary);
+  }
+}

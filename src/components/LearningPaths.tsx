@@ -117,20 +117,19 @@ export default function LearningPaths({ courses, onSelectCourse, onStartCourse }
     <section className="learning-path-section" aria-labelledby="learning-path-title">
       <div className="section-header">
         <h2 className="section-title" id="learning-path-title">從這裡開始</h2>
-        <span className="section-subtitle">不知道從哪一部聽起？選一條路徑，依序研讀</span>
       </div>
       <div className="learning-path-cards">
         {LEARNING_PATHS.map((p) => {
           const count = pathProgress(p, courses, []).steps.length;
           if (count === 0) return null;
           return (
-            <div key={p.id} className="learning-path-card">
-              <h3 className="learning-path-card-title">{p.title}</h3>
-              <p className="learning-path-card-desc">{p.summary}</p>
-              <button type="button" className="home-action-btn secondary" onClick={() => choose(p)}>
-                開始這條路徑（{count} 步）
-              </button>
-            </div>
+            <button key={p.id} type="button" className="learning-path-card" onClick={() => choose(p)}>
+              <span className="learning-path-card-title">{p.title}</span>
+              <span className="learning-path-card-desc">
+                {p.summary.replace(/。$/, '')}・{count} 步
+              </span>
+              <span className="learning-path-card-chevron" aria-hidden="true">›</span>
+            </button>
           );
         })}
       </div>

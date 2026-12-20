@@ -60,3 +60,66 @@ export function episodeTitle(index: number, name: string, courseTitle?: string):
   if (courseTitle && /^\d{1,3}$/.test(short) && Number(short) === index + 1) return `第 ${index + 1} 集`;
   return `第 ${index + 1} 集・${short}`;
 }
+
+/** Characters an episode name is split at when a shared beginning is cut off. */
+const PREFIX_BREAK = /[\s.\-_．・·、:：|｜()（）]/;
+
+/**
+ * The beginning every episode name in a list shares (v3.1.0), so the list can
+ * say it once above the rows and each row keeps only what tells it apart:
+ * 「無量壽經第24-26章-法雲寺1996-1a … -3b」 → prefix 「無量壽經第24-26章-法雲寺1996」,
+ * rows 「1a」…「3b」. The cut is made at a separator, never inside a word or
+ * number, and only when at least 2 names share 4 or more characters and every
+ * row keeps something. `names` are already cleaned (cleanEpisodeName).
+ */
+export function commonEpisodePrefix(names: readonly string[]): string {
+  if (names.length < 2) return '';
+  let prefix = names[0];
+  for (const name of names) {
+    let i = 0;
+    while (i < prefix.length && i < name.length && prefix[i] === name[i]) i++;
+    prefix = prefix.slice(0, i);
+    if (!prefix) return '';
+  }
+  // Back up to a word boundary so 「…1996-1」 never loses half a number:
+  // after a separator, or where a title in CJK meets a number (「金剛經|01」).
+  const isBoundary = (at: number) =>
+    at === 0 ||
+    PREFIX_BREAK.test(prefix[at - 1]) ||
+    names.every((n) => n.length === at || PREFIX_BREAK.test(n[at])) ||
+    (!/[0-9A-Za-z]/.test(prefix[at - 1]) && names.every((n) => /[0-9]/.test(n[at] ?? '')));
+  let cut = prefix.length;
+  while (cut > 0 && !isBoundary(cut)) cut--;
+  const shared = prefix.slice(0, cut);
+  const label = shared.replace(/[\s.\-_．・·、:：|｜(（]+$/, '');
+  // Too short to help, or only a year (「2002」 alone says little as a heading).
+  if (label.length < 4 || /^\d+$/.test(label)) return '';
+  if (names.some((n) => !n.slice(cut).replace(SEPARATORS, ''))) return '';
+  return shared;
+}
+
+/** A row's name once the list's shared beginning is cut off. */
+export function episodeRowName(name: string, prefix: string, index: number): string {
+  if (!prefix || !name.startsWith(prefix)) return name;
+  const rest = name.slice(prefix.length).replace(SEPARATORS, '');
+  if (!rest) return name;
+  // A bare number repeats the row's own number.
+  return /^\d{1,4}$/.test(rest) && Number(rest) === index + 1 ? `第 ${index + 1} 集` : rest;
+}
+
+/** The shared beginning as a heading: without the separator it ended on. */
+export function episodePrefixLabel(prefix: string): string {
+  return prefix.replace(/[\s.\-_．・·、:：|｜(（]+$/, '');
+}
+
+/**
+ * 「第 1 集・1a」 for the player bar: like episodeTitle, with the list's shared
+ * beginning (commonEpisodePrefix) left out too.
+ */
+export function playerEpisodeTitle(index: number, name: string, courseTitle?: string, prefix = ''): string {
+  const row = episodeRowName(cleanEpisodeName(name, courseTitle), prefix, index);
+  const label = `第 ${index + 1} 集`;
+  if (row === label) return label;
+  if (courseTitle && /^\d{1,3}$/.test(row) && Number(row) === index + 1) return label;
+  return `${label}・${row}`;
+}
