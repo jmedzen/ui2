@@ -14,9 +14,8 @@ import type { CourseItem } from '@/types/course';
 import {
   AUDIO_EXTS,
   extractFilename,
-  sortVolumes,
-  type AudioTrackInfo,
-  type FileEntry
+  nestedAudioFiles,
+  type AudioTrackInfo
 } from '@/lib/courseMedia';
 
 export interface AudioTracksState {
@@ -93,69 +92,7 @@ export async function discoverAudioTracks(
 
       // Case 2: Object response
       if (listData && typeof listData === 'object') {
-        // Case 2a: Single folder object { audio: [...], video: [...], bilu: [...] }
-        if (Array.isArray(listData.audio) || Array.isArray(listData.video) || Array.isArray(listData.bilu)) {
-          const audios = (listData.audio || [])
-            .map(extractFilename)
-            .filter((fn: string) => AUDIO_EXTS.includes('.' + fn.split('.').pop()?.toLowerCase()))
-            .sort((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-          return {
-            path: aPath,
-            tracks: audios.map((fn: string) => ({ filename: fn, subPath: `audio/${fn}` })),
-            volumes: []
-          };
-        }
-
-        // Case 2b: Multi-volume course (e.g. 瑜伽師地論．本地分 with 51 volumes)
-        const sortedVols = sortVolumes(Object.keys(listData));
-        const parsedTracks: { filename: string; subPath: string; volume?: string }[] = [];
-
-        sortedVols.forEach((vol) => {
-          const vData = listData[vol];
-          let audioList: FileEntry[] = [];
-          let audioSubfolder = 'audio';
-
-          if (Array.isArray(vData)) {
-            audioList = vData;
-            audioSubfolder = '';
-          } else if (vData && typeof vData === 'object') {
-            if (Array.isArray(vData.audio)) {
-              audioList = vData.audio;
-              audioSubfolder = 'audio';
-            } else {
-              for (const subKey of Object.keys(vData)) {
-                if (Array.isArray(vData[subKey])) {
-                  const sample = vData[subKey][0];
-                  if (typeof sample === 'string' && AUDIO_EXTS.some((ext: string) => sample.toLowerCase().endsWith(ext))) {
-                    audioList = vData[subKey];
-                    audioSubfolder = subKey;
-                    break;
-                  }
-                }
-              }
-            }
-          }
-
-          const validFiles = audioList
-            .map(extractFilename)
-            .filter((fn: string) => AUDIO_EXTS.includes('.' + fn.split('.').pop()?.toLowerCase()))
-            .sort((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-
-          validFiles.forEach((fn: string) => {
-            const subPath = audioSubfolder ? `${vol}/${audioSubfolder}/${fn}` : `${vol}/${fn}`;
-            parsedTracks.push({
-              filename: fn,
-              subPath,
-              volume: vol
-            });
-          });
-        });
-
-        return {
-          path: aPath,
-          tracks: parsedTracks,
-          volumes: sortedVols
-        };
+        return { path: aPath, ...nestedAudioFiles(listData as Record<string, unknown>) };
       }
 
       return { path: aPath, tracks: [], volumes: [] };

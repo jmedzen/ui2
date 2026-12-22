@@ -65,6 +65,53 @@ export const sortVolumes = (vols: string[]): string[] => {
   });
 };
 
+const isAudioName = (name: string): boolean => AUDIO_EXTS.includes('.' + name.split('.').pop()?.toLowerCase());
+
+const audioNames = (entries: unknown): string[] =>
+  (Array.isArray(entries) ? (entries as FileEntry[]) : [])
+    .map(extractFilename)
+    .filter(isAudioName)
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+
+/**
+ * The audio files in a listing that came back as an object: one folder
+ * (`{ audio, video, bilu }`) or a course in volumes (瑜伽師地論．本地分, 51 of
+ * them). Shared by the course page and the nightly repair, so the episode
+ * count in the catalog is the count the page shows (audit 2026-12-22, U6).
+ */
+export function nestedAudioFiles(listing: Record<string, unknown>): {
+  tracks: { filename: string; subPath: string; volume?: string }[];
+  volumes: string[];
+} {
+  if (Array.isArray(listing.audio) || Array.isArray(listing.video) || Array.isArray(listing.bilu)) {
+    return { tracks: audioNames(listing.audio).map((fn) => ({ filename: fn, subPath: `audio/${fn}` })), volumes: [] };
+  }
+  const volumes = sortVolumes(Object.keys(listing));
+  const tracks = volumes.flatMap((volume) => {
+    const content = listing[volume];
+    let folder = '';
+    let files: unknown = content;
+    if (content && typeof content === 'object' && !Array.isArray(content)) {
+      const sub = content as Record<string, unknown>;
+      folder = 'audio';
+      if (!Array.isArray(sub.audio)) {
+        folder =
+          Object.keys(sub).find((key) => {
+            const sample = Array.isArray(sub[key]) ? (sub[key] as unknown[])[0] : null;
+            return typeof sample === 'string' && isAudioName(sample);
+          }) ?? '';
+      }
+      files = folder ? sub[folder] : [];
+    }
+    return audioNames(files).map((fn) => ({
+      filename: fn,
+      subPath: folder ? `${volume}/${folder}/${fn}` : `${volume}/${fn}`,
+      volume
+    }));
+  });
+  return { tracks, volumes };
+}
+
 /**
  * Builds a canonical identity for a discovered PDF.
  *

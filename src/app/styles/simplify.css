@@ -674,3 +674,83 @@
     color: var(--text-primary);
   }
 }
+
+/* ── v3.1.2: audit 2026-12-22 (U1–U5) and the 404 page ───────────────── */
+.not-found-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+.not-found-page a {
+  text-decoration: none;
+}
+
+.video-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Same shape as 「⋯」 beside it. */
+.course-favorite-btn.icon-only {
+  border-radius: 10px;
+}
+
+@media (min-width: 961px) {
+  /* The search box and the 閱讀方式 switch sat on the tabs' underline. */
+  .content-card > .tab-navigation {
+    margin-bottom: 16px;
+  }
+}
+
+@media (max-width: 960px) {
+  /* The closed drawer is off screen, but its shadow reached 29 px back in. */
+  .sidebar-wrapper:not(.mobile-open),
+  .app-root.is-mobile-screen .sidebar-wrapper:not(.mobile-open) {
+    box-shadow: none;
+  }
+
+  /* Switching tabs scrolls the card to the top: stop under the top bar, or
+     the sticky tabs cover the first heading. */
+  .content-card {
+    scroll-margin-top: var(--nav-h);
+  }
+
+  .course-favorite-btn.icon-only,
+  .course-more .more-menu-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* 上一集 / 選集 / 下一集 in one row, 自動連播 under them. */
+  .video-nav-control-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .video-nav-control-bar .video-dropdown-wrapper {
+    min-width: 0;
+  }
+
+  /* Arrows only (the label is spoken), so the picker can show the title. */
+  .video-nav-control-bar .video-nav-btn {
+    width: 48px;
+    padding: 0;
+  }
+
+  .video-nav-label {
+    display: none;
+  }
+
+  .video-nav-control-bar .auto-next-toggle {
+    grid-column: 1 / -1;
+  }
+}

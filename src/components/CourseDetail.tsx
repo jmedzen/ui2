@@ -1185,7 +1185,10 @@ export default function CourseDetail({
                   loading forever (e.g. after an upstream 502). */}
               <Icon name="video" />
               <span className="tab-label">影音</span>
-              <span className="tab-count">{isLoadingVideo ? '載入中' : videoTracks.length}</span>
+              {/* A list that failed has no count: 「0」 said there were none (U7). */}
+              {videoError === null && (
+                <span className="tab-count">{isLoadingVideo ? '載入中' : videoTracks.length}</span>
+              )}
             </button>
           )}
           {/* No handouts: no 講義 tab (v3.1.0). Shown while the list loads or fails. */}
