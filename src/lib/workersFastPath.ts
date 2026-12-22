@@ -19,6 +19,7 @@
  * which stay as the fallback and for the Node build. Anything this module does
  * not recognise returns null and goes to OpenNext as before.
  */
+import { documentHeaders } from './documentHeaders';
 import { fetchUpstream, UpstreamPolicyError, UpstreamTimeoutError } from './upstream';
 import { isActiveDocumentType, upstreamRequestHeaders } from './proxyPolicy';
 import {
@@ -56,6 +57,7 @@ export async function workersFastPath(
 ): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname;
+  if ((request.method === 'GET' || request.method === 'HEAD') && isShellPath(path)) return pageShell(request, url, env);
   if (request.method === 'GET') {
     if (path === '/api/proxy') return proxyGet(request, url, env, ctx, options);
     if (path === '/api/courses') {
@@ -72,6 +74,51 @@ export async function workersFastPath(
     return listFiles(request, options);
   }
   return null;
+}
+
+/* ------------------------------------------------------------------ *
+ * Page shell
+ * ------------------------------------------------------------------ */
+
+/**
+ * Every page of the app is the same prerendered HTML (next.config.ts rewrites
+ * these paths to `/`); the browser reads the URL and draws the course.
+ */
+const SHELL_PATH = /^\/(?:course\/[^/]+(?:\/ep\/[^/]+)?|dir(?:\/[^/]+){0,3})?$/;
+
+export function isShellPath(path: string): boolean {
+  return SHELL_PATH.test(path);
+}
+
+/**
+ * Serves the prerendered page from Workers Static Assets. Through OpenNext a
+ * page view was the site's most expensive request (Next routing plus the Node
+ * middleware, about five times an API call; audit 2026-12-22, P2). `/` itself
+ * normally never reaches the Worker: the build stores it as a static
+ * index.html (scripts/cf-static-shell.ts). Null (no such asset, as in a build
+ * without that step) leaves the page to OpenNext.
+ */
+async function pageShell(request: Request, url: URL, env: WorkersEnv): Promise<Response | null> {
+  // A React Server Components request wants Next's payload, not HTML.
+  if (!env.ASSETS || request.headers.has('rsc')) return null;
+  let asset: Response;
+  try {
+    const headers = new Headers();
+    const etag = request.headers.get('if-none-match');
+    if (etag) headers.set('If-None-Match', etag);
+    asset = await env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method, headers }));
+  } catch (error) {
+    console.error('[Shell] asset fetch failed:', error);
+    return null;
+  }
+  if (asset.status !== 200 && asset.status !== 304) {
+    await asset.body?.cancel().catch(() => {});
+    return null;
+  }
+  const headers = new Headers(asset.headers);
+  for (const [name, value] of documentHeaders()) headers.set(name, value);
+  headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+  return new Response(asset.body, { status: asset.status, headers });
 }
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {

@@ -146,15 +146,6 @@ test('Whole-site leak hardening', async (t) => {
     );
   });
 
-  await t.test('VideoPlayer checks the cache with a bounded, cached-aware watcher', () => {
-    const src = read('src/components/VideoPlayer.tsx');
-    // The 3 s interval (and its hand-rolled visibility restart) was replaced by
-    // watchServerCache, which stops on success and after a few tries (audit M1).
-    assert.match(src, /if \(!currentProxyUrl \|\| isServerCached \|\| activeRoute === 'direct'\) return;/);
-    assert.match(src, /return watchServerCache\(currentProxyUrl/);
-    assert.doesNotMatch(src, /setInterval\(check, 3000\)/);
-  });
-
   await t.test('recent-course ids are validated and bounded', () => {
     // The logic moved out of TreeNav into a store shared by the reader and the
     // writer, so the invariants are asserted where they now live.
@@ -278,17 +269,8 @@ test('Whole-site leak hardening', async (t) => {
     assert.match(src, /fileStream\.once\('error', releaseInUse\);/);
   });
 
-  await t.test('speedTester releases the probe body on non-ok responses', () => {
-    const src = read('src/lib/speedTester.ts');
-    assert.match(src, /await res\.body\?\.cancel\(\)\.catch\(\(\) => \{\}\);/);
-  });
-
-  await t.test('AudioContext guards async continuations and finite time values', () => {
+  await t.test('AudioContext guards finite time values', () => {
     const src = read('src/context/AudioContext.tsx');
-
-    // Continuations must bail after unmount, not only on a stale request id.
-    assert.match(src, /const isMountedRef = useRef<boolean>\(true\);/);
-    assert.match(src, /if \(!isMountedRef\.current \|\| reqId !== playRequestIdRef\.current\) return;/);
 
     // NaN currentTime/duration must not reach the UI.
     assert.match(src, /setCurrentTime\(Number\.isFinite\(time\) \? time : 0\);/);
@@ -300,7 +282,7 @@ test('Whole-site leak hardening', async (t) => {
 
     // Volume and mute are applied from one place.
     assert.match(src, /const applyElementVolume = useCallback/);
-    assert.match(src, /applyElementVolume\(audioRef\.current, volume, isMuted\)/);
+    assert.match(src, /applyElementVolume\(audio, volume, isMuted\)/);
   });
 
   await t.test('PdfViewer supports Escape and does not reset on list refresh', () => {

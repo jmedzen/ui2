@@ -84,9 +84,9 @@ test('F1 — AudioContext keeps the chosen speed across load()', async (t) => {
     const playTrack = slice('const playTrack = useCallback', 'const togglePlay = useCallback');
 
     const applyAt = playTrack.indexOf(
-      'applyElementPlaybackRate(audioRef.current, playbackRateRef.current);'
+      'applyElementPlaybackRate(audio, playbackRateRef.current);'
     );
-    const loadAt = playTrack.indexOf('audioRef.current.load();');
+    const loadAt = playTrack.indexOf('audio.load();');
 
     assert.ok(applyAt >= 0, 'playTrack must apply the rate to the element');
     assert.ok(loadAt >= 0, 'playTrack must still call load()');
@@ -94,19 +94,21 @@ test('F1 — AudioContext keeps the chosen speed across load()', async (t) => {
 
     // The volume position across load() was verified to be fine (load does not
     // touch volume/muted) — it must not have been moved for the wrong reason.
-    assert.match(playTrack, /applyElementVolume\(audioRef\.current, volume, isMuted\);/);
+    assert.match(playTrack, /applyElementVolume\(audio, volume, isMuted\);/);
   });
 
   await t.test('handleEnded re-applies the rate on auto-advance', () => {
-    const handleEnded = slice('const handleEnded = () => {', 'audio.addEventListener(');
+    // Both the next episode and repeat-one start through this one function.
+    const handleEnded = slice('const startEpisode = (', 'const handleEnded = () => {');
+    assert.match(slice('const handleEnded = () => {', 'audio.addEventListener('), /startEpisode\(/);
 
     const applyAt = handleEnded.indexOf(
-      'applyElementPlaybackRate(audioRef.current, playbackRateRef.current);'
+      'applyElementPlaybackRate(audio, playbackRateRef.current);'
     );
-    const loadAt = handleEnded.indexOf('audioRef.current.load();');
+    const loadAt = handleEnded.indexOf('audio.load();');
 
     assert.ok(applyAt >= 0, 'the auto-advance path previously applied no rate at all');
-    assert.ok(loadAt >= 0, 'handleEnded must still call load()');
+    assert.ok(loadAt >= 0, 'startEpisode must call load()');
     assert.ok(applyAt < loadAt, 'the rate must be applied before load()');
   });
 
@@ -175,27 +177,25 @@ test('F2 — VideoPlayer keeps the chosen speed across an episode change', async
     assert.match(code, HELPER_WRITES_RATE, 'playbackRate must still be assigned');
   });
 
-  await t.test('the route effect re-applies the rate around its load()', () => {
-    // Anchored on the code that follows the effect, because the effect's own
-    // leading comment is stripped above.
+  await t.test('the source effect re-applies the rate around its load()', () => {
     const route = code.slice(
-      code.indexOf('let isMounted = true;\n    if (!currentProxyUrl) return;'),
-      code.indexOf('// Dynamic Cache Status Polling for Current Video')
+      code.indexOf('if (!currentProxyUrl || !video) return;'),
+      code.indexOf('const handleVideoPlay =')
     );
-    assert.ok(route.length > 0, 'the route effect must be locatable');
+    assert.ok(route.length > 0, 'the source effect must be locatable');
 
     const applyAt = route.indexOf(
-      'applyElementPlaybackRate(videoRef.current, playbackRateRef.current);'
+      'applyElementPlaybackRate(video, playbackRateRef.current);'
     );
-    const loadAt = route.indexOf('videoRef.current.load();');
+    const loadAt = route.indexOf('video.load();');
 
     assert.ok(applyAt >= 0, 'switching episodes assigned src+load() without re-applying the rate');
-    assert.ok(loadAt >= 0, 'the route effect must still call load()');
+    assert.ok(loadAt >= 0, 'the source effect must still call load()');
     assert.ok(applyAt < loadAt, 'the rate must be applied before load()');
 
     // The ordering regression is only fixed if the next episode actually goes
     // through this branch, i.e. the src comparison is still there.
-    assert.match(route, /if \(videoRef\.current\.getAttribute\('src'\) !== routeRes\.activeUrl\) \{/);
+    assert.match(route, /if \(video\.getAttribute\('src'\) === currentProxyUrl\) return;/);
   });
 
   await t.test('the speed state reaches the element, and the ref is kept in sync', () => {
@@ -206,17 +206,14 @@ test('F2 — VideoPlayer keeps the chosen speed across an episode change', async
       /useEffect\(\(\) => \{\s*\n\s*playbackRateRef\.current = playbackRate;\s*\n\s*applyElementPlaybackRate\(videoRef\.current, playbackRate\);/
     );
 
-    // `playbackRate` must NOT be a dependency of the route effect: that effect
-    // starts the route probe, so keying it on the rate would re-probe the media
-    // route on every speed click. The ref is what lets the rate reach the
-    // element there without that cost.
+    // `playbackRate` must NOT be a dependency of the source effect; the ref is
+    // what lets the rate reach the element there.
     assert.match(
       code,
-      /\}, \[currentTrackIndex, currentProxyUrl, currentSourceUrl\]\);/,
-      'the route effect must stay keyed on the episode only'
+      /\}, \[currentTrackIndex, currentProxyUrl\]\);/,
+      'the source effect must stay keyed on the episode only'
     );
-    // The proxy/source URLs are derived from `currentTrack`; depending on the
-    // object itself would re-probe on every cache-status rebuild.
+    // Derived from `currentTrack`, whose identity changes on every rebuild.
     assert.match(code, /const currentProxyUrl = currentTrack\?\.proxyUrl;/);
     assert.doesNotMatch(
       code,

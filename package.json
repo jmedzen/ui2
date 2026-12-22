@@ -1,6 +1,6 @@
 {
   "name": "ui2",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "private": true,
   "engines": {
     "node": ">=24 <25",
@@ -16,9 +16,9 @@
     "pretest": "node -e \"const fs=require('fs');fs.mkdirSync('data',{recursive:true});if(!fs.existsSync('data/courses_db.json')&&fs.existsSync('src/data/courses_db.json'))fs.copyFileSync('src/data/courses_db.json','data/courses_db.json')\"",
     "test": "tsx --test tests/*.test.ts",
     "verify": "tsx tests/full-site-verification.ts",
-    "cf:build": "node scripts/write-version.mjs && SITE_URL=${SITE_URL:-https://ui2.mahabodhi.co} opennextjs-cloudflare build",
-    "cf:preview": "node scripts/write-version.mjs && SITE_URL=${SITE_URL:-https://ui2.mahabodhi.co} opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "cf:deploy": "node scripts/write-version.mjs && SITE_URL=${SITE_URL:-https://ui2.mahabodhi.co} opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf:build": "node scripts/write-version.mjs && SITE_URL=${SITE_URL:-https://ui2.mahabodhi.co} opennextjs-cloudflare build && tsx scripts/cf-static-shell.ts",
+    "cf:preview": "node scripts/write-version.mjs && SITE_URL=${SITE_URL:-https://ui2.mahabodhi.co} opennextjs-cloudflare build && tsx scripts/cf-static-shell.ts && opennextjs-cloudflare preview",
+    "cf:deploy": "node scripts/write-version.mjs && SITE_URL=${SITE_URL:-https://ui2.mahabodhi.co} opennextjs-cloudflare build && tsx scripts/cf-static-shell.ts && opennextjs-cloudflare deploy",
     "cf:catalog": "node -e \"require('fs').mkdirSync('.wrangler',{recursive:true})\" && node scripts/cf-import-catalog.mjs > .wrangler/catalog.sql"
   },
   "dependencies": {

@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import type { D1Database, D1PreparedStatement, R2Bucket, R2ObjectBody, R2ObjectInfo, WorkersEnv } from '@/lib/platform';
 import { getCacheFilePath } from '@/lib/serverMediaCache';
+import { findShellHtml, headersFile } from '../scripts/cf-static-shell';
 import { mediaCacheFileName } from '@/lib/proxyTarget';
 import { catalogEtag } from '@/lib/workersCatalog';
-import { resetFastPathBudgets, workersFastPath } from '@/lib/workersFastPath';
+import { isShellPath, resetFastPathBudgets, workersFastPath } from '@/lib/workersFastPath';
 
 /**
  * Worker fast paths (Free plan CPU fix, 2026-12): media, catalog and
@@ -278,4 +280,58 @@ test('worker.ts runs the fast paths after the rate limit and before OpenNext', (
   const fast = src.indexOf('await workersFastPath(request, env, ctx)');
   const next = src.indexOf('openNextFetch(request, env, ctx');
   assert.ok(limit > -1 && fast > limit && next > fast);
+});
+
+test('pages: the static shell answers app URLs with the document headers (audit 2026-12-22, P2)', async () => {
+  await withWorkers(audioUpstream(), async (h) => {
+    const asked: string[] = [];
+    h.env.ASSETS = {
+      fetch: async (request) => {
+        asked.push(`${request.method} ${new URL(request.url).pathname}`);
+        if (request.headers.get('if-none-match') === '"v1"') return new Response(null, { status: 304, headers: { ETag: '"v1"' } });
+        return new Response('<html>shell</html>', { headers: { 'Content-Type': 'text/html', ETag: '"v1"' } });
+      }
+    };
+    const res = await h.run(new Request('https://ui2.example.org/course/97/ep/12?x=1'));
+    assert.strictEqual(res?.status, 200);
+    assert.strictEqual(await res!.text(), '<html>shell</html>');
+    assert.match(res!.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
+    assert.strictEqual(res!.headers.get('x-frame-options'), 'DENY');
+    assert.strictEqual(res!.headers.get('strict-transport-security'), 'max-age=31536000');
+    assert.strictEqual(res!.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
+
+    const again = await h.run(new Request('https://ui2.example.org/dir/a/b', { headers: { 'if-none-match': '"v1"' } }));
+    assert.strictEqual(again?.status, 304);
+    assert.deepStrictEqual(asked, ['GET /', 'GET /']);
+
+    // Left to OpenNext: other pages, and a missing or broken asset.
+    assert.strictEqual(await h.run(new Request('https://ui2.example.org/admin/access')), null);
+    h.env.ASSETS = { fetch: async () => new Response('no', { status: 404 }) };
+    assert.strictEqual(await h.run(new Request('https://ui2.example.org/course/97')), null);
+  });
+});
+
+test('pages: the shell paths are exactly the rewrites in next.config.ts', () => {
+  for (const p of ['/', '/course/97', '/course/97/ep/12', '/dir', '/dir/a', '/dir/a/b', '/dir/a/b/c']) assert.ok(isShellPath(p), p);
+  for (const p of ['/course', '/course/', '/course/97/ep', '/dir/a/b/c/d', '/foo', '/admin/access', '/api/courses', '/sw.js']) {
+    assert.ok(!isShellPath(p), p);
+  }
+  const sw = fs.readFileSync(path.join(ROOT, 'public', 'sw.js'), 'utf-8');
+  const source = /const APP_PAGE = \/(.+)\/;/.exec(sw)?.[1];
+  assert.ok(fs.readFileSync(path.join(ROOT, 'src/lib/workersFastPath.ts'), 'utf-8').includes(`const SHELL_PATH = /${source}/;`), 'sw.js uses the same list');
+});
+
+test('the build step finds the page and writes caching and security headers', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui2-shell-'));
+  const page = path.join(dir, 'cache', 'B1', 'route-cache', 'x', '$');
+  fs.mkdirSync(page, { recursive: true });
+  fs.mkdirSync(path.join(dir, 'assets'));
+  fs.writeFileSync(path.join(dir, 'assets', 'BUILD_ID'), 'B1');
+  assert.throws(() => findShellHtml(dir), /found 0/);
+  fs.writeFileSync(path.join(page, 'index.cache'), JSON.stringify({ html: '<script src="/_next/static/a.js">' }));
+  assert.match(findShellHtml(dir), /a\.js/);
+  const lines = headersFile().split('\n');
+  assert.ok(lines.every((l) => l.length <= 2000), 'Cloudflare ignores longer lines');
+  assert.match(headersFile(), /\/_next\/static\/\*\n  Cache-Control: public, max-age=31536000, immutable/);
+  assert.match(headersFile(), /^\/\n  Content-Security-Policy: /);
 });

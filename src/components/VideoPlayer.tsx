@@ -5,7 +5,6 @@ import Icon from './Icon';
 import { episodeTitle } from '../lib/episodeName';
 import { RATE_PRESETS, formatRate } from '@/lib/playbackStore';
 import { useAudio } from '@/context/AudioContext';
-import { getOptimalMediaRoute, fetchCacheStatus, triggerBackgroundServerCache, watchServerCache } from '@/lib/speedTester';
 
 /** The audio player's speeds, plus the faster ones people use for video. */
 const VIDEO_RATES: readonly number[] = [...RATE_PRESETS, 1.5, 2];
@@ -102,15 +101,10 @@ export default function VideoPlayer({
     const video = videoRef.current;
     if (isAudioPlaying && video && !video.paused) video.pause();
   }, [isAudioPlaying]);
-  const videoRequestIdRef = useRef<number>(0);
   const [playbackRate, setPlaybackRate] = useState<number>(1.0);
   /** Throttles the position saves to one every 5 seconds. */
   const lastVideoSaveRef = useRef<number>(0);
   const [autoPlayNext, setAutoPlayNext] = useState<boolean>(true);
-
-  // Dual-path route & cache status state
-  const [activeRoute, setActiveRoute] = useState<'proxy' | 'direct'>('proxy');
-  const [isServerCached, setIsServerCached] = useState<boolean>(false);
 
   // Range page tab state (0 = 1..20, 1 = 21..40, etc.)
   /**
@@ -127,9 +121,8 @@ export default function VideoPlayer({
   const currentTrack = tracks[currentTrackIndex];
 
   /**
-   * The chosen speed, readable from the route effect. That effect cannot depend
-   * on `playbackRate` without re-running its route probe on every speed change,
-   * so it reads the current value through this ref, kept up to date here.
+   * The chosen speed, readable from the source effect below without making it
+   * depend on `playbackRate`; kept up to date here.
    */
   const playbackRateRef = useRef<number>(playbackRate);
 
@@ -146,59 +139,26 @@ export default function VideoPlayer({
   }, [playbackRate]);
 
   /**
-   * The two fields the effects below read.
+   * The address the effect below reads.
    *
-   * Held as primitives so the dependency lists can name exactly what changes the
+   * Held as a primitive so the dependency list can name exactly what changes the
    * behaviour, instead of depending on the whole `currentTrack` object (which
-   * gets a new identity on unrelated re-renders and would restart the route
-   * probe).
+   * gets a new identity on unrelated re-renders).
    */
   const currentProxyUrl = currentTrack?.proxyUrl;
-  const currentSourceUrl = currentTrack?.url;
 
-  // Evaluate optimal media route & track server disk cache status
+  // Always this site's proxy (see AudioContext.playTrack, audit P3).
   useEffect(() => {
-    let isMounted = true;
-    if (!currentProxyUrl) return;
-    const reqId = ++videoRequestIdRef.current;
-
-    // Trigger background cache on server
-    triggerBackgroundServerCache(currentProxyUrl);
-
-    Promise.all([
-      getOptimalMediaRoute(currentProxyUrl, currentSourceUrl || currentProxyUrl),
-      fetchCacheStatus(currentProxyUrl)
-    ]).then(([routeRes, isCached]) => {
-      if (!isMounted || reqId !== videoRequestIdRef.current) return;
-      setActiveRoute(routeRes.route);
-      setIsServerCached(isCached);
-
-      if (videoRef.current) {
-        if (videoRef.current.getAttribute('src') !== routeRes.activeUrl) {
-          videoRef.current.src = routeRes.activeUrl;
-          // `load()` is what switches episodes, and it resets the rate to
-          // `defaultPlaybackRate`. Without re-applying here the episode changed
-          // while the element silently fell back to 1.0x; the dependency list
-          // below deliberately omits `playbackRate` so a speed change does not
-          // restart the route probe.
-          applyElementPlaybackRate(videoRef.current, playbackRateRef.current);
-          videoRef.current.load();
-        }
-      }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [currentTrackIndex, currentProxyUrl, currentSourceUrl]);
-
-  // Server-cache status for the current video: a few spaced checks (audit
-  // M1). Videos are usually above the 200 MB cache cap, so the old 3 s poll
-  // ran for the whole lecture. Direct playback needs no check at all.
-  useEffect(() => {
-    if (!currentProxyUrl || isServerCached || activeRoute === 'direct') return;
-    return watchServerCache(currentProxyUrl, () => setIsServerCached(true));
-  }, [currentProxyUrl, isServerCached, activeRoute]);
+    const video = videoRef.current;
+    if (!currentProxyUrl || !video) return;
+    if (video.getAttribute('src') === currentProxyUrl) return;
+    video.src = currentProxyUrl;
+    // `load()` is what switches episodes, and it resets the rate to
+    // `defaultPlaybackRate`; without re-applying it here the new episode
+    // silently fell back to 1.0x.
+    applyElementPlaybackRate(video, playbackRateRef.current);
+    video.load();
+  }, [currentTrackIndex, currentProxyUrl]);
 
   const handleVideoPlay = () => {
     // When video starts playing, pause background audio player if it is currently playing

@@ -10,6 +10,7 @@ import type { CourseItem, PdfItem } from '@/types/course';
 import {
   canonicalPdfPath,
   extractFilename,
+  isListingFailure,
   sharedRootDirFor,
   sortVolumes,
   type FileEntry
@@ -96,7 +97,11 @@ export function usePdfTracks(course: CourseItem, reloadToken: number): PdfTracks
         body: JSON.stringify({ src: dirPath }),
         signal: controller.signal
       });
-      if (!res.ok) return [];
+      if (!res.ok) {
+        // No such folder is an answer; a 5xx or 429 is a failure (B2).
+        if (isListingFailure(res.status)) throw new Error(`listing failed: ${res.status}`);
+        return [];
+      }
       const rawData = await res.json();
       const listData = Array.isArray(rawData) ? rawData : (rawData && typeof rawData === 'object' ? (rawData.data || rawData) : []);
       const pdfFilenames: { name: string; displayName?: string; folder: string }[] = [];
@@ -187,6 +192,10 @@ export function usePdfTracks(course: CourseItem, reloadToken: number): PdfTracks
     if (fallbackDirs.length > 0) {
       results.push(...(await Promise.allSettled(Array.from(new Set(fallbackDirs)).map(probe))));
     }
+
+    // `allSettled` never throws, so failures have to be read from the results;
+    // the catch below never saw them and the error state never appeared (B2).
+    pdfFailed = results.some((res) => res.status === 'rejected');
 
     results.forEach((res) => {
       if (res.status === 'fulfilled' && Array.isArray(res.value)) {

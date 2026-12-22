@@ -4,13 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import type { CourseItem } from '@/types/course';
 import { discoverAudioTracks } from '@/lib/useAudioTracks';
-import {
-  getOptimalMediaRoute,
-  isDirectProbeBlocked,
-  resetDirectProbeStateForTests,
-  resolvePlaybackRoute,
-  withDeadline
-} from '@/lib/speedTester';
+import { isListingFailure } from '@/lib/courseMedia';
 
 const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf-8');
 
@@ -67,91 +61,29 @@ test('audio discovery — superseded runs are discarded', async (t) => {
 });
 
 /* ------------------------------------------------------------------ *
- * Speed tester: CORS-blocked direct probe, gesture-bounded routing
+ * Playback starts without a request in between (audit 2026-12-22, P3, B3)
  * ------------------------------------------------------------------ */
 
-function stubFetch(handler: (url: string, init?: RequestInit) => Promise<Response>): { calls: string[]; restore: () => void } {
-  const original = globalThis.fetch;
-  const calls: string[] = [];
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
-    calls.push(url);
-    return handler(url, init);
-  }) as typeof fetch;
-  return { calls, restore: () => { globalThis.fetch = original; } };
-}
-
-const sameOrigin = async (url: string) => {
-  if (url.includes('action=status')) return new Response(JSON.stringify({ isCached: false }));
-  if (url.includes('action=preload')) return new Response('{}');
-  return new Response(new Uint8Array(1024), { status: 206 });
-};
-
-test('speed tester — a CORS-refused direct probe is not retried every track', async () => {
-  resetDirectProbeStateForTests();
-  const { calls, restore } = stubFetch(async (url) => {
-    if (url.startsWith('https://www.fayun.org')) throw new TypeError('Failed to fetch'); // CORS refusal
-    return sameOrigin(url);
-  });
-  try {
-    const a = await getOptimalMediaRoute('/media/cors/a.mp3', 'https://www.fayun.org/ftpadmin/media/cors/a.mp3');
-    assert.strictEqual(a.route, 'proxy');
-    assert.ok(isDirectProbeBlocked());
-    const before = calls.filter((u) => u.startsWith('https://www.fayun.org')).length;
-    await getOptimalMediaRoute('/media/cors/b.mp3', 'https://www.fayun.org/ftpadmin/media/cors/b.mp3');
-    const after = calls.filter((u) => u.startsWith('https://www.fayun.org')).length;
-    assert.strictEqual(after, before, 'the direct origin must not be probed again');
-  } finally {
-    restore();
-    resetDirectProbeStateForTests();
-  }
-});
-
-test('speed tester — a slow direct link (timeout) does not disable direct probing', async () => {
-  resetDirectProbeStateForTests();
-  const { restore } = stubFetch(async (url, init) => {
-    if (url.startsWith('https://www.fayun.org')) {
-      return new Promise<Response>((_, reject) =>
-        init?.signal?.addEventListener('abort', () => reject(new DOMException('timeout', 'AbortError')))
-      );
-    }
-    return sameOrigin(url);
-  });
-  try {
-    await getOptimalMediaRoute('/media/slow/a.mp3', 'https://www.fayun.org/ftpadmin/media/slow/a.mp3');
-    assert.strictEqual(isDirectProbeBlocked(), false);
-  } finally {
-    restore();
-  }
-});
-
-test('speed tester — user-initiated play is bounded by the gesture deadline', async () => {
-  resetDirectProbeStateForTests();
-  // Everything hangs: status, probes. Only the deadline can answer.
-  const { restore } = stubFetch((_, init) => new Promise<Response>((_, reject) => {
-    init?.signal?.addEventListener('abort', () => reject(new DOMException('x', 'AbortError')));
-  }));
-  try {
-    const started = Date.now();
-    const res = await resolvePlaybackRoute('/media/hang/a.mp3', 'https://www.fayun.org/ftpadmin/media/hang/a.mp3', 60);
-    assert.ok(Date.now() - started < 1000, 'must not wait for the full evaluation');
-    assert.strictEqual(res.route, 'proxy');
-    assert.strictEqual(res.activeUrl, `/api/proxy?path=${encodeURIComponent('/media/hang/a.mp3')}`);
-  } finally {
-    restore();
-  }
-  assert.strictEqual(await withDeadline(Promise.resolve(7), 50, 0), 7);
-  assert.strictEqual(await withDeadline(Promise.reject(new Error('x')), 50, 0), 0);
-  assert.strictEqual(await withDeadline(new Promise<number>(() => {}), 20, 3), 3);
-});
-
-test('playTrack uses the bounded route and status lookups', () => {
+test('play and auto-advance set the source and call play() with nothing awaited', () => {
   const src = read('src/context/AudioContext.tsx');
-  const play = src.slice(src.indexOf('const playTrack = useCallback'));
-  const head = play.slice(0, play.indexOf('.play()'));
-  assert.match(head, /resolvePlaybackRoute\(targetTrack\.proxyUrl, targetTrack\.url\)/);
-  assert.match(head, /withDeadline\(fetchCacheStatus\(targetTrack\.proxyUrl\), USER_PLAY_ROUTE_DEADLINE_MS, false\)/);
-  assert.doesNotMatch(head, /getOptimalMediaRoute\(targetTrack/);
+  const start = src.indexOf('const playTrack = useCallback');
+  const play = src.slice(start, src.indexOf('const startPlayback', start));
+  const ended = src.slice(src.indexOf('const startEpisode ='), src.indexOf('const handlePlay ='));
+  for (const [name, body] of [['playTrack', play], ['ended', ended]] as const) {
+    assert.match(body, /\.play\(\)/, name);
+    // Safari refuses a play() outside the tap, and a locked phone drops the
+    // audio session between episodes.
+    assert.doesNotMatch(body, /await |fetch|Promise\.all|setTimeout/, name);
+  }
+  assert.doesNotMatch(src + read('src/components/VideoPlayer.tsx'), /action=(?:status|preload)/);
+});
+
+test('list failures — an outage is an error, a missing folder is an answer', () => {
+  for (const status of [500, 502, 503, 504, 429, 408]) assert.ok(isListingFailure(status), String(status));
+  for (const status of [200, 400, 403, 404]) assert.ok(!isListingFailure(status), String(status));
+  // Both hooks must feed HTTP failures into the state that starts the retry loop (B2).
+  assert.match(read('src/lib/useVideoTracks.ts'), /isListingFailure\(res\.status\)[\s\S]{0,160}videoFailed = true/);
+  assert.match(read('src/lib/usePdfTracks.ts'), /pdfFailed = results\.some\(\(res\) => res\.status === 'rejected'\)/);
 });
 
 test('the catalog fetch revalidates with the ETag instead of busting it', () => {
