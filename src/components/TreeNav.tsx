@@ -617,7 +617,9 @@ export default function TreeNav({
           </ul>
         ) : (
           <div className="no-search-results">
-            {searchQuery.trim()
+            {courses.length === 0
+              ? '正在載入目錄…'
+              : searchQuery.trim()
               ? `未找到符合「${searchQuery.trim()}」的課程`
               : '這個分類目前沒有課程'}
           </div>

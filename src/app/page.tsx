@@ -19,7 +19,7 @@ import {
 import GlobalAudioPlayer from '@/components/GlobalAudioPlayer';
 import { reservesAudioBarSpace } from '@/lib/audioBarVisibility';
 import SettingsModal from '@/components/SettingsModal';
-import initialDb from '@/data/courses_db.json';
+import { isFreshResponse, loadBundledCatalog, takeEarlyCatalog } from '@/lib/catalogClient';
 import {
   DEFAULT_THEME_PREFERENCE,
   parseThemePreference,
@@ -414,36 +414,26 @@ export default function Home() {
   }, []);
   // Cross-device sync, when the reader turned it on (audit item 7).
   useAutoSync();
-  // Initialize state immediately from bundled JSON data for 0ms load time.
-  // Wrapped in useMemo so its identity is stable: the bare `(x as [] ) || []`
-  // expression produced a new array reference on every render, which made any
-  // effect or callback depending on it re-run without anything actually
-  // changing.
-  const initialCourses: CourseItem[] = useMemo(
-    () => (initialDb.courses as CourseItem[]) || [],
-    []
-  );
-
-  const [courses, setCourses] = useState<CourseItem[]>(initialCourses);
-  const [catalogNews, setCatalogNews] = useState<CatalogNews>(() => parseCatalogNews(initialDb));
+  // Filled by fetchCourses: from the browser's stored copy at once on a
+  // return visit, from the network on the first (src/lib/catalogClient.ts).
+  const [courses, setCourses] = useState<CourseItem[]>([]);
+  const [catalogNews, setCatalogNews] = useState<CatalogNews>(() => parseCatalogNews(null));
   // Tracks whether the catalog has ever been populated, without making
   // `fetchCourses` depend on `courses`. Reading `courses.length` from the
   // callback closure made the callback's identity change whenever `setCourses`
   // ran, so the mount effect re-triggered itself (reproduced: it settled after
   // 1-2 fetches while the row count was stable, but looped while it alternated).
-  const hasCoursesRef = useRef<boolean>(initialCourses.length > 0);
+  const hasCoursesRef = useRef<boolean>(false);
   const [selectedCourse, setSelectedCourse] = useState<CourseItem | null>(null);
   /** A directory page (/dir/…), shown when no course is open. */
   const [selectedDir, setSelectedDir] = useState<SelectedDir | null>(null);
-  // The bundled catalog is available synchronously, so the view starts loaded.
-  // Keep the loading flag meaningful for the refresh path instead of hardcoding
-  // `false` at the end of fetchCourses (which made the loading UI unreachable).
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  // True until there is a catalog to show; a refresh with data on screen is silent.
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   /**
    * A /course/… address the catalog on this page cannot resolve. It used to
    * show the home page without a word (audit 2026-12-22, B4). The course may
-   * be newer than the bundled catalog, so 「找不到」 waits for the first refresh.
+   * be newer than the stored catalog, so 「找不到」 waits for the refresh.
    */
   const [unresolved, setUnresolved] = useState<CatalogLocation | null>(null);
   const [isCatalogChecked, setIsCatalogChecked] = useState<boolean>(false);
@@ -503,7 +493,9 @@ export default function Home() {
   const [autoPlayRequest, setAutoPlayRequest] = useState<AutoPlayRequest | null>(null);
   /** 1-based episode named by a shared /course/<id>/ep/<n> link, until shown. */
   const [focusEpisode, setFocusEpisode] = useState<number | null>(null);
-  // The refreshed catalog does have the course: open it.
+  // The catalog arrived and has the course: open it. A shared episode link
+  // (/course/97/ep/12) shows that episode in the list; it does not start
+  // playing by itself (and iOS would refuse to without a tap anyway).
   const resolved = unresolved && courses.find((c) => c.id === unresolved.courseId);
   if (resolved) {
     setUnresolved(null);
@@ -646,7 +638,6 @@ export default function Home() {
       // the last course left the address bar at `/` while a course was shown,
       // and returning readers never saw the home page.
       const fromUrl = currentCatalogLocation();
-      const targetId = fromUrl.courseId;
       const dirFromUrl = dirFromPathname(window.location.pathname);
       if (dirFromUrl) {
         // Same external-system case as the course below: a /dir/… link.
@@ -654,28 +645,12 @@ export default function Home() {
         setSelectedDir({ key: dirFromUrl, filter: 'all' });
       }
 
-      if (isCoursePath(window.location.pathname)) {
-        const restoredCourse = initialCourses.find((c) => c.id === targetId);
-        if (!restoredCourse) setUnresolved(fromUrl);
-        if (restoredCourse) {
-          // A shared episode link (/course/97/ep/12) shows that episode in the
-          // list; it does not start playing by itself (and iOS would refuse
-          // to without a tap anyway). See the last line of this block.
-          //
-          // Deliberately a state write in an effect. The stored selection is an
-          // external system (the URL and localStorage) and cannot be read during
-          // render without desynchronising SSR from the first client paint, so
-          // this is React's documented "subscribe to an external system" case
-          // rather than a render-phase cascade. `initialCourses` is memoised, so
-          // this runs exactly once.
-          setSelectedCourse(restoredCourse);
-          if (fromUrl.episode !== null) setFocusEpisode(fromUrl.episode);
-        }
-      }
+      // The catalog is not here yet; the course opens when it is (`resolved`).
+      if (isCoursePath(window.location.pathname)) setUnresolved(fromUrl);
     } catch (e) {
       console.warn('Failed to restore settings from localStorage:', e);
     }
-  }, [initialCourses]);
+  }, []);
 
   /**
    * Adds/removes a course from the favorites list.
@@ -743,15 +718,66 @@ export default function Home() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [courses]);
 
+  /** Puts a downloaded catalog on screen; returns what is wrong with it, or null. */
+  const applyCatalog = useCallback((data: unknown): string | null => {
+    // Validate at the boundary. The payload comes from the network and was
+    // previously cast straight to CourseItem[]; a single row missing `name`
+    // then crashed the tree builder (`course.name.toLowerCase()`) and the
+    // home portal (`c.name.includes(...)`), blanking the whole UI instead of
+    // skipping one bad row.
+    const rawList: unknown[] = Array.isArray((data as { courses?: unknown })?.courses)
+      ? ((data as { courses: unknown[] }).courses)
+      : [];
+    const isCourseRow = (c: unknown): c is CourseItem => {
+      if (!c || typeof c !== 'object') return false;
+      const row = c as Record<string, unknown>;
+      return (
+        typeof row.id === 'number' &&
+        Number.isFinite(row.id) &&
+        typeof row.name === 'string'
+      );
+    };
+    const courseList = rawList.filter(isCourseRow);
+    if (courseList.length === 0) {
+      return rawList.length > 0 ? '伺服器回傳的課程資料格式不正確' : '伺服器回傳的課程清單為空';
+    }
+    setCatalogNews((prev) => {
+      const next = parseCatalogNews(data);
+      return sameCatalogNews(prev, next) ? prev : next;
+    });
+    setCourses(courseList);
+    hasCoursesRef.current = true;
+    setSelectedCourse((prevSelected) => {
+      if (!prevSelected) return null;
+      // Reuse the previous object when the refreshed row is unchanged.
+      // `courseList` always contains freshly parsed objects, so returning
+      // the new one unconditionally gave CourseDetail a new `course`
+      // identity on every refresh (and on every /api/scan completion),
+      // re-triggering its three discovery routines — 7-13 upstream
+      // directory probes — even though nothing about the course changed.
+      const updated = courseList.find((c) => c.id === prevSelected.id);
+      if (!updated) return prevSelected;
+      return shallowEqualCourse(prevSelected, updated) ? prevSelected : updated;
+    });
+    setError(null);
+    setIsLoading(false);
+    return null;
+  }, []);
+
   const fetchCourses = useCallback(async () => {
+    // Only show the spinner when there is genuinely nothing to render yet.
+    if (!hasCoursesRef.current) setIsLoading(true);
+    setError(null);
+    let problem: string | null = null;
     try {
-      // Only show the spinner when there is genuinely nothing to render yet.
-      // The bundled catalog is available synchronously, so a first-paint load
-      // flashed "正在載入..." over a page that was already complete (visible as
-      // home -> spinner -> home). A refresh with data on screen stays silent;
-      // the fetched rows simply replace the bundled ones.
-      if (!hasCoursesRef.current) setIsLoading(true);
-      setError(null);
+      // First load of the page: the request the HTML already started. On a
+      // return visit it is the browser's stored copy, shown now and checked
+      // below; straight from the server, there is nothing left to check.
+      const early = await takeEarlyCatalog()?.catch(() => null);
+      if (early?.ok) {
+        const applied = applyCatalog(await early.json().catch(() => null)) === null;
+        if (applied && isFreshResponse(early)) return;
+      }
       // Revalidate rather than bust. The route answers with an ETag and
       // `no-cache`, so `cache: 'no-cache'` sends If-None-Match and an unchanged
       // ~900 KB catalog comes back as an empty 304. The old `?t=${Date.now()}`
@@ -762,80 +788,27 @@ export default function Home() {
       if (!res.ok) {
         throw new Error(`HTTP error ${res.status}`);
       }
-      const data: unknown = await res.json();
-      // Validate at the boundary. The payload comes from the network and was
-      // previously cast straight to CourseItem[]; a single row missing `name`
-      // then crashed the tree builder (`course.name.toLowerCase()`) and the
-      // home portal (`c.name.includes(...)`), blanking the whole UI instead of
-      // skipping one bad row.
-      const rawList: unknown[] = Array.isArray((data as { courses?: unknown })?.courses)
-        ? ((data as { courses: unknown[] }).courses)
-        : [];
-      const isCourseRow = (c: unknown): c is CourseItem => {
-        if (!c || typeof c !== 'object') return false;
-        const row = c as Record<string, unknown>;
-        return (
-          typeof row.id === 'number' &&
-          Number.isFinite(row.id) &&
-          typeof row.name === 'string'
-        );
-      };
-      const courseList = rawList.filter(isCourseRow);
-      setCatalogNews((prev) => {
-        const next = parseCatalogNews(data);
-        return sameCatalogNews(prev, next) ? prev : next;
-      });
-      if (rawList.length > 0 && courseList.length === 0) {
-        setError('伺服器回傳的課程資料格式不正確');
-      } else if (courseList.length > 0) {
-        setCourses(courseList);
-        hasCoursesRef.current = true;
-        setSelectedCourse((prevSelected) => {
-          if (prevSelected) {
-            // Reuse the previous object when the refreshed row is unchanged.
-            // `courseList` always contains freshly parsed objects, so returning
-            // the new one unconditionally gave CourseDetail a new `course`
-            // identity on every refresh (and on every /api/scan completion),
-            // re-triggering its three discovery routines — 7-13 upstream
-            // directory probes — even though nothing about the course changed.
-            const updated = courseList.find((c) => c.id === prevSelected.id);
-            if (!updated) return prevSelected;
-            return shallowEqualCourse(prevSelected, updated) ? prevSelected : updated;
-          }
-          return null;
-        });
-        setError(null);
-      } else {
-        setError('伺服器回傳的課程清單為空');
-      }
+      problem = applyCatalog(await res.json());
     } catch (err: unknown) {
-      // Fall back to the bundled catalog, but surface the failure so the user
-      // is not silently shown stale data. The initial state already holds the
-      // bundled DB, so the UI remains usable.
-      console.warn('Failed to refresh courses from API, using bundled DB:', err);
-      if (!hasCoursesRef.current) {
-        setError(err instanceof Error ? err.message : '無法載入課程資料庫');
-      }
+      console.warn('Failed to refresh courses from API:', err);
+      problem = err instanceof Error ? err.message : '無法載入課程資料庫';
     } finally {
+      // With a catalog on screen a failed refresh stays silent. With none,
+      // the copy from build time is better than an error page.
+      if (problem && !hasCoursesRef.current) {
+        const bundled = await loadBundledCatalog().catch(() => null);
+        if (applyCatalog(bundled) !== null) setError(problem);
+      }
       setIsLoading(false);
       setIsCatalogChecked(true);
     }
-    // Intentionally empty deps. Reading `courses.length` from the closure here
-    // made this callback's identity depend on the course list, which
-    // `setCourses` above mutates — so the mount effect below re-triggered
-    // itself, refetching (and re-rendering the 684-row tree) whenever the
-    // server row count differed from the local one. Reproduced: it settled
-    // after 1-2 fetches while the count was stable but looped (never settling)
-    // while the count alternated. The ref breaks that cycle.
-  }, []);
+    // No dependency on `courses`: reading its length here once made this
+    // callback's identity change with every refresh, and the mount effect
+    // below re-triggered itself.
+  }, [applyCatalog]);
 
-  // Initial catalog refresh. The bundled catalog is already rendered, so this
-  // only reconciles it with the server.
-  //
-  // The lint rule cannot see through the call: `fetchCourses` does contain a
-  // `setIsLoading(true)`, but it is behind `if (!hasCoursesRef.current)`, which
-  // is false on mount because the bundled catalog is present. The only state
-  // write that can happen here is the one after the network round-trip.
+  // Initial catalog load. The lint rule sees the `setIsLoading(true)`, which
+  // changes nothing on mount: the state starts out true.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchCourses();

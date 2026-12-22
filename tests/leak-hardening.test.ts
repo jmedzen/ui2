@@ -199,8 +199,8 @@ test('Whole-site leak hardening', async (t) => {
     const src = read('src/app/page.tsx');
 
     // The self-retriggering loop: the callback must not depend on courses.length.
-    assert.match(src, /const hasCoursesRef = useRef<boolean>\(initialCourses\.length > 0\);/);
-    assert.match(src, /if \(!hasCoursesRef\.current\) \{/);
+    assert.match(src, /const hasCoursesRef = useRef<boolean>\(false\);/);
+    assert.match(src, /if \(!hasCoursesRef\.current\) setIsLoading\(true\);/);
     assert.doesNotMatch(src, /\}, \[courses\.length\]\);/, 'the length-keyed callback must be gone');
 
     // Rows are validated at the network boundary before entering state.

@@ -43,6 +43,9 @@ export const STEP_REQUEST_BUDGET = 35;
 export const STEP_WALL_MS = 15_000;
 export const STEP_HARD_MS = 27_000;
 const LOG_RETENTION_S = 30 * 24 * 60 * 60;
+/** Finished runs are deleted after 90 days. */
+const RUN_RETENTION_S = 90 * 86_400;
+const RUNS_ALWAYS_KEPT = 30;
 const SNAPSHOTS_KEPT = 5;
 /** Rows per json_each write, keeping each bound parameter well under D1's limits. */
 const WRITE_CHUNK = 100;
@@ -158,6 +161,14 @@ export async function startTask(db: D1Database, task: TaskName, actor: string | 
       )
       .bind(runId, task, actor, nowS, total),
     db.prepare('DELETE FROM task_log WHERE at < ?1').bind(nowS - LOG_RETENTION_S),
+    // Two rows a day were kept forever (audit 2026-12-22, P4). The newest
+    // stay whatever their age: status and catalog snapshots refer to them.
+    db
+      .prepare(
+        `DELETE FROM task_runs WHERE started_at < ?1 AND id NOT IN (
+           SELECT id FROM task_runs ORDER BY started_at DESC LIMIT ?2)`
+      )
+      .bind(nowS - RUN_RETENTION_S, RUNS_ALWAYS_KEPT),
     db.prepare("DELETE FROM task_staging WHERE run_id IN (SELECT id FROM task_runs WHERE status != 'running')"),
     logStatement(db, runId, now, [startLine])
   ]);
@@ -638,8 +649,10 @@ export async function taskStatus(db: D1Database, now = new Date()): Promise<Task
       };
     }
   }
+  // Runs never overlap (one lock), so the last started is the last finished;
+  // started_at is the indexed column.
   const last = await db
-    .prepare("SELECT result FROM task_runs WHERE status IN ('done', 'failed') ORDER BY finished_at DESC LIMIT 1")
+    .prepare("SELECT result FROM task_runs WHERE status IN ('done', 'failed') ORDER BY started_at DESC LIMIT 1")
     .first<{ result: string | null }>();
   let lastRun: RunRecord | null = null;
   try {

@@ -45,8 +45,8 @@ test('the default repeat mode stops after the last episode', () => {
 test('/ always shows the home page; only the URL opens a course', () => {
   const page = stripComments(read('src/app/page.tsx'));
   assert.doesNotMatch(page, /fayun_last_selected_course_id/);
-  assert.match(page, /const targetId = fromUrl\.courseId;/);
-  assert.match(page, /setFocusEpisode\(fromUrl\.episode\)/, 'an /ep/<n> link shows that episode');
+  assert.match(page, /if \(isCoursePath\(window\.location\.pathname\)\) setUnresolved\(fromUrl\);/);
+  assert.match(page, /setFocusEpisode\(unresolved\.episode\)/, 'an /ep/<n> link shows that episode');
 });
 
 test('Back closes the drawer and the settings dialog first', () => {
