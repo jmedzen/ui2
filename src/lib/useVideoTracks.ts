@@ -10,6 +10,7 @@ import type { CourseItem } from '@/types/course';
 import {
   VIDEO_EXTS,
   extractFilename,
+  isListingFailure,
   sortVolumes,
   sharedRootDirFor,
   type FileEntry
@@ -169,6 +170,9 @@ export function useVideoTracks(course: CourseItem, reloadToken: number): VideoTr
             fetchedVideos = parsedVideoTracks;
           }
         }
+      } else if (isListingFailure(res.status)) {
+        // A 502 or 429 used to read as 「無影音講記」 and never retried (B2).
+        videoFailed = true;
       }
     } catch (e: unknown) {
       if (!(e instanceof Error && e.name === 'AbortError')) {

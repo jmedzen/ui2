@@ -216,10 +216,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const { targetUrl, cacheFilePath } = resolved;
     cacheFilePathForLog = cacheFilePath;
 
-    // Workers build without an R2 cache (unbound or MEDIA_CACHE=off): accept
-    // and ignore, so the client's fire-and-forget call stays quiet.
-    const r2 = isWorkers() ? workersMediaCache() : null;
-    if (isWorkers() && !r2) {
+    // Workers: nothing to do. Playing a file queues it for R2 once fayun.org
+    // has answered with media; queueing from here skipped that check, so
+    // made-up paths could fill the queue (audit 2026-12-22, B5). Tabs still on
+    // an older version keep calling this, so it is accepted quietly.
+    if (isWorkers()) {
       return NextResponse.json(
         { status: 'disabled' },
         { status: 202, headers: { 'Cache-Control': 'no-store, max-age=0', 'X-Robots-Tag': 'noindex' } }
@@ -247,10 +248,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    if (r2) {
-      const key = mediaKey(cacheFilePath);
-      if (!(await lookupMedia(r2, key))) queueR2Fill(r2, key, targetUrl);
-    } else if (!isCached(cacheFilePath)) {
+    if (!isCached(cacheFilePath)) {
       void cacheRemoteMedia(targetUrl, cacheFilePath);
     }
 

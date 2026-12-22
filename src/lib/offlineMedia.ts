@@ -8,7 +8,7 @@
  * reports and clears the space they use. The page writes to the same cache
  * the worker reads, under the same absolute proxy URL the player requests.
  */
-import { cleanMediaPath } from './speedTester';
+import { cleanMediaPath } from './mediaPath';
 
 export const MEDIA_CACHE = 'fayun-media-v2';
 /** Same bounds as the worker's trim (public/sw.js). */

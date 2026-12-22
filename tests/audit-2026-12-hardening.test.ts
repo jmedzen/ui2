@@ -10,7 +10,7 @@ import type { JsonObject } from '@/lib/maintenance/py';
 const read = (p: string) => fs.readFileSync(p, 'utf-8');
 
 test('S8: production documents carry HSTS, without includeSubDomains', () => {
-  const src = read('src/proxy.ts');
+  const src = read('src/lib/documentHeaders.ts');
   assert.match(src, /'Strict-Transport-Security', 'max-age=31536000'/);
   assert.doesNotMatch(src, /'max-age=\d+; includeSubDomains/);
 });

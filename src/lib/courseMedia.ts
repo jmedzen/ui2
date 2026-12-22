@@ -37,6 +37,14 @@ export const extractFilename = (item: FileEntry): string => {
   return String(item || '');
 };
 
+/**
+ * True when a /api/list-files answer means "could not ask", as opposed to "no
+ * such folder" (fayun.org answers 400 or 404 for a folder that does not
+ * exist). Only the former is worth an error message and an automatic retry.
+ */
+export const isListingFailure = (status: number): boolean =>
+  status >= 500 || status === 429 || status === 408;
+
 export const sortVolumes = (vols: string[]): string[] => {
   return [...vols].sort((a, b) => {
     const isSpecialA = /初發|序|概說/.test(a);

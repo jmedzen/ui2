@@ -57,6 +57,8 @@ export interface R2Bucket {
 export interface WorkersEnv {
   DB?: D1Database;
   MEDIA?: R2Bucket;
+  /** Workers Static Assets. */
+  ASSETS?: { fetch(request: Request): Promise<Response> };
   SITE_URL?: string;
   /** "off" disables the R2 media cache (pure pass-through). */
   MEDIA_CACHE?: string;

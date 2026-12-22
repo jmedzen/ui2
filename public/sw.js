@@ -4,11 +4,13 @@
  *
  * Scope of caching, and why it is deliberately narrow:
  *
- *  - The app shell is NOT precached. A Next.js build emits hashed chunk names,
- *    and precaching them would either go stale on every deploy (pinning users
- *    to an old bundle) or require build-time manifest wiring this project does
- *    not have. Instead, navigations are network-first and fall back to the last
- *    successful page copy while offline.
+ *  - Every page is the same HTML (the browser reads the URL), so one copy is
+ *    kept and answers any page while offline. Navigations are network-first,
+ *    so a deploy is never held back. The script and style files that copy
+ *    names are kept with it: their names are content hashes, so a stored file
+ *    can never be stale, and files the page no longer names are dropped.
+ *  - Episode lists are network-first too, with the last good list as the
+ *    offline fallback; without it a downloaded episode could not be reached.
  *  - Media is cached on demand, when the user has already played it. Lectures
  *    are 30–60 minutes each, so a previously listened episode staying available
  *    is the case that actually matters on a commute.
@@ -19,7 +21,14 @@
  *    fetched once in the background the first time an episode is played.
  */
 
-const SHELL_CACHE = 'fayun-shell-v1';
+const SHELL_CACHE = 'fayun-shell-v2';
+const STATIC_CACHE = 'fayun-static-v1';
+const LIST_CACHE = 'fayun-lists-v1';
+const LIST_CACHE_MAX_ENTRIES = 120;
+/** Pages of the app; all share one HTML document (next.config.ts rewrites). */
+const APP_PAGE = /^\/(?:course\/[^/]+(?:\/ep\/[^/]+)?|dir(?:\/[^/]+){0,3})?$/;
+const HASHED_FILE = /\/_next\/static\/[^"'\\\s?]+\.(?:js|css|woff2?)/g;
+const KEPT_CACHES = [SHELL_CACHE, STATIC_CACHE, LIST_CACHE];
 const MEDIA_CACHE = 'fayun-media-v2';
 const MEDIA_CACHE_MAX_ENTRIES = 60;
 /** Only media that has been fully fetched is worth keeping. */
@@ -45,10 +54,13 @@ self.addEventListener('activate', (event) => {
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((key) => key !== SHELL_CACHE && key !== MEDIA_CACHE)
+          .filter((key) => !KEPT_CACHES.includes(key) && key !== MEDIA_CACHE)
           .map((key) => caches.delete(key))
       );
       await self.clients.claim();
+      // The first visit loads before this worker controls the page, so its
+      // navigation is never seen here; fetch the page once to be ready.
+      await fetch('/').then(savePage).catch(() => {});
     })()
   );
 });
@@ -57,9 +69,6 @@ self.addEventListener('activate', (event) => {
 const MEDIA_CACHE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 /** Header the page adds to episodes the reader saved on purpose (offlineMedia.ts). */
 const SAVED_HEADER = 'x-offline-saved';
-/** Page copies kept for offline navigation besides the home page (audit M7). */
-const SHELL_CACHE_MAX_ENTRIES = 20;
-
 /**
  * Keeps the media cache within MEDIA_CACHE_MAX_ENTRIES and MEDIA_CACHE_MAX_BYTES
  * (audit M7). Episodes cached automatically while listening go first, oldest
@@ -90,44 +99,101 @@ async function trimMediaCache() {
   }
 }
 
-/** Keeps "/" plus the most recent SHELL_CACHE_MAX_ENTRIES pages (each /course/… URL was kept forever). */
-async function trimShellCache() {
-  const cache = await caches.open(SHELL_CACHE);
-  const keys = (await cache.keys()).filter((request) => new URL(request.url).pathname !== '/');
-  for (const request of keys.slice(0, Math.max(0, keys.length - SHELL_CACHE_MAX_ENTRIES))) {
-    await cache.delete(request);
+/**
+ * Stores the page and the hashed files it names, then drops stored files that
+ * neither the page nor a loaded chunk list uses any more.
+ */
+async function savePage(response) {
+  if (!response || !response.ok || response.type !== 'basic' || response.redirected) return;
+  const html = await response.clone().text();
+  const files = [...new Set(html.match(HASHED_FILE) || [])];
+  const statics = await caches.open(STATIC_CACHE);
+  const shell = await caches.open(SHELL_CACHE);
+  const previous = await shell.match('/');
+  const isNewBuild = !previous || (await previous.text()) !== html;
+  for (const file of files) {
+    if (await statics.match(file)) continue;
+    const res = await fetch(file);
+    // Without its files the page is useless offline: keep the previous pair.
+    if (!res.ok) return;
+    await statics.put(file, res);
+  }
+  await shell.put('/', response);
+  if (!isNewBuild || !previous) return;
+  // Files loaded on demand (the PDF reader) are not in the HTML; they are
+  // stored again the next time they are used.
+  for (const request of await statics.keys()) {
+    if (!files.includes(new URL(request.url).pathname)) await statics.delete(request);
   }
 }
 
-/**
- * Network-first with a cached fallback for the app shell.
- *
- * A successful navigation response is stored so the last visited page can be
- * reopened offline. Only basic GET responses for documents are stored — storing
- * every redirect or error page would overwrite a good copy with a bad one.
- */
+/** Network-first for pages, falling back to the stored page while offline. */
 async function handleNavigation(event) {
   try {
     const response = await fetch(event.request);
-    if (response && response.ok && response.type === 'basic') {
-      const cache = await caches.open(SHELL_CACHE);
-      // Re-put so a revisited page moves to the newest end before the trim.
-      cache
-        .delete(event.request)
-        .then(() => cache.put(event.request, response.clone()))
-        .then(trimShellCache)
-        .catch(() => {});
-    }
+    // Copied before the response is handed to the page: once the page reads
+    // it, clone() throws, which left this cache empty (audit 2026-12-22, B1).
+    if (response.ok) event.waitUntil(savePage(response.clone()).catch(() => {}));
     return response;
   } catch (error) {
-    const cache = await caches.open(SHELL_CACHE);
-    const cached = await cache.match(event.request);
-    if (cached) return cached;
-    // Fall back to the site root, which is also the catalog page.
-    const root = await cache.match('/');
-    if (root) return root;
+    const page = await (await caches.open(SHELL_CACHE)).match('/');
+    if (page) return page;
     throw error;
   }
+}
+
+/** Cache-first for content-hashed build files. */
+async function handleStatic(event) {
+  const cache = await caches.open(STATIC_CACHE);
+  const path = new URL(event.request.url).pathname;
+  const cached = await cache.match(path);
+  if (cached) return cached;
+  const response = await fetch(event.request);
+  if (response.status === 200) event.waitUntil(cache.put(path, response.clone()).catch(() => {}));
+  return response;
+}
+
+/**
+ * Directory listings (POST /api/list-files): network-first, and the last good
+ * answer when the network or fayun.org is down. The Cache API stores only GET
+ * requests, so the folder name becomes a synthetic address.
+ */
+async function handleListing(event) {
+  let key = null;
+  try {
+    const { src } = await event.request.clone().json();
+    if (typeof src === 'string') key = `/__listing?src=${encodeURIComponent(src)}`;
+  } catch {}
+  const cache = await caches.open(LIST_CACHE);
+  let response = null;
+  let failure = null;
+  try {
+    response = await fetch(event.request);
+  } catch (error) {
+    failure = error;
+  }
+  if (response && response.status === 200) {
+    const copy = response.clone();
+    if (key) {
+      event.waitUntil(
+        (async () => {
+          // Re-put, so a folder in use moves to the newest end before the trim.
+          await cache.delete(key);
+          await cache.put(key, copy);
+          const keys = await cache.keys();
+          for (const old of keys.slice(0, Math.max(0, keys.length - LIST_CACHE_MAX_ENTRIES))) await cache.delete(old);
+        })().catch(() => {})
+      );
+    }
+    return response;
+  }
+  // A 4xx is an answer (no such folder); only a failure falls back.
+  if (!response || response.status >= 500 || response.status === 429) {
+    const saved = key && (await cache.match(key));
+    if (saved) return saved;
+  }
+  if (response) return response;
+  throw failure;
 }
 
 /**
@@ -301,6 +367,10 @@ function mediaNameFor(url) {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  if (request.method === 'POST' && request.url === `${self.location.origin}/api/list-files`) {
+    event.respondWith(handleListing(event));
+    return;
+  }
   if (request.method !== 'GET') return;
 
   let url;
@@ -320,7 +390,14 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
+    // Files opened in a tab, and the Access sign-in, are not app pages.
+    if (!APP_PAGE.test(url.pathname)) return;
     event.respondWith(handleNavigation(event));
+    return;
+  }
+
+  if (url.pathname.startsWith('/_next/static/')) {
+    event.respondWith(handleStatic(event));
     return;
   }
 

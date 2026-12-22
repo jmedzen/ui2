@@ -51,7 +51,6 @@ test('Service worker', async (t) => {
       src.indexOf("self.addEventListener('activate'")
     );
     assert.doesNotMatch(installBlock, /caches\.open/, 'install must not open a cache');
-    assert.doesNotMatch(src, /_next\/static/);
   });
 
   await t.test('registration is skipped in development', () => {
@@ -76,6 +75,7 @@ type Listener = (event: unknown) => void;
 function loadWorker(network: (url: string, init?: RequestInit) => Response | Promise<Response>, opts: { saveData?: boolean } = {}) {
   const listeners: Record<string, Listener> = {};
   const store = new Map<string, Map<string, Response>>();
+  const abs = (key: string) => new URL(key, 'https://ui2.test').href;
   const fetchCalls: { url: string; range: string | null }[] = [];
   const caches = {
     async open(name: string) {
@@ -83,20 +83,20 @@ function loadWorker(network: (url: string, init?: RequestInit) => Response | Pro
       const m = store.get(name)!;
       return {
         async match(req: string | Request) {
-          const key = typeof req === 'string' ? req : req.url;
+          const key = typeof req === 'string' ? abs(req) : req.url;
           const hit = m.get(key);
           if (!hit) return undefined;
           const copy = hit.clone();
           return new TrackedResponse(copy.body, { status: copy.status, headers: copy.headers });
         },
         async put(req: string | Request, res: Response) {
-          m.set(typeof req === 'string' ? req : req.url, res.clone());
+          m.set(typeof req === 'string' ? abs(req) : req.url, res.clone());
         },
         async keys() {
           return [...m.keys()].map((u) => new Request(u));
         },
-        async delete(req: Request) {
-          return m.delete(req.url);
+        async delete(req: string | Request) {
+          return m.delete(typeof req === 'string' ? abs(req) : req.url);
         }
       };
     },
@@ -115,7 +115,7 @@ function loadWorker(network: (url: string, init?: RequestInit) => Response | Pro
     clients: { claim: async () => {} }
   };
   const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    const req = input instanceof Request ? input : new Request(String(input), init);
+    const req = input instanceof Request ? input : new Request(new URL(String(input), 'https://ui2.test'), init);
     fetchCalls.push({ url: req.url, range: req.headers.get('range') });
     return network(req.url, { headers: Object.fromEntries(req.headers) });
   };
@@ -144,16 +144,38 @@ function loadWorker(network: (url: string, init?: RequestInit) => Response | Pro
     await Promise.all(waits);
     return response;
   }
+  /** Like a browser: the page reads the response before background work runs. */
   async function navigate(url: string) {
     let responded: Promise<Response> | undefined;
+    const waits: Promise<unknown>[] = [];
     listeners.fetch({
       request: Object.defineProperty(new Request(url), 'mode', { value: 'navigate' }),
       respondWith: (p: Promise<Response>) => { responded = p; },
-      waitUntil: () => {}
+      waitUntil: (p: Promise<unknown>) => { waits.push(p); }
     });
-    return responded;
+    const response = responded ? await responded : undefined;
+    const text = await response?.text();
+    await Promise.all(waits);
+    return text;
   }
-  return { dispatch, navigate, fetchCalls, store, blobReads: () => blobReads };
+  async function list(src: string) {
+    let responded: Promise<Response> | undefined;
+    const waits: Promise<unknown>[] = [];
+    listeners.fetch({
+      request: new Request('https://ui2.test/api/list-files', { method: 'POST', body: JSON.stringify({ src }) }),
+      respondWith: (p: Promise<Response>) => { responded = p; },
+      waitUntil: (p: Promise<unknown>) => { waits.push(p); }
+    });
+    const response = await responded!;
+    await Promise.all(waits);
+    return response;
+  }
+  async function activate() {
+    const waits: Promise<unknown>[] = [];
+    listeners.activate({ waitUntil: (p: Promise<unknown>) => { waits.push(p); } });
+    await Promise.all(waits);
+  }
+  return { list, activate, dispatch, navigate, fetchCalls, store, blobReads: () => blobReads };
 }
 
 const AUDIO = 'https://ui2.test/api/proxy?path=' + encodeURIComponent('/media/經/audio/01.mp3');
@@ -260,18 +282,66 @@ test('Service worker — resource bounds (audit M4, M7)', async (t) => {
     assert.deepStrictEqual(keys.filter((k) => k.includes('/auto/')), Array.from({ length: 18 }, (_, i) => `https://ui2.test/auto/${i + 11}`));
     assert.ok(media.has(AUDIO), 'the new copy is kept');
   });
+});
 
-  await t.test('M7: page copies are capped, the home page is kept', async () => {
-    const sw = loadWorker(() => Object.defineProperty(new Response('<html>', { status: 200 }), 'type', { value: 'basic' }));
-    for (let i = 0; i < 30; i += 1) {
-      await sw.navigate(i === 0 ? 'https://ui2.test/' : `https://ui2.test/course/${i}`);
-      await new Promise((r) => setTimeout(r, 1));
-    }
-    await new Promise((r) => setTimeout(r, 20));
-    const shell = [...(sw.store.get([...sw.store.keys()].find((k) => k !== 'fayun-media-v2')!)?.keys() ?? [])];
-    assert.ok(shell.includes('https://ui2.test/'), 'home page kept');
-    assert.strictEqual(shell.length, 21);
-    assert.ok(shell.includes('https://ui2.test/course/29'));
-    assert.ok(!shell.includes('https://ui2.test/course/1'));
+const basic = (body: string, status = 200) =>
+  Object.defineProperty(new Response(body, { status }), 'type', { value: 'basic' });
+
+/** A deploy whose page names one script; `down` cuts the network. */
+function site() {
+  const state = { build: 'one', down: false };
+  const network = (url: string) => {
+    if (state.down) throw new TypeError('Failed to fetch');
+    if (url.includes('/_next/static/')) return new Response(`js of ${url}`);
+    if (url.includes('/api/list-files')) return new Response('{"status":true,"data":["01.mp3"]}');
+    return Object.defineProperty(basic(`<script src="/_next/static/chunks/${state.build}.js"></script>`), 'clone', {
+      // As in a browser: a body the page has read can no longer be cloned.
+      value(this: Response) {
+        if (this.bodyUsed) throw new TypeError('body already used');
+        return basic(`<script src="/_next/static/chunks/${state.build}.js"></script>`);
+      }
+    });
+  };
+  return { state, sw: loadWorker(network) };
+}
+
+test('Service worker — the site opens offline (audit 2026-12-22, B1)', async (t) => {
+  await t.test('any app page opens from the one stored copy, with its script', async () => {
+    const { state, sw } = site();
+    await sw.navigate('https://ui2.test/course/5');
+    state.down = true;
+    assert.match((await sw.navigate('https://ui2.test/')) ?? '', /one\.js/);
+    assert.match((await sw.navigate('https://ui2.test/course/9/ep/2')) ?? '', /one\.js/);
+    const script = await sw.dispatch('https://ui2.test/_next/static/chunks/one.js');
+    assert.match(await script!.text(), /^js of/);
+  });
+
+  await t.test('the first visit is enough: activation stores the page', async () => {
+    const { state, sw } = site();
+    await sw.activate();
+    state.down = true;
+    assert.match((await sw.navigate('https://ui2.test/')) ?? '', /one\.js/);
+  });
+
+  await t.test('a new deploy replaces the page and drops the old files', async () => {
+    const { state, sw } = site();
+    await sw.navigate('https://ui2.test/');
+    state.build = 'two';
+    assert.match((await sw.navigate('https://ui2.test/')) ?? '', /two\.js/);
+    assert.deepStrictEqual([...sw.store.get('fayun-static-v1')!.keys()], ['https://ui2.test/_next/static/chunks/two.js']);
+    assert.deepStrictEqual([...sw.store.get('fayun-shell-v2')!.keys()], ['https://ui2.test/']);
+  });
+
+  await t.test('other pages are left to the browser', async () => {
+    const { sw } = site();
+    assert.strictEqual(await sw.navigate('https://ui2.test/admin/access'), undefined);
+  });
+
+  await t.test('episode lists fall back to the last good one', async () => {
+    const { state, sw } = site();
+    await sw.list('/media/a/audio');
+    state.down = true;
+    assert.match(await (await sw.list('/media/a/audio')).text(), /01\.mp3/);
+    await assert.rejects(sw.list('/media/never-seen'));
   });
 });

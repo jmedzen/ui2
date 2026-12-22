@@ -248,7 +248,7 @@ docker run -d -p 8410:8410 -v $(pwd)/data:/app/data --name ui2 ui2:latest
 接著把團隊網域與應用程式的 AUD 標籤填入 `wrangler.jsonc` 的 `ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` 後重新部署，兩者都不是機密。
 
 ```bash
-npm run cf:build     # 以 OpenNext 建置（SITE_URL 預設 https://ui2.mahabodhi.co）
+npm run cf:build     # 以 OpenNext 建置，並由 scripts/cf-static-shell.ts 產生靜態首頁與 _headers（SITE_URL 預設 https://ui2.mahabodhi.co）
 npm run cf:catalog   # 由 src/data/courses_db.json 產生 .wrangler/catalog.sql
 npx wrangler d1 migrations apply ui2 --local
 npx wrangler d1 execute ui2 --local --file .wrangler/catalog.sql
@@ -315,7 +315,7 @@ GitHub Actions 的「Deploy Workers (manual, optional catalog import)」流程�
 
 ### 管理員登入與維護操作
 
-「同步新媒體」與「自我巡檢修復」會改寫資料庫，因此需要管理員授權。**觀看課程與播放不受影響**；`action=preload` 也仍由一般播放自動觸發，不需要登入，但必須使用 **POST**（一般媒體播放仍是 GET）。
+「同步新媒體」與「自我巡檢修復」會改寫資料庫，因此需要管理員授權。**觀看課程與播放不受影響**。
 
 管理員一律透過 **Cloudflare Access** 登入（設定方式見上方「Cloudflare Workers」一節）：
 
@@ -334,10 +334,10 @@ GitHub Actions 的「Deploy Workers (manual, optional catalog import)」流程�
 - **管理員端點不信任同源請求**：`/api/scan`、`/api/health-check` 的 POST 需要通過驗證的 Cloudflare Access token（使用者或 Service Token）。`Origin`／`Host`／`Sec-Fetch-*` 都是請求端可自行填寫的值，不能當作授權憑證。
 - **管理員 CSRF 防護**：瀏覽器發出的維護 POST 需通過 `Origin`（或 `Referer`）主機比對與 `X-Admin-Request: 1` 自訂標頭；跨站請求直接拒絕。
 - **管理員稽核紀錄**：維護操作與網站網址變更寫入 D1 `admin_audit`（保留 180 天）；非 Workers 環境寫入 `data/logs/admin.log`。不記錄 cookie 或權杖。
-- **`action=preload` 與管理員登入脫鉤，且改為 POST**：一般播放可觸發快取預熱，採同源請求或 `TASK_API_TOKEN` 授權，並受速率限制（超過回 `429`）。GET `action=preload` 會回 `405`／`Allow: POST`，避免連結預取或圖片標籤造成磁碟寫入；一般媒體 GET 播放不受影響。它不會授予掃描／修復權限。
+- **`action=preload` 與管理員登入脫鉤，且改為 POST**：播放器不再呼叫它，Workers 版一律回 `202 disabled`，不排入任何下載（R2 只由實際播放成功的檔案填入）。非 Workers 環境採同源請求或 `TASK_API_TOKEN` 授權，並受速率限制（超過回 `429`）。GET `action=preload` 會回 `405`／`Allow: POST`，避免連結預取或圖片標籤造成磁碟寫入；一般媒體 GET 播放不受影響。它不會授予掃描／修復權限。
 - **速率限制不可用 `X-Forwarded-For` 偽造繞過**：來源鍵預設不信任該標頭（見 `TRUST_PROXY`），且 bucket 數量有上限，避免以輪換來源 IP 撐爆記憶體。
 - **上游白名單同時鎖定協定與埠號**：僅允許 `https://www.fayun.org` 與 `https://fayun.org` 的 **443** 埠，避免代理被用來探測其他服務。
-- **頁面回應強化**：HTML 頁面由 `src/proxy.ts` 加上 CSP（限制外部 script／connect／frame 來源）、`X-Frame-Options: DENY`、`frame-ancestors 'none'`、`nosniff`、Referrer-Policy 與 Permissions-Policy，降低 XSS 與點擊劫持風險。
+- **頁面回應強化**：HTML 頁面由 `src/lib/documentHeaders.ts`（經 `src/proxy.ts`、Workers 快速路徑與靜態 `_headers`）加上 CSP（限制外部 script／connect／frame 來源）、`X-Frame-Options: DENY`、`frame-ancestors 'none'`、`nosniff`、Referrer-Policy 與 Permissions-Policy，降低 XSS 與點擊劫持風險。
 - **代理回應強化**：`/api/proxy` 不套用頁面的 framing 規則，因此同源 PDF iframe 與影音播放不受影響。代理的媒體／檔案回應帶 `X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer` 與 `Cross-Origin-Resource-Policy: same-origin`；音訊、影片與 PDF（以及 `application/octet-stream`）刻意以 `inline` 提供且不套用 `sandbox` CSP，否則瀏覽器內建的 PDF 檢視器會被擋下。其餘非影音類型套用 `Content-Security-Policy: default-src 'none'; sandbox`，快取未命中時並強制 `Content-Disposition: attachment`；`text/html`、SVG、XML 等可執行文件類型一律拒絕。
 - **容器非特權執行**：應用程式以 `node` 使用者執行，並於 compose 設定 `no-new-privileges`；容器僅保留 `CHOWN`/`DAC_OVERRIDE`/`SETUID`/`SETGID` 用於啟動時修正 `./data` 權限，隨後即降權。
 - **連接埠僅綁定 loopback**：compose 將 `8410` 綁在 `127.0.0.1`，外部流量一律須經 Caddy。這可同時避免有人直連繞過代理，以及讓 `X-Forwarded-For` 失去可信度。

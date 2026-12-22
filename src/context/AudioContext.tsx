@@ -4,15 +4,6 @@ import { seekWhenReady } from '@/lib/pendingSeek';
 import { neighbourTrack } from '@/lib/playlistOrder';
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
 import {
-  triggerBackgroundServerCache,
-  getOptimalMediaRoute,
-  fetchCacheStatus,
-  watchServerCache,
-  resolvePlaybackRoute,
-  withDeadline,
-  USER_PLAY_ROUTE_DEADLINE_MS
-} from '@/lib/speedTester';
-import {
   readProgressMap,
   saveProgressMap,
   setEpisodeProgress as recordEpisodeProgress,
@@ -44,7 +35,6 @@ export interface PlayingTrack {
   url: string;
   index: number;
   activeRoute?: 'proxy' | 'direct';
-  isServerCached?: boolean;
 }
 
 interface AudioContextType {
@@ -250,24 +240,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
    */
   const playbackRateRef = useRef<number>(playbackRate);
 
-  const playRequestIdRef = useRef<number>(0);
-
-  /**
-   * False once the provider has unmounted.
-   *
-   * Async continuations (route probing, cache status, autoplay-next) previously
-   * checked only the request id, so a continuation that resolved after unmount
-   * still called setState on a torn-down tree. The request id cannot cover this
-   * because nothing bumps it on unmount.
-   */
-  const isMountedRef = useRef<boolean>(true);
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
   /**
    * Applies volume/mute to the element from one place.
    *
@@ -461,29 +433,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     }
   }, [currentTrack, playlist]);
 
-  /**
-   * The two fields the polling effect reads.
-   *
-   * Named separately so the effect can depend on exactly what changes its
-   * behaviour. The object identity of `currentTrack` changes on every cache
-   * update (the poll itself rebuilds it), so depending on it would restart the
-   * interval each time — the timer would never reach its second tick.
-   */
-  const currentProxyUrl = currentTrack?.proxyUrl;
-  const isCurrentCached = currentTrack?.isServerCached ?? false;
-
-  const currentRoute = currentTrack?.activeRoute;
-
-  // Server-cache status for the current track: a few spaced checks, not an
-  // endless 3 s poll (audit M1). Played directly from fayun.org, the proxy's
-  // cache is irrelevant to this listener, so nothing is checked at all.
-  useEffect(() => {
-    if (!currentProxyUrl || isCurrentCached || currentRoute === 'direct') return;
-    return watchServerCache(currentProxyUrl, () =>
-      setCurrentTrack((prev) => (prev && prev.proxyUrl === currentProxyUrl ? { ...prev, isServerCached: true } : prev))
-    );
-  }, [currentProxyUrl, isCurrentCached, currentRoute]);
-
   // Audio HTML5 element lifecycle & event listeners
   useEffect(() => {
     const audio = new Audio();
@@ -508,6 +457,26 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       setDuration(Number.isFinite(dur) && dur > 0 ? dur : 0);
     };
 
+    /**
+     * Starts an episode from inside the `ended` event, with no request before
+     * play(): a phone with its screen locked keeps the audio session only when
+     * the next source starts at once (audit 2026-12-22, B3).
+     */
+    const startEpisode = (track: PlayingTrack, position: number) => {
+      setCurrentTrack(track);
+      audio.src = track.proxyUrl;
+      applyElementPlaybackRate(audio, playbackRateRef.current);
+      audio.load();
+      seekWhenReady(audio, position, setCurrentTime);
+      audio
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch((err) => {
+          console.warn('Auto-play next playback error:', err);
+          setIsPlaying(false);
+        });
+    };
+
     const handleEnded = () => {
       setIsPlaying(false);
 
@@ -530,23 +499,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         // The previous resume hint belongs to the earlier start of this
         // episode; the repeat starts from the top.
         setResumeAt(0);
-        const reqId = ++playRequestIdRef.current;
-        Promise.all([
-          getOptimalMediaRoute(curr.proxyUrl, curr.url),
-          fetchCacheStatus(curr.proxyUrl)
-        ]).then(([routeRes, isCached]) => {
-          if (!isMountedRef.current || reqId !== playRequestIdRef.current) return;
-          setCurrentTrack({ ...curr, activeRoute: routeRes.route, isServerCached: isCached });
-          if (audioRef.current) {
-            audioRef.current.src = routeRes.activeUrl;
-            applyElementPlaybackRate(audioRef.current, playbackRateRef.current);
-            audioRef.current.load();
-            audioRef.current
-              .play()
-              .then(() => setIsPlaying(true))
-              .catch(() => setIsPlaying(false));
-          }
-        });
+        startEpisode({ ...curr, activeRoute: 'proxy' }, 0);
         return;
       }
 
@@ -567,45 +520,14 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
           courseEndedHandlerRef.current?.(curr.courseId);
           return;
         }
-        if (target) {
-          const reqId = ++playRequestIdRef.current;
-          triggerBackgroundServerCache(target.proxyUrl);
-
-          Promise.all([
-            getOptimalMediaRoute(target.proxyUrl, target.url),
-            fetchCacheStatus(target.proxyUrl)
-          ]).then(([routeRes, isCached]) => {
-            if (!isMountedRef.current || reqId !== playRequestIdRef.current) return;
-            const updatedTrack: PlayingTrack = {
-              ...target,
-              activeRoute: routeRes.route,
-              isServerCached: isCached
-            };
-            setCurrentTrack(updatedTrack);
-
-            // The resume hint must describe THIS episode: it used to keep the
-            // previous one's value, so a new episode showed 「從 20:00 續聽」
-            // for its first 20 minutes. A partly heard next episode resumes.
-            const nextResume = resumeTimeFor(
-              getEpisodeProgress(progressMapRef.current, target.courseId, target.filename)
-            );
-            setResumeAt(nextResume);
-
-            if (audioRef.current) {
-              audioRef.current.src = routeRes.activeUrl;
-              applyElementPlaybackRate(audioRef.current, playbackRateRef.current);
-              audioRef.current.load();
-              seekWhenReady(audioRef.current, nextResume, setCurrentTime);
-              audioRef.current
-                .play()
-                .then(() => setIsPlaying(true))
-                .catch((err) => {
-                  console.warn('Auto-play next playback error:', err);
-                  setIsPlaying(false);
-                });
-            }
-          });
-        }
+        // The resume hint must describe THIS episode: it used to keep the
+        // previous one's value, so a new episode showed 「從 20:00 續聽」
+        // for its first 20 minutes. A partly heard next episode resumes.
+        const nextResume = resumeTimeFor(
+          getEpisodeProgress(progressMapRef.current, target.courseId, target.filename)
+        );
+        setResumeAt(nextResume);
+        startEpisode({ ...target, activeRoute: 'proxy' }, nextResume);
       }
     };
 
@@ -707,44 +629,27 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const resumePoint = typeof startAt === 'number' && startAt > 0 ? startAt : resumeTimeFor(stored);
     setResumeAt(resumePoint);
 
-    const reqId = ++playRequestIdRef.current;
-
-    // Initial cache status check & dual-path speed evaluation, BOUNDED: this
-    // runs inside the user's click, and play() below must still be inside that
-    // gesture's activation window or Safari rejects it (the first tap then
-    // seemed to do nothing). Past the deadline the proxy is used.
-    Promise.all([
-      resolvePlaybackRoute(targetTrack.proxyUrl, targetTrack.url),
-      withDeadline(fetchCacheStatus(targetTrack.proxyUrl), USER_PLAY_ROUTE_DEADLINE_MS, false)
-    ]).then(([routeRes, isCached]) => {
-      if (!isMountedRef.current || reqId !== playRequestIdRef.current) return;
-      const updatedTrack: PlayingTrack = {
-        ...targetTrack,
-        activeRoute: routeRes.route,
-        isServerCached: isCached
-      };
-      setCurrentTrack(updatedTrack);
-
-      if (audioRef.current) {
-        audioRef.current.src = routeRes.activeUrl;
-        applyElementPlaybackRate(audioRef.current, playbackRateRef.current);
-        applyElementVolume(audioRef.current, volume, isMuted);
-        audioRef.current.load();
-
-        // Seeking before metadata has loaded either throws or is discarded by
-        // the browser, so apply the resume point once the element knows its
-        // timeline. `loadedmetadata` is guaranteed to fire after load() here.
-        seekWhenReady(audioRef.current, resumePoint, setCurrentTime);
-
-        audioRef.current
-          .play()
-          .then(() => setIsPlaying(true))
-          .catch((err) => {
-            console.warn('Playback error:', err);
-            setIsPlaying(false);
-          });
-      }
-    });
+    // Everything below runs inside the reader's click: a play() that waits for
+    // a request first is refused by Safari (the first tap then does nothing).
+    // The source is always this site's proxy. fayun.org sends no CORS headers,
+    // so the old speed comparison could never measure it and always chose the
+    // proxy, after 6-7 extra requests per play (audit 2026-12-22, P3).
+    const audio = audioRef.current;
+    setCurrentTrack({ ...targetTrack, activeRoute: 'proxy' });
+    audio.src = targetTrack.proxyUrl;
+    applyElementPlaybackRate(audio, playbackRateRef.current);
+    applyElementVolume(audio, volume, isMuted);
+    audio.load();
+    // Seeking before metadata has loaded either throws or is discarded by the
+    // browser, so the resume point is applied once the timeline is known.
+    seekWhenReady(audio, resumePoint, setCurrentTime);
+    audio
+      .play()
+      .then(() => setIsPlaying(true))
+      .catch((err) => {
+        console.warn('Playback error:', err);
+        setIsPlaying(false);
+      });
   }, [volume, isMuted, applyElementVolume]);
 
   /**
@@ -774,7 +679,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       applyElementPlaybackRate(audio, playbackRateRef.current);
       seekWhenReady(audio, resumeAt, setCurrentTime);
     }
-    triggerBackgroundServerCache(currentTrack.proxyUrl);
     audio.play().catch(() => setIsPlaying(false));
   }, [currentTrack, playlist, playTrack, resumeAt]);
 

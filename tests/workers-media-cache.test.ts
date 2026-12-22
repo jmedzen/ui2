@@ -318,23 +318,18 @@ test('vars set the cache budgets', async () => {
   });
 });
 
-test('same-origin preload fills R2 once', async () => {
+test('preload never queues or downloads on Workers (audit 2026-12-22, B5)', async () => {
   await asWorkers({}, async (h) => {
-    const preload = () =>
-      postProxy(
-        new NextRequest(proxyUrl('&action=preload'), {
-          method: 'POST',
-          headers: { 'sec-fetch-site': 'same-origin', origin: 'http://localhost', host: 'localhost' }
-        })
-      );
-    const first = await preload();
-    assert.strictEqual(first.status, 200);
+    const res = await postProxy(
+      new NextRequest(proxyUrl('&action=preload'), {
+        method: 'POST',
+        headers: { 'sec-fetch-site': 'same-origin', origin: 'http://localhost', host: 'localhost' }
+      })
+    );
+    assert.strictEqual(res.status, 202);
     await settle(h);
-    assert.strictEqual(h.bucket.objects.size, 1);
-    const calls = h.upstreamCalls.length;
-    await preload();
-    await settle(h);
-    assert.strictEqual(h.upstreamCalls.length, calls, 'an already cached file is not downloaded again');
+    assert.strictEqual(h.bucket.objects.size, 0, 'a made-up path must not reach the fill queue');
+    assert.strictEqual(h.upstreamCalls.length, 0);
   });
 });
 
