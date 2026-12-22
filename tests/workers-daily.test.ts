@@ -211,3 +211,25 @@ test('the Workers vars configure the schedule like the Docker environment does',
   assert.match(wrangler, /"main": "worker\.ts"/);
   assert.match(wrangler, /"crons": \["\* \* \* \* \*"\]/);
 });
+
+test('P4: old runs are deleted, and the per-minute lookup reads through the index', async () => {
+  const { d1, sqlite } = freshDb();
+  const insert = sqlite.prepare(
+    "INSERT INTO task_runs (id, task, status, actor, started_at, updated_at) VALUES (?, 'Scan', 'done', ?, ?, ?)"
+  );
+  const now = FOUR_AM / 1000;
+  for (let day = 1; day <= 200; day += 1) insert.run(`old-${day}`, `daily:d${day}`, now - day * 86_400, now - day * 86_400);
+  await dailyTick(d1, { config: CONFIG, now: at(0), net: quietNet });
+  const left = sqlite.prepare('SELECT COUNT(*) AS n, MIN(started_at) AS oldest FROM task_runs').get() as { n: number; oldest: number };
+  assert.strictEqual(left.n, 91, '90 days and the new run');
+  assert.strictEqual(left.oldest, now - 90 * 86_400);
+
+  // A site that paused for a year keeps its newest records.
+  await dailyTick(d1, { config: CONFIG, now: new Date(FOUR_AM + 365 * 86_400_000), net: quietNet });
+  assert.ok(runs(sqlite).length >= 30);
+
+  const plan = sqlite
+    .prepare('EXPLAIN QUERY PLAN SELECT task, status FROM task_runs WHERE started_at >= 1 AND actor = ? ORDER BY started_at')
+    .all('x') as Array<{ detail: string }>;
+  assert.match(plan[0].detail, /SEARCH task_runs USING INDEX task_runs_started/);
+});

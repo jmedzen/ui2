@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
 import './globals.css';
 
+import { EARLY_CATALOG_SCRIPT } from '@/lib/catalogClient';
+
 import {
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -121,7 +123,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-TW">
-      <body>{children}</body>
+      <body>
+        {/* Starts the catalog download before the JavaScript arrives (P5). */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY_CATALOG_SCRIPT }} />
+        {children}
+      </body>
     </html>
   );
 }

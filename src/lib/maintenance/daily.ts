@@ -40,9 +40,14 @@ interface DailyRow {
 }
 
 async function runsFor(db: D1Database, dateKey: string): Promise<DailyRow[]> {
+  // Bounded by start time so it reads the last few rows through the
+  // task_runs_started index. By actor alone it read the whole table, every
+  // minute from 04:00 to midnight (audit 2026-12-22, P4). Two days of margin
+  // cover any time zone.
+  const since = Date.parse(`${dateKey}T00:00:00Z`) / 1000 - 2 * 86_400;
   const { results } = await db
-    .prepare('SELECT task, status FROM task_runs WHERE actor = ?1 ORDER BY started_at')
-    .bind(ACTOR_PREFIX + dateKey)
+    .prepare('SELECT task, status FROM task_runs WHERE started_at >= ?2 AND actor = ?1 ORDER BY started_at')
+    .bind(ACTOR_PREFIX + dateKey, since)
     .all<DailyRow>();
   return results;
 }

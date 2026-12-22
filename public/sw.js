@@ -9,6 +9,8 @@
  *    so a deploy is never held back. The script and style files that copy
  *    names are kept with it: their names are content hashes, so a stored file
  *    can never be stale, and files the page no longer names are dropped.
+ *  - The course catalog (/api/courses) is network-first with one stored copy;
+ *    the page no longer carries it inside its JavaScript.
  *  - Episode lists are network-first too, with the last good list as the
  *    offline fallback; without it a downloaded episode could not be reached.
  *  - Media is cached on demand, when the user has already played it. Lectures
@@ -28,7 +30,8 @@ const LIST_CACHE_MAX_ENTRIES = 120;
 /** Pages of the app; all share one HTML document (next.config.ts rewrites). */
 const APP_PAGE = /^\/(?:course\/[^/]+(?:\/ep\/[^/]+)?|dir(?:\/[^/]+){0,3})?$/;
 const HASHED_FILE = /\/_next\/static\/[^"'\\\s?]+\.(?:js|css|woff2?)/g;
-const KEPT_CACHES = [SHELL_CACHE, STATIC_CACHE, LIST_CACHE];
+const CATALOG_CACHE = 'fayun-catalog-v1';
+const KEPT_CACHES = [SHELL_CACHE, STATIC_CACHE, LIST_CACHE, CATALOG_CACHE];
 const MEDIA_CACHE = 'fayun-media-v2';
 const MEDIA_CACHE_MAX_ENTRIES = 60;
 /** Only media that has been fully fetched is worth keeping. */
@@ -61,6 +64,9 @@ self.addEventListener('activate', (event) => {
       // The first visit loads before this worker controls the page, so its
       // navigation is never seen here; fetch the page once to be ready.
       await fetch('/').then(savePage).catch(() => {});
+      // The page has just downloaded the catalog, so this reads the browser's
+      // stored copy rather than the network.
+      await fetch('/api/courses', { cache: 'force-cache' }).then(saveCatalog).catch(() => {});
     })()
   );
 });
@@ -151,6 +157,35 @@ async function handleStatic(event) {
   const response = await fetch(event.request);
   if (response.status === 200) event.waitUntil(cache.put(path, response.clone()).catch(() => {}));
   return response;
+}
+
+/** Keeps one copy of the catalog; an unchanged one (~900 KB) is not rewritten. */
+async function saveCatalog(response) {
+  if (response.status !== 200) return;
+  const cache = await caches.open(CATALOG_CACHE);
+  const stored = await cache.match('/api/courses');
+  const etag = response.headers.get('etag');
+  if (stored && etag && stored.headers.get('etag') === etag) return;
+  await cache.put('/api/courses', response);
+}
+
+/** Network-first for the catalog, with the stored copy when that fails. */
+async function handleCatalog(event) {
+  let response = null;
+  let failure = null;
+  try {
+    response = await fetch(event.request);
+  } catch (error) {
+    failure = error;
+  }
+  if (response && response.status === 200) {
+    event.waitUntil(saveCatalog(response.clone()).catch(() => {}));
+    return response;
+  }
+  const stored = await (await caches.open(CATALOG_CACHE)).match('/api/courses');
+  if (stored) return stored;
+  if (response) return response;
+  throw failure;
 }
 
 /**
@@ -393,6 +428,11 @@ self.addEventListener('fetch', (event) => {
     // Files opened in a tab, and the Access sign-in, are not app pages.
     if (!APP_PAGE.test(url.pathname)) return;
     event.respondWith(handleNavigation(event));
+    return;
+  }
+
+  if (url.pathname === '/api/courses') {
+    event.respondWith(handleCatalog(event));
     return;
   }
 

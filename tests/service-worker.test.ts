@@ -293,6 +293,7 @@ function site() {
   const network = (url: string) => {
     if (state.down) throw new TypeError('Failed to fetch');
     if (url.includes('/_next/static/')) return new Response(`js of ${url}`);
+    if (url.endsWith('/api/courses')) return new Response('{"courses":[]}', { headers: { etag: 'W/"1"' } });
     if (url.includes('/api/list-files')) return new Response('{"status":true,"data":["01.mp3"]}');
     return Object.defineProperty(basic(`<script src="/_next/static/chunks/${state.build}.js"></script>`), 'clone', {
       // As in a browser: a body the page has read can no longer be cloned.
@@ -335,6 +336,14 @@ test('Service worker — the site opens offline (audit 2026-12-22, B1)', async (
   await t.test('other pages are left to the browser', async () => {
     const { sw } = site();
     assert.strictEqual(await sw.navigate('https://ui2.test/admin/access'), undefined);
+  });
+
+  await t.test('the catalog is stored at activation and answers offline', async () => {
+    const { state, sw } = site();
+    await sw.activate();
+    state.down = true;
+    const catalog = await sw.dispatch('https://ui2.test/api/courses');
+    assert.match(await catalog!.text(), /courses/);
   });
 
   await t.test('episode lists fall back to the last good one', async () => {
