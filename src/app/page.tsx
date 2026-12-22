@@ -41,7 +41,7 @@ import {
   getFavoritesServerSnapshot,
   type FavoriteRecord
 } from '@/lib/playbackStore';
-import { buildCoursePath, currentCatalogLocation } from '@/lib/catalogUrl';
+import { buildCoursePath, currentCatalogLocation, isCoursePath, type CatalogLocation } from '@/lib/catalogUrl';
 import { createStringStore } from '@/lib/stringStore';
 import SidebarResizer from '@/components/SidebarResizer';
 import { SIDEBAR_WIDTH_KEY, parseSidebarWidth, clampSidebarWidth } from '@/lib/sidebarWidth';
@@ -210,6 +210,8 @@ interface MainLayoutProps {
   /** The directory page on screen (no course open), if any. */
   selectedDir: SelectedDir | null;
   onOpenDirectory: (dir: DirKey, filter: DirMediaFilter) => void;
+  /** The address names a course the catalog does not have (or not yet). */
+  missingCourse: 'checking' | 'missing' | null;
 }
 
 interface SelectedDir {
@@ -260,7 +262,8 @@ function MainLayout({
   onCourseEnded,
   catalogNews,
   selectedDir,
-  onOpenDirectory
+  onOpenDirectory,
+  missingCourse
 }: MainLayoutProps) {
   const { currentTrack, isExpanded, isPlaying, isVideoPlaying, setOnCourseEnded } = useAudio();
   // Idle tabs reload themselves once a new version is deployed (src/lib/autoUpdate.ts).
@@ -327,7 +330,7 @@ function MainLayout({
 
       {/* Right Main Content Pane */}
       <div className="main-content-wrapper" id="main-content" tabIndex={-1}>
-        {isLoading ? (
+        {isLoading || (missingCourse === 'checking' && !selectedCourse) ? (
           <div className="global-loading">
             <span className="loading-spinner logo-seal" aria-hidden="true">玅</span>
             <p>正在載入玅境法軒典藏數據庫...</p>
@@ -360,6 +363,14 @@ function MainLayout({
             catalogNews={catalogNews}
             onOpenDirectory={onOpenDirectory}
           />
+        ) : missingCourse ? (
+          <div className="dir-page">
+            <h1 className="dir-title" id="course-title" tabIndex={-1}>找不到這部課程</h1>
+            <p className="dir-summary">這個連結的課程不存在，或已從典藏目錄移除。請從目錄或搜尋重新選擇。</p>
+            <button type="button" className="home-action-btn primary" onClick={onGoHome}>
+              回到首頁
+            </button>
+          </div>
         ) : selectedDir ? (
           <DirectoryView
             key={`${buildDirPath(selectedDir.key)}|${selectedDir.filter}`}
@@ -429,6 +440,13 @@ export default function Home() {
   // `false` at the end of fetchCourses (which made the loading UI unreachable).
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * A /course/… address the catalog on this page cannot resolve. It used to
+   * show the home page without a word (audit 2026-12-22, B4). The course may
+   * be newer than the bundled catalog, so 「找不到」 waits for the first refresh.
+   */
+  const [unresolved, setUnresolved] = useState<CatalogLocation | null>(null);
+  const [isCatalogChecked, setIsCatalogChecked] = useState<boolean>(false);
 
   const themePreference = useSyncExternalStore(
     themeStore.subscribe,
@@ -483,10 +501,17 @@ export default function Home() {
    * the request is passed down to `CourseDetail` rather than played here.
    */
   const [autoPlayRequest, setAutoPlayRequest] = useState<AutoPlayRequest | null>(null);
-  /** Bumped by the player's course link; the course list scrolls to the playing episode. */
-  const [focusPlayingToken, setFocusPlayingToken] = useState<number>(0);
   /** 1-based episode named by a shared /course/<id>/ep/<n> link, until shown. */
   const [focusEpisode, setFocusEpisode] = useState<number | null>(null);
+  // The refreshed catalog does have the course: open it.
+  const resolved = unresolved && courses.find((c) => c.id === unresolved.courseId);
+  if (resolved) {
+    setUnresolved(null);
+    setSelectedCourse(resolved);
+    if (unresolved.episode !== null) setFocusEpisode(unresolved.episode);
+  }
+  /** Bumped by the player's course link; the course list scrolls to the playing episode. */
+  const [focusPlayingToken, setFocusPlayingToken] = useState<number>(0);
 
   // Compact layout by available width only (Apple HIG layout.md: adapt to
   // the space, not the device). It used to also sniff the user agent, so an
@@ -629,8 +654,9 @@ export default function Home() {
         setSelectedDir({ key: dirFromUrl, filter: 'all' });
       }
 
-      if (targetId && !isNaN(targetId)) {
+      if (isCoursePath(window.location.pathname)) {
         const restoredCourse = initialCourses.find((c) => c.id === targetId);
+        if (!restoredCourse) setUnresolved(fromUrl);
         if (restoredCourse) {
           // A shared episode link (/course/97/ep/12) shows that episode in the
           // list; it does not start playing by itself (and iOS would refuse
@@ -701,14 +727,16 @@ export default function Home() {
       setSelectedDir((prev) =>
         dir ? (prev && buildDirPath(prev.key) === buildDirPath(dir) ? prev : { key: dir, filter: 'all' }) : null
       );
-      if (location.courseId === null) {
+      setUnresolved(null);
+      if (!isCoursePath(window.location.pathname)) {
         setSelectedCourse(null);
         return;
       }
       // The catalog may not have loaded yet on a cold Back into a deep link, so
       // the row is resolved from whatever list the page currently holds.
       const match = courses.find((c) => c.id === location.courseId);
-      if (match) setSelectedCourse(match);
+      setSelectedCourse(match ?? null);
+      if (!match) setUnresolved(location);
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -790,6 +818,7 @@ export default function Home() {
       }
     } finally {
       setIsLoading(false);
+      setIsCatalogChecked(true);
     }
     // Intentionally empty deps. Reading `courses.length` from the closure here
     // made this callback's identity depend on the course list, which
@@ -822,6 +851,7 @@ export default function Home() {
    */
   const openCourse = (course: CourseItem) => {
     setSelectedCourse(course);
+    setUnresolved(null);
     setSelectedDir(null);
     setIsMobileSidebarOpen(false);
     pushRecentCourse(course.id);
@@ -848,6 +878,7 @@ export default function Home() {
    */
   const handleOpenDirectory = (key: DirKey, filter: DirMediaFilter) => {
     setSelectedCourse(null);
+    setUnresolved(null);
     setSelectedDir({ key, filter });
     setIsMobileSidebarOpen(false);
     setIsZenMode(false);
@@ -964,6 +995,7 @@ export default function Home() {
   );
   /** Phones: the top bar shows the open course's or directory's name once its heading scrolls away. */
   const pageHeading = selectedCourse?.name ?? dirTitle ?? null;
+  const isMissingCourse = unresolved !== null && isCatalogChecked;
   const showHeadingInBar = useScrolledPastTitle(pageHeading);
 
   useEffect(() => {
@@ -972,10 +1004,12 @@ export default function Home() {
       ? `${selectedCourse.name} | 玅境法軒`
       : dirTitle
         ? `${dirTitle} | 玅境法軒`
-        : baseTitleRef.current;
+        : isMissingCourse
+          ? '找不到這部課程 | 玅境法軒'
+          : baseTitleRef.current;
     desiredTitleRef.current = desired;
     if (document.title !== desired) document.title = desired;
-  }, [selectedCourse, dirTitle]);
+  }, [selectedCourse, dirTitle, isMissingCourse]);
 
   useEffect(() => {
     const observer = new MutationObserver(() => {
@@ -1047,6 +1081,7 @@ export default function Home() {
 
   const handleGoHome = useCallback(() => {
     setSelectedCourse(null);
+    setUnresolved(null);
     setSelectedDir(null);
     setIsMobileSidebarOpen(false);
     setIsZenMode(false);
@@ -1165,6 +1200,7 @@ export default function Home() {
           catalogNews={catalogNews}
           selectedDir={selectedDir}
           onOpenDirectory={handleOpenDirectory}
+          missingCourse={unresolved ? (isCatalogChecked ? 'missing' : 'checking') : null}
         />
 
         {/* Settings Modal Panel */}

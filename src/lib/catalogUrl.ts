@@ -64,6 +64,11 @@ export function parseCatalogPath(pathname: string, search = ''): CatalogLocation
   };
 }
 
+/** True for any address under /course, including ones that name no course. */
+export function isCoursePath(pathname: string): boolean {
+  return /^\/course(?:\/|$)/.test(pathname || '');
+}
+
 /** Pathname + search for the current browser location, or a safe default. */
 export function currentCatalogLocation(): CatalogLocation {
   if (typeof window === 'undefined') return { courseId: null, episode: null };

@@ -306,8 +306,10 @@ export default function VideoPlayer({
               disabled={!hasPrev}
               className="video-nav-btn"
               title="播放上一集"
+              aria-label="上一集"
             >
-              ◀ 上一集
+              <span aria-hidden="true">◀</span>
+              <span className="video-nav-label">上一集</span>
             </button>
 
             {/* Dropdown Selection Menu for Instant Jump */}
@@ -332,8 +334,10 @@ export default function VideoPlayer({
               disabled={!hasNext}
               className="video-nav-btn"
               title="播放下一集"
+              aria-label="下一集"
             >
-              下一集 ▶
+              <span className="video-nav-label">下一集</span>
+              <span aria-hidden="true">▶</span>
             </button>
 
             <label className="auto-next-toggle" title="影片播放結束後自動播放下一集">

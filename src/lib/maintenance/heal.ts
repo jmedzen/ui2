@@ -1,3 +1,4 @@
+import { nestedAudioFiles } from '../courseMedia';
 import { quoteUrl, type FayunNet, type ListResult } from './fayun';
 import { dirname, isObject, pyEqual, pyStr, truthy, type Json, type JsonObject } from './py';
 
@@ -282,8 +283,12 @@ export async function verifyAndHealCourse(
       }
     }
 
-    if (Array.isArray(audioData) && !mismatched) {
-      const audioFiles = audioData.filter((f) => endsWithAudio(extractFname(f)));
+    if ((Array.isArray(audioData) || isObject(audioData)) && !mismatched) {
+      // A course in volumes is listed as an object; it was never recounted,
+      // so 本地分 stayed at 478 while its page lists every volume (U6).
+      const audioFiles = Array.isArray(audioData)
+        ? audioData.filter((f) => endsWithAudio(extractFname(f)))
+        : nestedAudioFiles(audioData).tracks.map((t) => t.filename);
       const oldCount = course.total_episodes;
       if (audioFiles.length > 0 && !pyEqual(oldCount, audioFiles.length)) {
         const namesMatch = audioFiles.some((f) => courseMatchesFilename(courseName, extractFname(f)));
